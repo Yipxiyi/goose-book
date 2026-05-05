@@ -1,0 +1,82 @@
+# Goose Book — Claude Code 项目规则
+
+## 项目概览
+
+Goose Book 是一款基于 LLM 的知识故事化 Web 应用。用户输入好奇的问题，系统将其转化为引人入胜的故事，支持从 10 秒速览到 2 小时深度探索的五级分层阅读体验。
+
+- **平台**: Web (Mobile-responsive)
+- **框架**: Next.js 14 (App Router) + React 18 + TypeScript
+- **样式**: Tailwind CSS
+- **状态管理**: Zustand
+- **本地存储**: IndexedDB (故事/历史/Token) + LocalStorage (偏好/LLM配置)
+- **双语**: 中文 / English，UI语言和故事语言独立设置
+- **LLM**: BYOK 模式，支持 OpenAI / Claude / 自定义 OpenAI 兼容 API
+
+## Claude 在本项目中的工作方式
+
+### 必读文档
+
+开始任何任务前，必须先阅读以下文档：
+
+1. `CLAUDE.md` — 本文件，项目规则
+2. `docs/PRD.md` — 产品需求文档
+3. `docs/SPEC.md` — 技术规格文档
+4. `docs/CODE_STYLE.md` — 代码风格规范
+5. `docs/ARCHITECTURE.md` — 架构说明
+6. `docs/TASKS.md` — 任务池
+
+### 工作流程
+
+1. **接到任务后**：先阅读 PRD、SPEC、CODE_STYLE、ARCHITECTURE，理解上下文
+2. **复杂任务**：必须先制定实现计划，获得确认后再执行
+3. **编码时**：严格遵守 CODE_STYLE.md 中的规范
+4. **完成后**：更新 `docs/CHANGELOG_AI.md` 记录变更
+5. **遇到不确定**：标记为 `TBD`，不要编造
+
+### 核心约束
+
+- 不允许擅自更改核心架构、数据结构或引入第三方依赖
+- 如遇 PRD 与 SPEC 冲突，以 SPEC 的技术实现细节为准，但必须明确指出冲突点
+- 如果信息不足，必须标记为 `TBD` 或提出明确问题，不要编造
+- 不要删除已有功能，除非文档明确要求
+- 保持代码可维护、可测试、可持续迭代
+
+## 项目结构
+
+```
+src/
+├── app/                    # Next.js App Router 页面
+│   ├── page.tsx            # 首页 (每日好奇 + 最近阅读)
+│   ├── explore/page.tsx    # 探索页 (输入话题 → 生成故事)
+│   ├── reader/page.tsx     # 阅读器 (5级分层 + 流式渲染)
+│   └── settings/page.tsx   # 设置页 (API配置 + 语言 + 统计)
+├── components/
+│   └── layout/             # 布局组件 (ClientLayout, Navigation)
+├── constants/
+│   ├── layers.ts           # 5级分层定义 (Egg → V-Formation)
+│   └── narrativeStyles.ts  # 8种叙事风格配置
+├── lib/
+│   ├── i18n/               # 国际化 (翻译 + 语言指令)
+│   ├── services/           # 核心服务
+│   │   ├── llm.ts          # LLM API 调用 (流式 + 非流式)
+│   │   ├── storyEngine.ts  # 故事引擎 (生成 + 复杂度评估)
+│   │   ├── prompts.ts      # LLM Prompt 模板
+│   │   └── exportService.ts # 导出服务 (EPUB/PDF/Markdown)
+│   ├── storage/            # 持久化层
+│   │   ├── indexeddb.ts    # IndexedDB (故事/历史/Token)
+│   │   └── localstorage.ts # LocalStorage (偏好/LLM配置/加密)
+│   └── stores/             # Zustand 状态管理
+│       ├── preferencesStore.ts  # 偏好 + LLM配置
+│       └── storyStore.ts       # 故事 + 收藏 + 历史
+└── types/                  # TypeScript 类型定义
+    ├── story.ts            # Story, StoryLayer, CuriosityLink 等
+    └── user.ts             # UserPreferences, LLMConfig 等
+```
+
+## 关键技术决策
+
+1. **BYOK 架构**: 用户自带 API Key，浏览器直接调用 LLM，无后端
+2. **API Key 加密**: 使用 Web Crypto API (AES-GCM) 加密存储
+3. **流式生成**: 使用 ReadableStream 实现实时内容展示
+4. **分层生成**: 按需生成各层级，不预生成所有层级
+5. **叙事风格自动选择**: 基于话题关键词匹配，用户可覆盖

@@ -1,0 +1,286 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { usePreferencesStore } from "@/lib/stores/preferencesStore";
+import { useStoryStore } from "@/lib/stores/storyStore";
+import { StoryEngine } from "@/lib/services";
+import { LAYERS } from "@/constants";
+
+const INSPIRATION_ZH = [
+  "为什么天是蓝的？",
+  "电梯是怎么工作的？",
+  "咖啡因到底是怎么让人清醒的？",
+  "隧道是怎么挖的？",
+  "WiFi 信号怎么穿墙？",
+  "为什么我们会做梦？",
+];
+
+const INSPIRATION_EN = [
+  "Why is the sky blue?",
+  "How do elevators work?",
+  "How does caffeine keep you awake?",
+  "How are tunnels built?",
+  "How does WiFi pass through walls?",
+  "Why do we dream?",
+];
+
+export default function ExplorePage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const { t, preferences, llmConfig } = usePreferencesStore();
+  const {
+    isGenerating,
+    generatingContent,
+    setGenerating,
+    appendGeneratingContent,
+    setError,
+    error,
+    addStory,
+    setCurrentStory,
+    recordVisit,
+  } = useStoryStore();
+
+  const { incrementStoriesRead } = usePreferencesStore();
+
+  const [topic, setTopic] = useState(searchParams.get("topic") ?? "");
+  const [suggestedLayer, setSuggestedLayer] = useState<number | null>(null);
+  const [suggestionReason, setSuggestionReason] = useState("");
+  const [isAssessing, setIsAssessing] = useState(false);
+  const [selectedLayer, setSelectedLayer] = useState<number | null>(null);
+
+  const lang = preferences.uiLanguage;
+  const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
+
+  // Auto-focus input
+  useEffect(() => {
+    inputRef.current?.focus();
+    return () => {
+      // Clean up generating state on unmount
+      setGenerating(false, "");
+    };
+  }, [setGenerating]);
+
+  // Handle topic from URL
+  useEffect(() => {
+    const urlTopic = searchParams.get("topic");
+    if (urlTopic && urlTopic !== topic) {
+      setTopic(urlTopic);
+      setSuggestedLayer(null);
+    }
+  }, [searchParams, topic]);
+
+  const handleAssessComplexity = async () => {
+    if (!topic.trim() || !llmConfig) return;
+
+    setIsAssessing(true);
+    try {
+      const engine = new StoryEngine(llmConfig);
+      const result = await engine.assessComplexity(topic.trim(), lang);
+      setSuggestedLayer(result.layer);
+      setSuggestionReason(result.reason);
+      setSelectedLayer(result.layer);
+    } catch {
+      setSuggestedLayer(2);
+      setSelectedLayer(2);
+    } finally {
+      setIsAssessing(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!topic.trim() || !llmConfig || isGenerating) return;
+
+    setGenerating(true, "");
+    setError(null);
+
+    try {
+      const engine = new StoryEngine(llmConfig);
+      const story = await engine.generateStory(
+        {
+          topic: topic.trim(),
+          language: preferences.storyLanguage,
+          preferredLayer: selectedLayer ?? undefined,
+        },
+        undefined,
+        appendGeneratingContent
+      );
+
+      await addStory(story);
+      setCurrentStory(story);
+      await recordVisit(story);
+      incrementStoriesRead();
+
+      router.push(`/reader?id=${story.id}`);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to generate story"
+      );
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (suggestedLayer === null) {
+        handleAssessComplexity();
+      } else {
+        handleSubmit();
+      }
+    }
+  };
+
+  return (
+    <div className="max-w-2xl lg:max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Header */}
+      <div className="text-center mb-8">
+        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">
+          {t("explore.title")}
+        </h1>
+      </div>
+
+      {/* Input */}
+      <div className="relative mb-6">
+        <input
+          ref={inputRef}
+          type="text"
+          value={topic}
+          onChange={(e) => {
+            setTopic(e.target.value);
+            setSuggestedLayer(null);
+          }}
+          onKeyDown={handleKeyDown}
+          placeholder={t("explore.inputPlaceholder")}
+          className="w-full px-5 py-4 text-lg bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-2xl focus:border-goose-400 focus:outline-none transition-colors font-sans text-gray-800 dark:text-gray-100"
+          disabled={isGenerating}
+        />
+      </div>
+
+      {/* Layer suggestion */}
+      {suggestedLayer && !isGenerating && (
+        <div className="mb-6 p-4 bg-goose-50 dark:bg-goose-900/20 rounded-xl border border-goose-200 dark:border-goose-800/30 fade-in">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <span className="text-sm font-sans text-goose-700 dark:text-goose-400">
+                {t("reader.recommended")}：
+              </span>
+              <span className="font-bold text-goose-800 dark:text-goose-300">
+                {LAYERS[suggestedLayer - 1].code}
+              </span>
+              <span className="text-sm text-gray-500 ml-2">
+                ({LAYERS[suggestedLayer - 1].readTimeLabel[lang]})
+              </span>
+            </div>
+            <span className="text-xs text-gray-500 dark:text-gray-400 font-sans">
+              {suggestionReason}
+            </span>
+          </div>
+
+          {/* Layer selector */}
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+            {LAYERS.map((layer) => (
+              <button
+                key={layer.level}
+                onClick={() => setSelectedLayer(layer.level)}
+                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-sans transition-colors ${
+                  selectedLayer === layer.level
+                    ? "bg-goose-500 text-white"
+                    : "bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600 hover:border-goose-300 dark:hover:border-goose-600"
+                }`}
+              >
+                {layer.code}
+                <span className="ml-1 text-xs opacity-75">
+                  {layer.readTimeLabel[lang]}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Action buttons */}
+      <div className="flex gap-3 mb-6">
+        {!suggestedLayer ? (
+          <button
+            onClick={handleAssessComplexity}
+            disabled={!topic.trim() || !llmConfig || isAssessing}
+            className="flex-1 py-3 px-6 bg-goose-500 text-white rounded-xl font-sans font-medium hover:bg-goose-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isAssessing
+              ? lang === "zh"
+                ? "评估中..."
+                : "Assessing..."
+              : t("explore.submitButton")}
+          </button>
+        ) : (
+          <button
+            onClick={handleSubmit}
+            disabled={!topic.trim() || !llmConfig || isGenerating}
+            className="flex-1 py-3 px-6 bg-goose-500 text-white rounded-xl font-sans font-medium hover:bg-goose-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isGenerating
+              ? t("explore.generating")
+              : lang === "zh"
+              ? `生成 ${LAYERS[(selectedLayer ?? 2) - 1].code} 故事`
+              : `Generate ${LAYERS[(selectedLayer ?? 2) - 1].code} Story`}
+          </button>
+        )}
+      </div>
+
+      {/* No API key warning */}
+      {!llmConfig && (
+        <div className="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-xl border border-yellow-200 dark:border-yellow-800/30">
+          <p className="text-sm text-yellow-800 dark:text-yellow-300 font-sans">
+            {lang === "zh"
+              ? "请先在设置页面配置 API Key 才能生成故事。"
+              : "Please configure your API Key in Settings first."}
+          </p>
+        </div>
+      )}
+
+      {/* Error */}
+      {error && (
+        <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 rounded-xl border border-red-200 dark:border-red-800/30">
+          <p className="text-sm text-red-800 dark:text-red-300 font-sans">{error}</p>
+        </div>
+      )}
+
+      {/* Streaming preview */}
+      {isGenerating && generatingContent && (
+        <div className="mb-6 p-6 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+          <div className="story-content text-base leading-relaxed">
+            {generatingContent}
+            <span className="streaming-cursor" />
+          </div>
+        </div>
+      )}
+
+      {/* Inspiration cards */}
+      {!isGenerating && (
+        <section>
+          <h2 className="text-sm font-sans text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wider">
+            {t("explore.inspirationCards")}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {inspirations.map((inspiration) => (
+              <button
+                key={inspiration}
+                onClick={() => {
+                  setTopic(inspiration);
+                  setSuggestedLayer(null);
+                }}
+                className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 text-left hover:border-goose-300 dark:hover:border-goose-600 hover:shadow-sm transition-all font-sans"
+              >
+                <span className="text-gray-700 dark:text-gray-200">{inspiration}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

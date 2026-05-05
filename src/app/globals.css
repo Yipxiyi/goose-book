@@ -1,0 +1,155 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-goose-500: #FF9F43;
+    --color-goose-600: #E8872B;
+  }
+
+  html {
+    font-family: Georgia, Cambria, "Times New Roman", serif;
+  }
+
+  body {
+    @apply bg-warm-50 text-gray-900 antialiased;
+  }
+
+  .dark body,
+  body.dark {
+    @apply bg-gray-900 text-gray-100;
+  }
+}
+
+@layer components {
+  .story-content h1 {
+    @apply text-2xl font-bold mb-4 mt-6;
+  }
+
+  .story-content h2 {
+    @apply text-xl font-bold mb-3 mt-5;
+  }
+
+  .story-content h3 {
+    @apply text-lg font-bold mb-2 mt-4;
+  }
+
+  .story-content p {
+    @apply mb-4 leading-relaxed;
+    animation: paragraphFadeIn 0.4s ease-out both;
+  }
+
+  .story-content p:nth-child(1) { animation-delay: 0s; }
+  .story-content p:nth-child(2) { animation-delay: 0.05s; }
+  .story-content p:nth-child(3) { animation-delay: 0.1s; }
+  .story-content p:nth-child(4) { animation-delay: 0.15s; }
+  .story-content p:nth-child(5) { animation-delay: 0.2s; }
+  .story-content p:nth-child(n+6) { animation-delay: 0.25s; }
+
+  .story-content strong {
+    @apply font-bold;
+  }
+
+  .story-content em {
+    @apply italic;
+  }
+
+  .story-content blockquote {
+    @apply border-l-4 border-goose-400 pl-4 my-4 text-gray-600 italic;
+  }
+
+  .dark .story-content blockquote {
+    @apply text-gray-400;
+  }
+
+  .story-content ul,
+  .story-content ol {
+    @apply mb-4 pl-6;
+  }
+
+  .story-content li {
+    @apply mb-1;
+  }
+
+  .story-content ul li {
+    @apply list-disc;
+  }
+
+  .story-content ol li {
+    @apply list-decimal;
+  }
+
+  .story-content hr {
+    @apply my-8 border-t border-gray-200;
+  }
+
+  .story-content code {
+    @apply bg-gray-100 px-1.5 py-0.5 rounded text-sm font-mono;
+  }
+
+  .dark .story-content code {
+    @apply bg-gray-800;
+  }
+
+  .story-content hr {
+    @apply my-8 border-t border-gray-200;
+  }
+
+  .dark .story-content hr {
+    @apply border-gray-700;
+  }
+
+  /* Streaming cursor animation */
+  .streaming-cursor::after {
+    content: "▊";
+    @apply animate-pulse text-goose-500;
+  }
+
+  /* Fade-in animation for story paragraphs */
+  .fade-in {
+    animation: fadeIn 0.5s ease-in;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes paragraphFadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Curiosity card hover effect */
+  .curiosity-card {
+    @apply transition-all duration-200 hover:shadow-md hover:-translate-y-0.5;
+  }
+
+  /* Layer tab active indicator */
+  .layer-tab-active {
+    @apply bg-goose-500 text-white;
+  }
+}
+
+@layer utilities {
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}
