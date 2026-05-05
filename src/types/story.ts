@@ -1,4 +1,25 @@
-export type Language = "zh" | "en";
+export type UILanguage = "zh" | "en";
+export type Language = UILanguage;
+
+export type StoryLanguageCode =
+  | "zh-CN"
+  | "zh-TW"
+  | "en"
+  | "ja"
+  | "ko"
+  | "es"
+  | "fr"
+  | "de"
+  | "it"
+  | "pt"
+  | "id"
+  | "th"
+  | "vi"
+  | "ar"
+  | "ru";
+
+export type StoryLanguagePreference = "follow-ui" | StoryLanguageCode;
+export type LLMProvider = "openai" | "claude" | "custom";
 
 export type NarrativeStyle =
   | "story"
@@ -18,7 +39,7 @@ export interface Story {
   topic: string;
   title: string;
   subtitle?: string;
-  language: Language;
+  language: StoryLanguageCode;
   layers: StoryLayer[];
   currentLayer: number;
   narrativeStyle: NarrativeStyle;
@@ -29,6 +50,9 @@ export interface Story {
   readProgress: number;
   lastReadAt?: string;
   sourceReferences: string[];
+  sourceUrl?: string;
+  sourceTitle?: string;
+  sourceSite?: string;
   suggestedLayer: number;
   tokenUsage?: TokenUsage;
 }
@@ -58,16 +82,25 @@ export interface DailyCuriosity {
   topic: string;
   storyId?: string;
   isRead: boolean;
-  language: Language;
+  language: StoryLanguageCode;
 }
 
 export interface TokenUsage {
+  provider: LLMProvider;
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
   model: string;
   estimatedCost: number;
-  timestamp: string;
+  estimated: boolean;
+  createdAt: string;
+}
+
+export interface TokenUsageRecord extends TokenUsage {
+  id?: number;
+  storyId?: string;
+  layerLevel?: number;
+  mode: "story" | "layer";
 }
 
 export interface TokenUsageSummary {
@@ -86,7 +119,8 @@ export interface ExportConfig {
 
 export interface StoryInput {
   topic: string;
-  language: Language;
+  language: StoryLanguageCode;
+  complexityLanguage?: UILanguage;
   narrativeStyle?: NarrativeStyle;
   preferredLayer?: number;
 }

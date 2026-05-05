@@ -1,11 +1,19 @@
-import type { Language, NarrativeStyle } from "./story";
+import type {
+  Language,
+  LLMProvider,
+  NarrativeStyle,
+  StoryLanguageCode,
+  StoryLanguagePreference,
+} from "./story";
 
 export type Theme = "light" | "dark" | "system";
+export type StorageMode = "indexeddb" | "localstorage" | "memory";
+export type ApiTestStatus = "success" | "failed";
 
 export interface UserPreferences {
   id: string;
   uiLanguage: Language;
-  storyLanguage: Language;
+  storyLanguagePreference: StoryLanguagePreference;
   preferredDepth: number;
   favoriteTopics: string[];
   avoidedTopics: string[];
@@ -17,11 +25,21 @@ export interface UserPreferences {
 }
 
 export interface LLMConfig {
-  provider: "openai" | "claude" | "custom";
+  provider: LLMProvider;
   apiKey: string;
   endpoint: string;
   model: string;
   maxTokens: number;
+}
+
+export interface ApiProfile extends LLMConfig {
+  id: string;
+  name: string;
+  isActive: boolean;
+  lastTestedAt?: string;
+  lastTestStatus?: ApiTestStatus;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export const LLM_PROVIDER_DEFAULTS: Record<
@@ -46,10 +64,20 @@ export interface ReadingHistoryEntry {
   storyId: string;
   topic: string;
   title: string;
-  language: Language;
+  language: StoryLanguageCode;
   currentLayer: number;
   readProgress: number;
   visitedAt: string;
   estimatedReadTime: number;
   narrativeStyle: NarrativeStyle;
+}
+
+export interface VersionInfoSnapshot {
+  appVersion: string;
+  environment: string;
+  storageMode: StorageMode;
+  apiStatus: "unconfigured" | "configured" | "available" | "failed";
+  activeProvider?: LLMProvider;
+  activeModel?: string;
+  lastTestedAt?: string;
 }

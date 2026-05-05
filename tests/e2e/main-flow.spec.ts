@@ -1,0 +1,125 @@
+import { expect, test } from "@playwright/test";
+
+function mockOpenAIResponse(body: string) {
+  return {
+    status: 200,
+    contentType: "application/json",
+    body,
+  };
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.route("https://api.openai.com/v1/chat/completions", async (route) => {
+    const payload = JSON.parse(route.request().postData() ?? "{}");
+    const serializedMessages = JSON.stringify(payload.messages ?? []);
+
+    if (payload.stream) {
+      await route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: [
+          'data: {"choices":[{"delta":{"content":"# 隧道是怎么挖的？\\n\\n工人会先测量地层，再分段挖掘，并用支护结构保证安全。\\n\\n---\\n\\n## 好奇链接\\n- 地铁为什么要通风(地下空气流动很有趣)"}}]}\n\n',
+          'data: {"usage":{"prompt_tokens":24,"completion_tokens":36}}\n\n',
+          "data: [DONE]\n\n",
+        ].join(""),
+      });
+      return;
+    }
+
+    if (
+      serializedMessages.includes("分析以下问题的复杂度") ||
+      serializedMessages.includes("Analyze the complexity")
+    ) {
+      await route.fulfill(
+        mockOpenAIResponse(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: '{"suggestedLayer":2,"reason":"快速了解"}',
+                },
+              },
+            ],
+            usage: {
+              prompt_tokens: 12,
+              completion_tokens: 8,
+            },
+          })
+        )
+      );
+      return;
+    }
+
+    if (
+      serializedMessages.includes("生成 3 个自然延伸的好奇话题") ||
+      serializedMessages.includes("generate 3 naturally extending curiosity topics")
+    ) {
+      await route.fulfill(
+        mockOpenAIResponse(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content:
+                    '{"links":[{"topic":"盾构机为什么不会迷路","linkText":"继续看挖掘定位系统","relationType":"mechanism"}]}',
+                },
+              },
+            ],
+            usage: {
+              prompt_tokens: 10,
+              completion_tokens: 16,
+            },
+          })
+        )
+      );
+      return;
+    }
+
+    await route.fulfill(
+      mockOpenAIResponse(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: "ok",
+              },
+            },
+          ],
+          usage: {
+            prompt_tokens: 4,
+            completion_tokens: 2,
+          },
+        })
+      )
+    );
+  });
+});
+
+test("configures an API profile, generates a story, opens the reader, and exports markdown", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+
+  await page.getByLabel("Profile 名称").fill("E2E Profile");
+  await page.getByLabel("API Key").fill("test-key");
+  await page.getByRole("button", { name: "测试连接" }).click();
+  await expect(page.getByText("连接成功")).toBeVisible();
+  await page.getByRole("button", { name: "保存" }).click();
+
+  await page.getByRole("link", { name: /探索|Explore/ }).click();
+  await page.getByPlaceholder(/输入问题|Enter a question/).fill("隧道是怎么挖的？");
+  await page.getByRole("button", { name: /生成故事|Generate Story/ }).click();
+  await expect(page.getByText(/推荐层级|Recommended/)).toBeVisible();
+  await page.getByRole("button", { name: /生成 .* 故事|Generate .* Story/ }).click();
+
+  await expect(page).toHaveURL(/\/reader\?id=/);
+  await expect(
+    page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()
+  ).toBeVisible();
+
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByTitle(/导出|Export/).click();
+  await page.getByText(/Markdown/).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain(".md");
+});

@@ -3,10 +3,11 @@ import type {
   Story,
   StoryLayer,
   CuriosityLink,
-  Language,
   NarrativeStyle,
   LayerCode,
   StoryInput,
+  StoryLanguageCode,
+  UILanguage,
 } from "@/types";
 import { LAYERS } from "@/constants";
 import { LLMService, type LLMResponse } from "./llm";
@@ -39,15 +40,42 @@ export class StoryEngine {
 
   async assessComplexity(
     topic: string,
-    lang: Language
+    lang: UILanguage
   ): Promise<{ layer: number; reason: string }> {
+    const result = await this.assessComplexityDetailed(topic, lang);
+    return {
+      layer: result.layer,
+      reason: result.reason,
+    };
+  }
+
+  private async assessComplexityDetailed(
+    topic: string,
+    lang: UILanguage
+  ): Promise<{
+    layer: number;
+    reason: string;
+    inputTokens: number;
+    outputTokens: number;
+  }> {
     const prompt = buildComplexityAssessmentPrompt(topic, lang);
     try {
-      const result = await this.llmService.parse<ComplexityResult>(prompt);
-      const layer = Math.max(1, Math.min(5, result.suggestedLayer));
-      return { layer, reason: result.reason };
+      const { data, response } =
+        await this.llmService.parseWithMetadata<ComplexityResult>(prompt);
+      const layer = Math.max(1, Math.min(5, data.suggestedLayer));
+      return {
+        layer,
+        reason: data.reason,
+        inputTokens: response.inputTokens,
+        outputTokens: response.outputTokens,
+      };
     } catch {
-      return { layer: 2, reason: lang === "zh" ? "默认推荐" : "Default" };
+      return {
+        layer: 2,
+        reason: lang === "zh" ? "默认推荐" : "Default",
+        inputTokens: 0,
+        outputTokens: 0,
+      };
     }
   }
 
@@ -100,7 +128,7 @@ export class StoryEngine {
     topic: string,
     layer: LayerCode,
     style: NarrativeStyle,
-    lang: Language,
+    lang: StoryLanguageCode,
     onToken?: (token: string) => void
   ): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
     const { system, user } = buildStoryPrompt(topic, layer, style, lang);
@@ -138,20 +166,42 @@ export class StoryEngine {
   async generateCuriosityLinks(
     topic: string,
     storyId: string,
-    lang: Language
+    lang: UILanguage
   ): Promise<CuriosityLink[]> {
+    const result = await this.generateCuriosityLinksDetailed(topic, storyId, lang);
+    return result.links;
+  }
+
+  private async generateCuriosityLinksDetailed(
+    topic: string,
+    storyId: string,
+    lang: UILanguage
+  ): Promise<{
+    links: CuriosityLink[];
+    inputTokens: number;
+    outputTokens: number;
+  }> {
     const prompt = buildCuriosityLinksPrompt(topic, lang);
     try {
-      const result = await this.llmService.parse<CuriosityLinksResult>(prompt);
-      return result.links.map((link) => ({
-        id: uuid(),
-        fromStoryId: storyId,
-        toTopic: link.topic,
-        linkText: link.linkText,
-        relationType: link.relationType,
-      }));
+      const { data, response } =
+        await this.llmService.parseWithMetadata<CuriosityLinksResult>(prompt);
+      return {
+        links: data.links.map((link) => ({
+          id: uuid(),
+          fromStoryId: storyId,
+          toTopic: link.topic,
+          linkText: link.linkText,
+          relationType: link.relationType,
+        })),
+        inputTokens: response.inputTokens,
+        outputTokens: response.outputTokens,
+      };
     } catch {
-      return [];
+      return {
+        links: [],
+        inputTokens: 0,
+        outputTokens: 0,
+      };
     }
   }
 
@@ -180,13 +230,17 @@ export class StoryEngine {
     onToken?: (token: string) => void
   ): Promise<Story> {
     const storyId = uuid();
-    const lang = input.language;
+    const storyLanguage = input.language;
+    const uiLanguage =
+      input.complexityLanguage ??
+      (storyLanguage.startsWith("zh") ? "zh" : "en");
 
     // Assess complexity
-    const { layer: suggestedLayer } = await this.assessComplexity(
+    const complexityResult = await this.assessComplexityDetailed(
       input.topic,
-      lang
+      uiLanguage
     );
+    const suggestedLayer = complexityResult.layer;
 
     // Determine style
     const style = input.narrativeStyle ?? this.selectNarrativeStyle(input.topic);
@@ -200,7 +254,7 @@ export class StoryEngine {
       input.topic,
       layerCode,
       style,
-      lang,
+      storyLanguage,
       onToken
     );
 
@@ -218,21 +272,29 @@ export class StoryEngine {
     };
 
     // Generate curiosity links
-    const curiosityLinks = await this.generateCuriosityLinks(
+    const curiosityResult = await this.generateCuriosityLinksDetailed(
       input.topic,
       storyId,
-      lang
+      uiLanguage
     );
+    const curiosityLinks = curiosityResult.links;
 
     // Calculate estimated cost (rough estimates)
-    const estimatedCost = this.estimateCost(inputTokens, outputTokens);
+    const totalInputTokens =
+      complexityResult.inputTokens + curiosityResult.inputTokens + inputTokens;
+    const totalOutputTokens =
+      complexityResult.outputTokens + curiosityResult.outputTokens + outputTokens;
+    const estimatedCost = this.estimateCost(
+      totalInputTokens,
+      totalOutputTokens
+    );
 
     const story: Story = {
       id: storyId,
       createdAt: new Date().toISOString(),
       topic: input.topic,
       title: input.topic,
-      language: lang,
+      language: storyLanguage,
       layers: [storyLayer],
       currentLayer: layerConfig.level,
       narrativeStyle: style,
@@ -244,12 +306,20 @@ export class StoryEngine {
       sourceReferences: [],
       suggestedLayer,
       tokenUsage: {
-        inputTokens,
-        outputTokens,
-        totalTokens: inputTokens + outputTokens,
-        model: "",
+        provider: this.llmService.provider,
+        inputTokens: totalInputTokens,
+        outputTokens: totalOutputTokens,
+        totalTokens: totalInputTokens + totalOutputTokens,
+        model: this.llmService.model,
         estimatedCost,
-        timestamp: new Date().toISOString(),
+        estimated:
+          complexityResult.inputTokens === 0 ||
+          complexityResult.outputTokens === 0 ||
+          curiosityResult.inputTokens === 0 ||
+          curiosityResult.outputTokens === 0 ||
+          inputTokens === 0 ||
+          outputTokens === 0,
+        createdAt: new Date().toISOString(),
       },
     };
 
@@ -262,7 +332,11 @@ export class StoryEngine {
     story: Story,
     targetLevel: number,
     onToken?: (token: string) => void
-  ): Promise<StoryLayer> {
+  ): Promise<{
+    layer: StoryLayer;
+    inputTokens: number;
+    outputTokens: number;
+  }> {
     const layerConfig = LAYERS.find((l) => l.level === targetLevel) ?? LAYERS[0];
     const style = story.narrativeStyle;
 
@@ -277,13 +351,17 @@ export class StoryEngine {
     const { storyContent, takeaway } = this.parseStoryContent(content);
 
     return {
-      id: uuid(),
-      level: layerConfig.level,
-      codeName: layerConfig.code,
-      title: story.topic,
-      content: storyContent,
-      readTime: layerConfig.readTime,
-      keyTakeaway: takeaway,
+      layer: {
+        id: uuid(),
+        level: layerConfig.level,
+        codeName: layerConfig.code,
+        title: story.topic,
+        content: storyContent,
+        readTime: layerConfig.readTime,
+        keyTakeaway: takeaway,
+      },
+      inputTokens,
+      outputTokens,
     };
   }
 

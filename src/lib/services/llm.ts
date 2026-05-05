@@ -1,6 +1,4 @@
 import type { LLMConfig } from "@/types";
-import { getLanguageInstruction } from "@/lib/i18n";
-import type { Language } from "@/types";
 
 export interface LLMResponse {
   content: string;
@@ -23,6 +21,14 @@ export class LLMService {
 
   private get isClaude(): boolean {
     return this.config.provider === "claude";
+  }
+
+  get provider(): LLMConfig["provider"] {
+    return this.config.provider;
+  }
+
+  get model(): string {
+    return this.config.model;
   }
 
   private get headers(): Record<string, string> {
@@ -112,6 +118,14 @@ export class LLMService {
   }
 
   async parse<T>(prompt: string, system?: string): Promise<T> {
+    const { data } = await this.parseWithMetadata<T>(prompt, system);
+    return data;
+  }
+
+  async parseWithMetadata<T>(
+    prompt: string,
+    system?: string
+  ): Promise<{ data: T; response: LLMResponse }> {
     const response = await this.generate(
       prompt,
       this.config.maxTokens,
@@ -121,9 +135,15 @@ export class LLMService {
     // Try to extract JSON from response
     const jsonMatch = response.content.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
-      return JSON.parse(jsonMatch[0]) as T;
+      return {
+        data: JSON.parse(jsonMatch[0]) as T,
+        response,
+      };
     }
-    return JSON.parse(response.content) as T;
+    return {
+      data: JSON.parse(response.content) as T,
+      response,
+    };
   }
 
   stream(

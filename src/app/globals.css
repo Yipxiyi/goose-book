@@ -111,6 +111,10 @@
     animation: fadeIn 0.5s ease-in;
   }
 
+  .page-transition {
+    animation: pageEnter 0.22s ease-out both;
+  }
+
   @keyframes fadeIn {
     from {
       opacity: 0;
@@ -126,6 +130,17 @@
     from {
       opacity: 0;
       transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes pageEnter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
     }
     to {
       opacity: 1;
@@ -151,5 +166,16 @@
   }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-content p,
+  .fade-in,
+  .page-transition,
+  .curiosity-card {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    transform: none !important;
   }
 }

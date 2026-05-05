@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { resolveStoryLanguage } from "@/constants";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
-import { StoryEngine } from "@/lib/services";
+import { StoryEngine, createTokenUsageRecord } from "@/lib/services";
+import { saveTokenUsage } from "@/lib/storage";
 import { LAYERS } from "@/constants";
 
 const INSPIRATION_ZH = [
@@ -98,10 +100,15 @@ export default function ExplorePage() {
 
     try {
       const engine = new StoryEngine(llmConfig);
+      const storyLanguage = resolveStoryLanguage(
+        preferences.storyLanguagePreference,
+        preferences.uiLanguage
+      );
       const story = await engine.generateStory(
         {
           topic: topic.trim(),
-          language: preferences.storyLanguage,
+          language: storyLanguage,
+          complexityLanguage: preferences.uiLanguage,
           preferredLayer: selectedLayer ?? undefined,
         },
         undefined,
@@ -109,6 +116,20 @@ export default function ExplorePage() {
       );
 
       await addStory(story);
+      if (story.tokenUsage) {
+        await saveTokenUsage(
+          createTokenUsageRecord({
+            config: llmConfig,
+            storyId: story.id,
+            layerLevel: story.currentLayer,
+            mode: "story",
+            inputTokens: story.tokenUsage.inputTokens,
+            outputTokens: story.tokenUsage.outputTokens,
+            inputText: topic.trim(),
+            outputText: story.layers[0]?.content,
+          })
+        );
+      }
       setCurrentStory(story);
       await recordVisit(story);
       incrementStoriesRead();
@@ -236,8 +257,8 @@ export default function ExplorePage() {
         <div className="mb-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-xl border border-yellow-200 dark:border-yellow-800/30">
           <p className="text-sm text-yellow-800 dark:text-yellow-300 font-sans">
             {lang === "zh"
-              ? "请先在设置页面配置 API Key 才能生成故事。"
-              : "Please configure your API Key in Settings first."}
+              ? "请先在设置页创建并激活一个 API Profile 才能生成故事。"
+              : "Create and activate an API profile in Settings before generating a story."}
           </p>
         </div>
       )}

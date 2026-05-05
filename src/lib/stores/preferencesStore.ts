@@ -1,76 +1,139 @@
 import { create } from "zustand";
-import type { Language, NarrativeStyle, UserPreferences, LLMConfig, Theme } from "@/types";
+import type {
+  ApiProfile,
+  Language,
+  LLMConfig,
+  NarrativeStyle,
+  StorageMode,
+  StoryLanguagePreference,
+  Theme,
+  UserPreferences,
+} from "@/types";
 import {
-  getPreferences,
-  savePreferences,
+  activateApiProfile,
+  deleteApiProfile,
+  getApiProfiles,
   getLLMConfig,
+  getPreferences,
   saveLLMConfig,
+  savePreferences,
+  testLLMConnection,
+  upsertApiProfile,
 } from "@/lib/storage/localstorage";
+import { getStorageMode } from "@/lib/storage";
 import { t } from "@/lib/i18n";
 
 function applyTheme(theme: Theme) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") {
+    return;
+  }
+
   const root = document.documentElement;
   const isDark =
     theme === "dark" ||
-    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    (theme === "system" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+
   root.classList.toggle("dark", isDark);
 }
 
 interface PreferencesState {
   preferences: UserPreferences;
+  apiProfiles: ApiProfile[];
   llmConfig: LLMConfig | null;
+  storageMode: StorageMode;
   isLoaded: boolean;
-
-  // Actions
-  loadPreferences: () => void;
+  loadPreferences: () => Promise<void>;
   loadLLMConfig: () => Promise<void>;
+  refreshStorageMode: () => Promise<void>;
   setUILanguage: (lang: Language) => void;
-  setStoryLanguage: (lang: Language) => void;
+  setStoryLanguagePreference: (preference: StoryLanguagePreference) => void;
   setFontSize: (size: number) => void;
   setNarrativeStylePreference: (style?: NarrativeStyle) => void;
   setPreferredDepth: (depth: number) => void;
   setTheme: (theme: Theme) => void;
   saveLLMConfigAction: (config: LLMConfig) => Promise<void>;
+  upsertApiProfileAction: (
+    profile: Omit<ApiProfile, "createdAt" | "updatedAt">
+  ) => Promise<void>;
+  activateApiProfileAction: (profileId: string) => Promise<void>;
+  deleteApiProfileAction: (profileId: string) => Promise<void>;
+  testApiProfileAction: (
+    profile: LLMConfig & { id?: string }
+  ) => Promise<{ success: boolean; error?: string }>;
   incrementStoriesRead: () => void;
   addTimeSpent: (seconds: number) => void;
   t: (key: string) => string;
 }
 
+const DEFAULT_PREFERENCES: UserPreferences = {
+  id: "default",
+  uiLanguage: "zh",
+  storyLanguagePreference: "follow-ui",
+  preferredDepth: 2,
+  favoriteTopics: [],
+  avoidedTopics: [],
+  fontSize: 16,
+  theme: "system",
+  totalStoriesRead: 0,
+  totalTimeSpent: 0,
+};
+
+function syncRuntimeState(
+  preferences: UserPreferences,
+  apiProfiles: ApiProfile[],
+  storageMode: StorageMode
+) {
+  const activeProfile = apiProfiles.find((profile) => profile.isActive) ?? null;
+
+  return {
+    preferences,
+    apiProfiles,
+    llmConfig: activeProfile
+      ? {
+          provider: activeProfile.provider,
+          apiKey: activeProfile.apiKey,
+          endpoint: activeProfile.endpoint,
+          model: activeProfile.model,
+          maxTokens: activeProfile.maxTokens,
+        }
+      : null,
+    storageMode,
+  };
+}
+
 export const usePreferencesStore = create<PreferencesState>((set, get) => ({
-  preferences: {
-    id: "default",
-    uiLanguage: "zh",
-    storyLanguage: "zh",
-    preferredDepth: 2,
-    favoriteTopics: [],
-    avoidedTopics: [],
-    fontSize: 16,
-    theme: "system",
-    totalStoriesRead: 0,
-    totalTimeSpent: 0,
-  },
+  preferences: DEFAULT_PREFERENCES,
+  apiProfiles: [],
   llmConfig: null,
+  storageMode: "memory",
   isLoaded: false,
 
-  loadPreferences: () => {
-    const prefs = getPreferences();
-    set({ preferences: prefs, isLoaded: true });
-    applyTheme(prefs.theme);
-    // Listen for system theme changes when using "system" theme
-    if (typeof window !== "undefined") {
-      const mq = window.matchMedia("(prefers-color-scheme: dark)");
-      mq.addEventListener("change", () => {
-        if (get().preferences.theme === "system") {
-          applyTheme("system");
-        }
-      });
-    }
+  loadPreferences: async () => {
+    const [preferences, apiProfiles, storageMode] = await Promise.all([
+      Promise.resolve(getPreferences()),
+      getApiProfiles(),
+      getStorageMode(),
+    ]);
+
+    set({
+      ...syncRuntimeState(preferences, apiProfiles, storageMode),
+      isLoaded: true,
+    });
+    applyTheme(preferences.theme);
   },
 
   loadLLMConfig: async () => {
-    const config = await getLLMConfig();
-    set({ llmConfig: config });
+    const [llmConfig, apiProfiles] = await Promise.all([
+      getLLMConfig(),
+      getApiProfiles(),
+    ]);
+
+    set({ llmConfig, apiProfiles });
+  },
+
+  refreshStorageMode: async () => {
+    set({ storageMode: await getStorageMode() });
   },
 
   setUILanguage: (lang) => {
@@ -80,31 +143,37 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     }));
   },
 
-  setStoryLanguage: (lang) => {
-    savePreferences({ storyLanguage: lang });
+  setStoryLanguagePreference: (storyLanguagePreference) => {
+    savePreferences({ storyLanguagePreference });
     set((state) => ({
-      preferences: { ...state.preferences, storyLanguage: lang },
+      preferences: {
+        ...state.preferences,
+        storyLanguagePreference,
+      },
     }));
   },
 
-  setFontSize: (size) => {
-    savePreferences({ fontSize: size });
+  setFontSize: (fontSize) => {
+    savePreferences({ fontSize });
     set((state) => ({
-      preferences: { ...state.preferences, fontSize: size },
+      preferences: { ...state.preferences, fontSize },
     }));
   },
 
-  setNarrativeStylePreference: (style) => {
-    savePreferences({ narrativeStylePreference: style });
+  setNarrativeStylePreference: (narrativeStylePreference) => {
+    savePreferences({ narrativeStylePreference });
     set((state) => ({
-      preferences: { ...state.preferences, narrativeStylePreference: style },
+      preferences: {
+        ...state.preferences,
+        narrativeStylePreference,
+      },
     }));
   },
 
-  setPreferredDepth: (depth) => {
-    savePreferences({ preferredDepth: depth });
+  setPreferredDepth: (preferredDepth) => {
+    savePreferences({ preferredDepth });
     set((state) => ({
-      preferences: { ...state.preferences, preferredDepth: depth },
+      preferences: { ...state.preferences, preferredDepth },
     }));
   },
 
@@ -118,7 +187,87 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   saveLLMConfigAction: async (config) => {
     await saveLLMConfig(config);
-    set({ llmConfig: config });
+    const [llmConfig, apiProfiles] = await Promise.all([
+      getLLMConfig(),
+      getApiProfiles(),
+    ]);
+    set({ llmConfig, apiProfiles });
+  },
+
+  upsertApiProfileAction: async (profile) => {
+    const apiProfiles = await upsertApiProfile(profile);
+    const activeProfile =
+      apiProfiles.find((candidate) => candidate.isActive) ?? null;
+
+    set({
+      apiProfiles,
+      llmConfig: activeProfile
+        ? {
+            provider: activeProfile.provider,
+            apiKey: activeProfile.apiKey,
+            endpoint: activeProfile.endpoint,
+            model: activeProfile.model,
+            maxTokens: activeProfile.maxTokens,
+          }
+        : null,
+    });
+  },
+
+  activateApiProfileAction: async (profileId) => {
+    const apiProfiles = await activateApiProfile(profileId);
+    const activeProfile =
+      apiProfiles.find((candidate) => candidate.isActive) ?? null;
+
+    set({
+      apiProfiles,
+      llmConfig: activeProfile
+        ? {
+            provider: activeProfile.provider,
+            apiKey: activeProfile.apiKey,
+            endpoint: activeProfile.endpoint,
+            model: activeProfile.model,
+            maxTokens: activeProfile.maxTokens,
+          }
+        : null,
+    });
+  },
+
+  deleteApiProfileAction: async (profileId) => {
+    const apiProfiles = await deleteApiProfile(profileId);
+    const activeProfile =
+      apiProfiles.find((candidate) => candidate.isActive) ?? null;
+
+    set({
+      apiProfiles,
+      llmConfig: activeProfile
+        ? {
+            provider: activeProfile.provider,
+            apiKey: activeProfile.apiKey,
+            endpoint: activeProfile.endpoint,
+            model: activeProfile.model,
+            maxTokens: activeProfile.maxTokens,
+          }
+        : null,
+    });
+  },
+
+  testApiProfileAction: async (profile) => {
+    const result = await testLLMConnection(profile);
+    const existingProfile = get().apiProfiles.find(
+      (candidate) => candidate.id === profile.id
+    );
+
+    if (existingProfile?.id) {
+      await get().upsertApiProfileAction({
+        ...existingProfile,
+        ...profile,
+        id: existingProfile.id,
+        lastTestedAt: new Date().toISOString(),
+        lastTestStatus: result.success ? "success" : "failed",
+      });
+    }
+
+    return result;
   },
 
   incrementStoriesRead: () => {

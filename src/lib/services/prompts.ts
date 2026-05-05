@@ -1,7 +1,15 @@
-import type { Language, NarrativeStyle, LayerCode } from "@/types";
+import type {
+  LayerCode,
+  NarrativeStyle,
+  StoryLanguageCode,
+  UILanguage,
+} from "@/types";
 import { getLanguageInstruction } from "@/lib/i18n";
 
-export function getNarrativeStyleInstruction(style: NarrativeStyle, lang: Language): string {
+export function getNarrativeStyleInstruction(
+  style: NarrativeStyle,
+  lang: UILanguage
+): string {
   const styles: Record<NarrativeStyle, { zh: string; en: string }> = {
     story: {
       zh: "用一个虚构人物的视角展开叙事。主角有名字、有处境、有情绪，知识作为情节推进的副产品自然浮现。语言亲切，节奏舒缓，像朋友在讲一段经历。",
@@ -40,7 +48,7 @@ export function getNarrativeStyleInstruction(style: NarrativeStyle, lang: Langua
   return styles[style]?.[lang] ?? styles.story[lang];
 }
 
-export function getLayerInstruction(layer: LayerCode, lang: Language): string {
+export function getLayerInstruction(layer: LayerCode, lang: UILanguage): string {
   const instructions: Record<LayerCode, { zh: string; en: string }> = {
     Egg: {
       zh: "用一句话(不超过30个字)给出最核心的答案。简洁、准确、有趣。",
@@ -71,11 +79,12 @@ export function buildStoryPrompt(
   topic: string,
   layer: LayerCode,
   style: NarrativeStyle,
-  lang: Language
+  lang: StoryLanguageCode
 ): { system: string; user: string } {
   const langInstruction = getLanguageInstruction(lang);
-  const styleInstruction = getNarrativeStyleInstruction(style, lang);
-  const layerInstruction = getLayerInstruction(layer, lang);
+  const uiLanguage = lang.startsWith("zh") ? "zh" : "en";
+  const styleInstruction = getNarrativeStyleInstruction(style, uiLanguage);
+  const layerInstruction = getLayerInstruction(layer, uiLanguage);
 
   const system = `你是一个知识故事化专家，擅长把任何话题转化为引人入胜的故事。
 
@@ -110,7 +119,7 @@ ${styleInstruction}
 
 export function buildComplexityAssessmentPrompt(
   topic: string,
-  lang: Language
+  lang: UILanguage
 ): string {
   if (lang === "zh") {
     return `分析以下问题的复杂度，返回推荐的阅读层级。
@@ -157,7 +166,7 @@ Return ONLY this JSON format, no other content:
 
 export function buildCuriosityLinksPrompt(
   topic: string,
-  lang: Language
+  lang: UILanguage
 ): string {
   if (lang === "zh") {
     return `基于话题「${topic}」，生成 3 个自然延伸的好奇话题。

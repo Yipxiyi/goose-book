@@ -136,3 +136,69 @@
 - `goosebook.dev` 当前在 Pages 中状态为 `pending`
 - Cloudflare 返回的域名验证信息为 `CNAME record not set`
 - 如需激活 apex 域名，需要继续完成 DNS / Cloudflare Zone 侧配置
+
+---
+
+### 2026-05-06 - v0.1.0 Foundation UX & Quality
+
+#### Summary
+
+完成 Goose Book `v0.1.0` 的基础能力重构与交付：将故事语言升级为多语种“故事语言偏好”，引入可降级的存储抽象与多 API Profile 配置，修复 Token 用量统计链路，新增设置页运行状态面板、本地备份恢复、阅读深度说明、导航栏主题切换、分页化历史/收藏展示，以及基础单元测试与端到端测试命令。
+
+#### Changed Files
+
+- `src/types/story.ts` — 扩展故事语言、TokenUsage 记录结构、StoryInput 复杂度语言配置
+- `src/types/user.ts` — 新增 `ApiProfile`、`StorageMode`、运行状态快照模型
+- `src/constants/storyLanguages.ts` — 多语种故事语言选项、偏好解析与显示文案
+- `src/constants/appRuntime.ts` — 统一应用版本与环境来源
+- `src/constants/layers.ts` — 补充层级中文名与说明
+- `src/constants/index.ts` — 导出新常量模块
+- `src/lib/i18n/index.ts` — 按故事语言生成 LLM 语言指令
+- `src/lib/i18n/translations.ts` — 增补设置页运行状态、Profile、备份恢复等文案
+- `src/lib/services/llm.ts` — 新增 `parseWithMetadata` 以保留 JSON 解析时的 Token 元数据
+- `src/lib/services/prompts.ts` — 区分 UI 语言与故事语言
+- `src/lib/services/storyEngine.ts` — 聚合复杂度评估、正文生成、好奇链接生成的 Token 用量
+- `src/lib/services/tokenUsage.ts` — 统一 TokenUsage 记录生成与汇总逻辑
+- `src/lib/services/index.ts` — 导出 TokenUsage 服务
+- `src/lib/storage/localstorage.ts` — 偏好迁移、多 API Profile 加密存储、配置备份恢复
+- `src/lib/storage/indexeddb.ts` — 新增 `IndexedDB -> LocalStorage -> Memory` 降级式存储抽象
+- `src/lib/stores/preferencesStore.ts` — 统一偏好、Profile、运行态装载与操作
+- `src/lib/stores/storyStore.ts` — 接入新的存储抽象并修复历史去重
+- `src/components/layout/Navigation.tsx` — 导航栏主题切换
+- `src/components/layout/ClientLayout.tsx` — 异步运行态装载、页面切换过渡、系统主题监听
+- `src/app/globals.css` — 页面切换动画与 `prefers-reduced-motion` 适配
+- `src/app/explore/page.tsx` — 故事语言偏好接入与初始 Token 记录落库
+- `src/app/reader/page.tsx` — 新层级生成 Token 记录与层级说明展示
+- `src/app/settings/page.tsx` — 全面重写为运行状态面板 + API Profiles + 备份恢复 + Token 汇总 + 分页历史/收藏
+- `scripts/serve-static.mjs` — 为静态导出产物提供 clean URL 本地服务能力
+- `package.json` — 新增 `test`、`test:watch`、`serve:static`、`e2e` 脚本
+- `playwright.config.ts` — 端到端测试配置，支持外部 server 模式
+- `vitest.config.ts` — 单元测试配置
+- `tests/setup.ts` — Vitest 运行时 polyfill
+- `tests/unit/storyEngine.test.ts` — StoryEngine 纯逻辑测试
+- `tests/unit/tokenUsage.test.ts` — TokenUsage 汇总逻辑测试
+- `tests/unit/storage.test.ts` — 存储降级与数据落盘测试
+- `tests/unit/preferencesStore.test.ts` — 偏好状态持久化测试
+- `tests/e2e/main-flow.spec.ts` — 设置 API -> 生成故事 -> 阅读 -> Markdown 导出的主路径测试
+- `tsconfig.json` — 排除测试目录，避免 Next 构建阶段误编译测试文件
+- `docs/superpowers/plans/2026-05-05-goose-book-versioned-delivery.md` — 版本化交付计划
+
+#### Key Decisions
+
+- 保持 Goose Book 纯前端 / 静态导出架构不变，同时为后续版本预留架构检查点
+- 用 `storyLanguagePreference` 区分“故事输出语言偏好”和“界面语言”，并通过 `follow-ui` 选项保持低心智负担
+- 存储层采用显式降级顺序 `IndexedDB -> LocalStorage -> Memory`，并将当前模式暴露给设置页
+- 多 API 配置采用加密的 Profile 数组模型，兼容旧的单配置存储格式并自动迁移
+- Token 统计统一为结构化记录，正文生成、复杂度评估、好奇链接和追加层级都纳入统计
+- 为静态导出补一个本地 clean URL 服务脚本，避免 `/settings`、`/reader` 这类路径在本地端到端测试时 404
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run e2e`
+- `git diff --check`
+
+#### Remaining Work
+
+- 进入 `v0.2.0`：链接导入、分享链接、动态 OG、自定义叙事风格与风格导入导出

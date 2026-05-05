@@ -1,15 +1,24 @@
-import type { Language, NarrativeStyle, UserPreferences, LLMConfig } from "@/types";
+import { v4 as uuid } from "uuid";
+import type {
+  ApiProfile,
+  Language,
+  LLMConfig,
+  NarrativeStyle,
+  StoryLanguagePreference,
+  UserPreferences,
+} from "@/types";
 
 const KEYS = {
   PREFERENCES: "goose-book-preferences",
-  LLM_CONFIG: "goose-book-llm-config",
+  API_PROFILES: "goose-book-api-profiles",
+  LEGACY_LLM_CONFIG: "goose-book-llm-config",
   ENCRYPTION_KEY: "goose-book-enc-key",
 } as const;
 
 const DEFAULT_PREFERENCES: UserPreferences = {
   id: "default",
   uiLanguage: "zh",
-  storyLanguage: "zh",
+  storyLanguagePreference: "follow-ui",
   preferredDepth: 2,
   favoriteTopics: [],
   avoidedTopics: [],
@@ -19,21 +28,94 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   totalTimeSpent: 0,
 };
 
-// Preferences
+interface EncryptedData {
+  iv: string;
+  data: string;
+}
+
+function normalizeStoryLanguagePreference(
+  value: unknown,
+  uiLanguage: Language
+): StoryLanguagePreference {
+  if (value === "follow-ui") {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    if (value === "zh") {
+      return "zh-CN";
+    }
+
+    if (value === "en") {
+      return "en";
+    }
+
+    return value as StoryLanguagePreference;
+  }
+
+  return uiLanguage === "zh" ? "zh-CN" : "en";
+}
+
+function normalizePreferences(raw: unknown): UserPreferences {
+  if (!raw || typeof raw !== "object") {
+    return DEFAULT_PREFERENCES;
+  }
+
+  const parsed = raw as Partial<UserPreferences> & {
+    storyLanguage?: string;
+  };
+  const uiLanguage = parsed.uiLanguage ?? DEFAULT_PREFERENCES.uiLanguage;
+
+  return {
+    ...DEFAULT_PREFERENCES,
+    ...parsed,
+    uiLanguage,
+    storyLanguagePreference: normalizeStoryLanguagePreference(
+      parsed.storyLanguagePreference ?? parsed.storyLanguage,
+      uiLanguage
+    ),
+  };
+}
+
+function canUseLocalStorage(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  try {
+    const probeKey = "__goose-book-probe__";
+    localStorage.setItem(probeKey, "1");
+    localStorage.removeItem(probeKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function getPreferences(): UserPreferences {
-  if (typeof window === "undefined") return DEFAULT_PREFERENCES;
+  if (!canUseLocalStorage()) {
+    return DEFAULT_PREFERENCES;
+  }
+
   try {
     const stored = localStorage.getItem(KEYS.PREFERENCES);
-    if (!stored) return DEFAULT_PREFERENCES;
-    return { ...DEFAULT_PREFERENCES, ...JSON.parse(stored) };
+    if (!stored) {
+      return DEFAULT_PREFERENCES;
+    }
+
+    return normalizePreferences(JSON.parse(stored));
   } catch {
     return DEFAULT_PREFERENCES;
   }
 }
 
 export function savePreferences(prefs: Partial<UserPreferences>): void {
+  if (!canUseLocalStorage()) {
+    return;
+  }
+
   const current = getPreferences();
-  const updated = { ...current, ...prefs };
+  const updated = normalizePreferences({ ...current, ...prefs });
   localStorage.setItem(KEYS.PREFERENCES, JSON.stringify(updated));
 }
 
@@ -41,8 +123,10 @@ export function setUILanguage(lang: Language): void {
   savePreferences({ uiLanguage: lang });
 }
 
-export function setStoryLanguage(lang: Language): void {
-  savePreferences({ storyLanguage: lang });
+export function setStoryLanguagePreference(
+  storyLanguagePreference: StoryLanguagePreference
+): void {
+  savePreferences({ storyLanguagePreference });
 }
 
 export function setFontSize(size: number): void {
@@ -53,25 +137,269 @@ export function setNarrativeStylePreference(style?: NarrativeStyle): void {
   savePreferences({ narrativeStylePreference: style });
 }
 
-// LLM Config with encryption
-export async function getLLMConfig(): Promise<LLMConfig | null> {
-  if (typeof window === "undefined") return null;
-  try {
-    const stored = localStorage.getItem(KEYS.LLM_CONFIG);
-    if (!stored) return null;
+function normalizeProfiles(profiles: ApiProfile[]): ApiProfile[] {
+  if (profiles.length === 0) {
+    return [];
+  }
 
-    const encrypted = JSON.parse(stored);
+  let hasActive = false;
+
+  const normalized = profiles.map((profile, index) => {
+    const nextProfile: ApiProfile = {
+      ...profile,
+      name: profile.name.trim() || `Profile ${index + 1}`,
+      endpoint: profile.endpoint.trim(),
+      model: profile.model.trim(),
+      isActive: Boolean(profile.isActive),
+    };
+
+    if (nextProfile.isActive && !hasActive) {
+      hasActive = true;
+      return nextProfile;
+    }
+
+    return {
+      ...nextProfile,
+      isActive: false,
+    };
+  });
+
+  if (hasActive) {
+    return normalized;
+  }
+
+  return normalized.map((profile, index) => ({
+    ...profile,
+    isActive: index === 0,
+  }));
+}
+
+async function getKey(): Promise<CryptoKey> {
+  const stored = localStorage.getItem(KEYS.ENCRYPTION_KEY);
+  if (stored) {
+    const raw = Uint8Array.from(atob(stored), (char) => char.charCodeAt(0));
+    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
+      "encrypt",
+      "decrypt",
+    ]);
+  }
+
+  const key = await crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 },
+    true,
+    ["encrypt", "decrypt"]
+  );
+  const exported = await crypto.subtle.exportKey("raw", key);
+
+  localStorage.setItem(
+    KEYS.ENCRYPTION_KEY,
+    btoa(String.fromCharCode(...new Uint8Array(exported)))
+  );
+
+  return key;
+}
+
+async function encrypt(plaintext: string): Promise<EncryptedData> {
+  const key = await getKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(plaintext);
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    encoded
+  );
+
+  return {
+    iv: btoa(String.fromCharCode(...iv)),
+    data: btoa(String.fromCharCode(...new Uint8Array(encrypted))),
+  };
+}
+
+async function decrypt(encrypted: EncryptedData): Promise<string> {
+  const key = await getKey();
+  const iv = Uint8Array.from(atob(encrypted.iv), (char) =>
+    char.charCodeAt(0)
+  );
+  const data = Uint8Array.from(atob(encrypted.data), (char) =>
+    char.charCodeAt(0)
+  );
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    data
+  );
+
+  return new TextDecoder().decode(decrypted);
+}
+
+async function persistProfiles(profiles: ApiProfile[]): Promise<void> {
+  if (!canUseLocalStorage()) {
+    return;
+  }
+
+  const encrypted = await encrypt(JSON.stringify(normalizeProfiles(profiles)));
+  localStorage.setItem(KEYS.API_PROFILES, JSON.stringify(encrypted));
+}
+
+async function migrateLegacyConfig(): Promise<ApiProfile[]> {
+  const stored = localStorage.getItem(KEYS.LEGACY_LLM_CONFIG);
+  if (!stored) {
+    return [];
+  }
+
+  try {
+    const encrypted = JSON.parse(stored) as EncryptedData;
     const decrypted = await decrypt(encrypted);
-    return JSON.parse(decrypted);
+    const legacy = JSON.parse(decrypted) as LLMConfig;
+    const now = new Date().toISOString();
+    const profile: ApiProfile = {
+      id: uuid(),
+      name: "Default",
+      provider: legacy.provider,
+      apiKey: legacy.apiKey,
+      endpoint: legacy.endpoint,
+      model: legacy.model,
+      maxTokens: legacy.maxTokens,
+      isActive: true,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await persistProfiles([profile]);
+    localStorage.removeItem(KEYS.LEGACY_LLM_CONFIG);
+    return [profile];
   } catch {
-    return null;
+    return [];
   }
 }
 
+export async function getApiProfiles(): Promise<ApiProfile[]> {
+  if (!canUseLocalStorage()) {
+    return [];
+  }
+
+  try {
+    const stored = localStorage.getItem(KEYS.API_PROFILES);
+    if (!stored) {
+      return migrateLegacyConfig();
+    }
+
+    const encrypted = JSON.parse(stored) as EncryptedData;
+    const decrypted = await decrypt(encrypted);
+    const parsed = JSON.parse(decrypted) as ApiProfile[];
+    return normalizeProfiles(parsed);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveApiProfiles(profiles: ApiProfile[]): Promise<void> {
+  await persistProfiles(profiles);
+}
+
+export async function getActiveApiProfile(): Promise<ApiProfile | null> {
+  const profiles = await getApiProfiles();
+  return profiles.find((profile) => profile.isActive) ?? null;
+}
+
 export async function saveLLMConfig(config: LLMConfig): Promise<void> {
-  const json = JSON.stringify(config);
-  const encrypted = await encrypt(json);
-  localStorage.setItem(KEYS.LLM_CONFIG, JSON.stringify(encrypted));
+  const current = await getApiProfiles();
+  const now = new Date().toISOString();
+  const active = current.find((profile) => profile.isActive);
+
+  const profiles = active
+    ? current.map((profile) =>
+        profile.id === active.id
+          ? {
+              ...profile,
+              ...config,
+              isActive: true,
+              updatedAt: now,
+            }
+          : {
+              ...profile,
+              isActive: false,
+            }
+      )
+    : [
+        {
+          id: uuid(),
+          name: "Default",
+          ...config,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ];
+
+  await persistProfiles(profiles);
+}
+
+export async function getLLMConfig(): Promise<LLMConfig | null> {
+  const active = await getActiveApiProfile();
+  if (!active) {
+    return null;
+  }
+
+  return {
+    provider: active.provider,
+    apiKey: active.apiKey,
+    endpoint: active.endpoint,
+    model: active.model,
+    maxTokens: active.maxTokens,
+  };
+}
+
+export async function upsertApiProfile(
+  input: Omit<ApiProfile, "createdAt" | "updatedAt">
+): Promise<ApiProfile[]> {
+  const profiles = await getApiProfiles();
+  const now = new Date().toISOString();
+  const existing = profiles.find((profile) => profile.id === input.id);
+
+  const nextProfile: ApiProfile = existing
+    ? {
+        ...existing,
+        ...input,
+        updatedAt: now,
+      }
+    : {
+        ...input,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+  const nextProfiles = [
+    ...profiles.filter((profile) => profile.id !== nextProfile.id),
+    nextProfile,
+  ].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+
+  const normalized = nextProfiles.map((profile) => ({
+    ...profile,
+    isActive: input.isActive ? profile.id === nextProfile.id : profile.isActive,
+  }));
+
+  await persistProfiles(normalized);
+  return normalizeProfiles(normalized);
+}
+
+export async function activateApiProfile(profileId: string): Promise<ApiProfile[]> {
+  const profiles = await getApiProfiles();
+  const updated = profiles.map((profile) => ({
+    ...profile,
+    isActive: profile.id === profileId,
+    updatedAt: profile.id === profileId ? new Date().toISOString() : profile.updatedAt,
+  }));
+
+  await persistProfiles(updated);
+  return normalizeProfiles(updated);
+}
+
+export async function deleteApiProfile(profileId: string): Promise<ApiProfile[]> {
+  const profiles = await getApiProfiles();
+  const filtered = profiles.filter((profile) => profile.id !== profileId);
+  await persistProfiles(filtered);
+  return normalizeProfiles(filtered);
 }
 
 export async function testLLMConnection(
@@ -92,7 +420,7 @@ export async function testLLMConnection(
       headers["anthropic-version"] = "2023-06-01";
       headers["anthropic-dangerous-direct-browser-access"] = "true";
     } else {
-      headers["Authorization"] = `Bearer ${config.apiKey}`;
+      headers.Authorization = `Bearer ${config.apiKey}`;
     }
 
     const body = isClaude
@@ -122,70 +450,53 @@ export async function testLLMConnection(
     }
 
     return { success: true };
-  } catch (err) {
+  } catch (error) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : "Unknown error",
+      error: error instanceof Error ? error.message : "Unknown error",
     };
   }
 }
 
-// Web Crypto API helpers
-async function getKey(): Promise<CryptoKey> {
-  const stored = localStorage.getItem(KEYS.ENCRYPTION_KEY);
-  if (stored) {
-    const raw = Uint8Array.from(atob(stored), (c) => c.charCodeAt(0));
-    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, [
-      "encrypt",
-      "decrypt",
-    ]);
-  }
-
-  const key = await crypto.subtle.generateKey(
-    { name: "AES-GCM", length: 256 },
-    true,
-    ["encrypt", "decrypt"]
-  );
-  const exported = await crypto.subtle.exportKey("raw", key);
-  localStorage.setItem(
-    KEYS.ENCRYPTION_KEY,
-    btoa(String.fromCharCode(...new Uint8Array(exported)))
-  );
-  return key;
-}
-
-interface EncryptedData {
-  iv: string;
-  data: string;
-}
-
-async function encrypt(plaintext: string): Promise<EncryptedData> {
-  const key = await getKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encoded = new TextEncoder().encode(plaintext);
-
-  const encrypted = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv },
-    key,
-    encoded
-  );
-
+export async function exportSettingsSnapshot(): Promise<{
+  preferences: UserPreferences;
+  apiProfiles: ApiProfile[];
+}> {
   return {
-    iv: btoa(String.fromCharCode(...iv)),
-    data: btoa(String.fromCharCode(...new Uint8Array(encrypted))),
+    preferences: getPreferences(),
+    apiProfiles: await getApiProfiles(),
   };
 }
 
-async function decrypt(encrypted: EncryptedData): Promise<string> {
-  const key = await getKey();
-  const iv = Uint8Array.from(atob(encrypted.iv), (c) => c.charCodeAt(0));
-  const data = Uint8Array.from(atob(encrypted.data), (c) => c.charCodeAt(0));
+export async function importSettingsSnapshot(
+  snapshot: {
+    preferences?: UserPreferences;
+    apiProfiles?: ApiProfile[];
+  },
+  mode: "merge" | "overwrite"
+): Promise<void> {
+  const currentPreferences = getPreferences();
+  const currentProfiles = await getApiProfiles();
 
-  const decrypted = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv },
-    key,
-    data
-  );
+  const nextPreferences =
+    mode === "overwrite"
+      ? normalizePreferences(snapshot.preferences)
+      : normalizePreferences({
+          ...currentPreferences,
+          ...snapshot.preferences,
+        });
 
-  return new TextDecoder().decode(decrypted);
+  const nextProfiles =
+    mode === "overwrite"
+      ? normalizeProfiles(snapshot.apiProfiles ?? [])
+      : normalizeProfiles([
+          ...currentProfiles,
+          ...(snapshot.apiProfiles ?? []).filter(
+            (incoming) =>
+              !currentProfiles.some((profile) => profile.id === incoming.id)
+          ),
+        ]);
+
+  savePreferences(nextPreferences);
+  await persistProfiles(nextProfiles);
 }

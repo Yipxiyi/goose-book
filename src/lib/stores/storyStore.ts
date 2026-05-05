@@ -1,6 +1,13 @@
 import { create } from "zustand";
 import type { Story, StoryLayer, CuriosityLink } from "@/types";
-import { saveStory, getStory, getAllStories, getFavoriteStories, type HistoryEntry, saveHistory, getHistory } from "@/lib/storage/indexeddb";
+import {
+  getAllStories,
+  getFavoriteStories,
+  getHistory,
+  saveHistory,
+  saveStory,
+  type HistoryEntry,
+} from "@/lib/storage";
 
 interface StoryState {
   currentStory: Story | null;
@@ -178,6 +185,8 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       narrativeStyle: story.narrativeStyle,
     };
     await saveHistory(entry);
-    set((state) => ({ history: [entry, ...state.history] }));
+    set((state) => ({
+      history: [entry, ...state.history.filter((item) => item.storyId !== story.id)],
+    }));
   },
 }));

@@ -1,17 +1,55 @@
 import { openDB, type IDBPDatabase } from "idb";
-import type { Story, TokenUsage } from "@/types";
+import type {
+  ReadingHistoryEntry,
+  StorageMode,
+  Story,
+  TokenUsageRecord,
+} from "@/types";
 
 const DB_NAME = "goose-book";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+const LOCAL_STORAGE_KEY = "goose-book-app-data";
 
-let dbInstance: IDBPDatabase | null = null;
+interface PersistedAppData {
+  stories: Story[];
+  history: ReadingHistoryEntry[];
+  tokenUsage: TokenUsageRecord[];
+}
 
-async function getDB(): Promise<IDBPDatabase> {
-  if (dbInstance) return dbInstance;
+type GooseBookDatabase = IDBPDatabase<unknown>;
+
+const EMPTY_DATA: PersistedAppData = {
+  stories: [],
+  history: [],
+  tokenUsage: [],
+};
+
+let dbInstance: GooseBookDatabase | null = null;
+let resolvedStorageMode: StorageMode | null = null;
+let memoryData: PersistedAppData = { ...EMPTY_DATA };
+
+function canUseLocalStorage(): boolean {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  try {
+    const probeKey = "__goose-book-storage__";
+    localStorage.setItem(probeKey, "1");
+    localStorage.removeItem(probeKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function getDB(): Promise<GooseBookDatabase> {
+  if (dbInstance) {
+    return dbInstance;
+  }
 
   dbInstance = await openDB(DB_NAME, DB_VERSION, {
     upgrade(db) {
-      // Stories store
       if (!db.objectStoreNames.contains("stories")) {
         const storyStore = db.createObjectStore("stories", { keyPath: "id" });
         storyStore.createIndex("by-createdAt", "createdAt");
@@ -19,7 +57,6 @@ async function getDB(): Promise<IDBPDatabase> {
         storyStore.createIndex("by-favorited", "isFavorited");
       }
 
-      // Reading history store
       if (!db.objectStoreNames.contains("history")) {
         const historyStore = db.createObjectStore("history", {
           keyPath: "storyId",
@@ -27,17 +64,15 @@ async function getDB(): Promise<IDBPDatabase> {
         historyStore.createIndex("by-visitedAt", "visitedAt");
       }
 
-      // Token usage store
       if (!db.objectStoreNames.contains("tokenUsage")) {
         const tokenStore = db.createObjectStore("tokenUsage", {
           keyPath: "id",
           autoIncrement: true,
         });
-        tokenStore.createIndex("by-timestamp", "timestamp");
+        tokenStore.createIndex("by-createdAt", "createdAt");
         tokenStore.createIndex("by-storyId", "storyId");
       }
 
-      // Curiosity paths store
       if (!db.objectStoreNames.contains("curiosityPaths")) {
         db.createObjectStore("curiosityPaths", { keyPath: "id" });
       }
@@ -47,87 +82,253 @@ async function getDB(): Promise<IDBPDatabase> {
   return dbInstance;
 }
 
-// Stories
+function getLocalData(): PersistedAppData {
+  if (!canUseLocalStorage()) {
+    return { ...EMPTY_DATA };
+  }
+
+  try {
+    const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+    if (!stored) {
+      return { ...EMPTY_DATA };
+    }
+
+    const parsed = JSON.parse(stored) as Partial<PersistedAppData>;
+    return {
+      stories: parsed.stories ?? [],
+      history: parsed.history ?? [],
+      tokenUsage: parsed.tokenUsage ?? [],
+    };
+  } catch {
+    return { ...EMPTY_DATA };
+  }
+}
+
+function setLocalData(data: PersistedAppData): void {
+  if (!canUseLocalStorage()) {
+    return;
+  }
+
+  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(data));
+}
+
+async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    const [stories, history, tokenUsage] = await Promise.all([
+      db.getAllFromIndex("stories", "by-createdAt"),
+      db.getAllFromIndex("history", "by-visitedAt"),
+      db.getAllFromIndex("tokenUsage", "by-createdAt"),
+    ]);
+
+    return {
+      stories: stories as Story[],
+      history: history as ReadingHistoryEntry[],
+      tokenUsage: tokenUsage as TokenUsageRecord[],
+    };
+  }
+
+  if (mode === "localstorage") {
+    return getLocalData();
+  }
+
+  return memoryData;
+}
+
+async function writeAllToMode(
+  mode: StorageMode,
+  data: PersistedAppData
+): Promise<void> {
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    const tx = db.transaction(["stories", "history", "tokenUsage"], "readwrite");
+    await Promise.all([
+      tx.objectStore("stories").clear(),
+      tx.objectStore("history").clear(),
+      tx.objectStore("tokenUsage").clear(),
+    ]);
+
+    await Promise.all([
+      ...data.stories.map((story) => tx.objectStore("stories").put(story)),
+      ...data.history.map((entry) => tx.objectStore("history").put(entry)),
+      ...data.tokenUsage.map((entry) => tx.objectStore("tokenUsage").put(entry)),
+    ]);
+
+    await tx.done;
+    return;
+  }
+
+  if (mode === "localstorage") {
+    setLocalData(data);
+    return;
+  }
+
+  memoryData = data;
+}
+
+export async function getStorageMode(): Promise<StorageMode> {
+  if (resolvedStorageMode) {
+    return resolvedStorageMode;
+  }
+
+  try {
+    await getDB();
+    resolvedStorageMode = "indexeddb";
+    return resolvedStorageMode;
+  } catch {
+    resolvedStorageMode = canUseLocalStorage() ? "localstorage" : "memory";
+    return resolvedStorageMode;
+  }
+}
+
+async function readAllData(): Promise<PersistedAppData> {
+  const mode = await getStorageMode();
+  return readAllFromMode(mode);
+}
+
+async function writeAllData(data: PersistedAppData): Promise<void> {
+  const mode = await getStorageMode();
+  await writeAllToMode(mode, data);
+}
+
+export type HistoryEntry = ReadingHistoryEntry;
+export type TokenUsageEntry = TokenUsageRecord;
+
 export async function saveStory(story: Story): Promise<void> {
-  const db = await getDB();
-  await db.put("stories", story);
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("stories", story);
+    return;
+  }
+
+  const data = await readAllData();
+  const stories = data.stories.filter((entry) => entry.id !== story.id);
+  stories.push(story);
+  await writeAllData({
+    ...data,
+    stories,
+  });
 }
 
 export async function getStory(id: string): Promise<Story | undefined> {
-  const db = await getDB();
-  return db.get("stories", id);
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    return (await db.get("stories", id)) as Story | undefined;
+  }
+
+  const data = await readAllData();
+  return data.stories.find((story) => story.id === id);
 }
 
 export async function getAllStories(): Promise<Story[]> {
-  const db = await getDB();
-  return db.getAllFromIndex("stories", "by-createdAt");
+  const data = await readAllData();
+  return [...data.stories].sort((left, right) =>
+    left.createdAt.localeCompare(right.createdAt)
+  );
 }
 
 export async function getFavoriteStories(): Promise<Story[]> {
-  const db = await getDB();
-  const all = await db.getAll("stories");
-  return all.filter((s) => s.isFavorited);
+  const stories = await getAllStories();
+  return stories.filter((story) => story.isFavorited);
+}
+
+export async function replaceStories(stories: Story[]): Promise<void> {
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    stories,
+  });
 }
 
 export async function deleteStory(id: string): Promise<void> {
-  const db = await getDB();
-  await db.delete("stories", id);
-}
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.delete("stories", id);
+    return;
+  }
 
-// Reading history
-export interface HistoryEntry {
-  storyId: string;
-  topic: string;
-  title: string;
-  language: "zh" | "en";
-  currentLayer: number;
-  readProgress: number;
-  visitedAt: string;
-  estimatedReadTime: number;
-  narrativeStyle: "story" | "detective" | "timeTravel" | "conversation" | "experiment" | "poetic" | "dictionary" | "casual";
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    stories: data.stories.filter((story) => story.id !== id),
+  });
 }
 
 export async function saveHistory(entry: HistoryEntry): Promise<void> {
-  const db = await getDB();
-  await db.put("history", entry);
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("history", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  const history = data.history.filter((item) => item.storyId !== entry.storyId);
+  history.push(entry);
+  await writeAllData({
+    ...data,
+    history,
+  });
 }
 
 export async function getHistory(): Promise<HistoryEntry[]> {
-  const db = await getDB();
-  const all = await db.getAllFromIndex("history", "by-visitedAt");
-  return all.reverse(); // most recent first
+  const data = await readAllData();
+  return [...data.history].sort((left, right) =>
+    right.visitedAt.localeCompare(left.visitedAt)
+  );
+}
+
+export async function replaceHistory(history: HistoryEntry[]): Promise<void> {
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    history,
+  });
 }
 
 export async function clearHistory(): Promise<void> {
-  const db = await getDB();
-  await db.clear("history");
-}
-
-// Token usage
-export interface TokenUsageEntry {
-  id?: number;
-  storyId: string;
-  inputTokens: number;
-  outputTokens: number;
-  totalTokens: number;
-  model: string;
-  estimatedCost: number;
-  timestamp: string;
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    history: [],
+  });
 }
 
 export async function saveTokenUsage(
-  entry: Omit<TokenUsageEntry, "id">
+  entry: Omit<TokenUsageEntry, "id"> | TokenUsageEntry
 ): Promise<void> {
-  const db = await getDB();
-  await db.add("tokenUsage", entry);
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.add("tokenUsage", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  const existingId = "id" in entry ? entry.id : undefined;
+  const id =
+    typeof existingId === "number"
+      ? existingId
+      : data.tokenUsage.reduce(
+          (maxId, item) => Math.max(maxId, item.id ?? 0),
+          0
+        ) + 1;
+
+  data.tokenUsage.push({
+    ...entry,
+    id,
+  });
+
+  await writeAllData(data);
 }
 
 export async function getTokenUsageByPeriod(
   period: "day" | "week" | "month"
 ): Promise<TokenUsageEntry[]> {
-  const db = await getDB();
-  const all = await db.getAllFromIndex("tokenUsage", "by-timestamp");
-
+  const all = await getAllTokenUsage();
   const now = new Date();
   let cutoff: Date;
 
@@ -143,10 +344,71 @@ export async function getTokenUsageByPeriod(
       break;
   }
 
-  return all.filter((e) => new Date(e.timestamp) >= cutoff);
+  return all.filter((entry) => new Date(entry.createdAt) >= cutoff);
 }
 
 export async function getAllTokenUsage(): Promise<TokenUsageEntry[]> {
-  const db = await getDB();
-  return db.getAllFromIndex("tokenUsage", "by-timestamp");
+  const data = await readAllData();
+  return [...data.tokenUsage].sort((left, right) =>
+    left.createdAt.localeCompare(right.createdAt)
+  );
+}
+
+export async function replaceTokenUsage(
+  tokenUsage: TokenUsageEntry[]
+): Promise<void> {
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    tokenUsage,
+  });
+}
+
+export async function clearTokenUsage(): Promise<void> {
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    tokenUsage: [],
+  });
+}
+
+export async function exportAppData(): Promise<PersistedAppData> {
+  return readAllData();
+}
+
+export async function importAppData(
+  snapshot: Partial<PersistedAppData>,
+  mode: "merge" | "overwrite"
+): Promise<void> {
+  const current = await readAllData();
+  const incoming: PersistedAppData = {
+    stories: snapshot.stories ?? [],
+    history: snapshot.history ?? [],
+    tokenUsage: snapshot.tokenUsage ?? [],
+  };
+
+  const next =
+    mode === "overwrite"
+      ? incoming
+      : {
+          stories: [
+            ...current.stories.filter(
+              (story) =>
+                !incoming.stories.some((incomingStory) => incomingStory.id === story.id)
+            ),
+            ...incoming.stories,
+          ],
+          history: [
+            ...current.history.filter(
+              (entry) =>
+                !incoming.history.some(
+                  (incomingEntry) => incomingEntry.storyId === entry.storyId
+                )
+            ),
+            ...incoming.history,
+          ],
+          tokenUsage: [...current.tokenUsage, ...incoming.tokenUsage],
+        };
+
+  await writeAllData(next);
 }

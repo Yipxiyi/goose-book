@@ -4,11 +4,11 @@ import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
-import { StoryEngine } from "@/lib/services";
+import { StoryEngine, createTokenUsageRecord } from "@/lib/services";
 import { ExportService } from "@/lib/services/exportService";
 import { LAYERS, getLayerByLevel, getStyleById } from "@/constants";
 import type { Story, StoryLayer, Language } from "@/types";
-import { saveTokenUsage } from "@/lib/storage/indexeddb";
+import { saveTokenUsage } from "@/lib/storage";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 
@@ -109,7 +109,8 @@ export default function ReaderPage() {
 
       try {
         const engine = new StoryEngine(llmConfig);
-        const layer = await engine.generateAdditionalLayer(
+        const { inputTokens, layer, outputTokens } =
+          await engine.generateAdditionalLayer(
           currentStory,
           level,
           (token) => setStreamingContent((prev) => prev + token)
@@ -117,18 +118,18 @@ export default function ReaderPage() {
 
         await addLayerToStory(currentStory.id, layer);
 
-        // Record token usage
-        if (currentStory.tokenUsage) {
-          await saveTokenUsage({
+        await saveTokenUsage(
+          createTokenUsageRecord({
+            config: llmConfig,
             storyId: currentStory.id,
-            inputTokens: 0,
-            outputTokens: 0,
-            totalTokens: 0,
-            model: llmConfig.model,
-            estimatedCost: 0,
-            timestamp: new Date().toISOString(),
-          });
-        }
+            layerLevel: level,
+            mode: "layer",
+            inputTokens,
+            outputTokens,
+            inputText: currentStory.topic,
+            outputText: layer.content,
+          })
+        );
       } catch (err) {
         console.error("Failed to generate layer:", err);
       } finally {
@@ -343,8 +344,10 @@ export default function ReaderPage() {
                   <span className="animate-pulse">{layer.code}...</span>
                 ) : (
                   <>
-                    {layer.code}
-                    <span className="ml-1 text-xs opacity-75">
+                    <span title={layer.description[lang]}>
+                      {layer.code}
+                    </span>
+                    <span className="ml-1 text-xs opacity-75" title={layer.description[lang]}>
                       {layer.readTimeLabel[lang]}
                     </span>
                   </>
@@ -353,6 +356,11 @@ export default function ReaderPage() {
             );
           })}
         </div>
+      </div>
+
+      <div className="mb-6 text-sm font-sans text-gray-500 dark:text-gray-400">
+        {getLayerByLevel(currentStory.currentLayer).displayName[lang]} ·{" "}
+        {getLayerByLevel(currentStory.currentLayer).description[lang]}
       </div>
 
       {/* Suggested layer */}

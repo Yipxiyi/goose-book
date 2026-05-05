@@ -12,7 +12,20 @@ const navItems = [
 
 export function Navigation() {
   const pathname = usePathname();
-  const { t, preferences } = usePreferencesStore();
+  const { preferences, setTheme, t } = usePreferencesStore();
+
+  const themeIcon =
+    preferences.theme === "light"
+      ? "☀️"
+      : preferences.theme === "dark"
+      ? "🌙"
+      : "🖥️";
+  const nextTheme =
+    preferences.theme === "light"
+      ? "dark"
+      : preferences.theme === "dark"
+      ? "system"
+      : "light";
 
   return (
     <nav className="sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-100 dark:border-gray-800">
@@ -44,6 +57,26 @@ export function Navigation() {
               </Link>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setTheme(nextTheme)}
+            className="ml-2 h-9 w-9 rounded-full border border-gray-200 bg-white/90 text-base shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
+            title={t(
+              `settings.theme${
+                preferences.theme.charAt(0).toUpperCase() +
+                preferences.theme.slice(1)
+              }`
+            )}
+            aria-label={t(
+              `settings.theme${
+                preferences.theme.charAt(0).toUpperCase() +
+                preferences.theme.slice(1)
+              }`
+            )}
+          >
+            <span aria-hidden="true">{themeIcon}</span>
+          </button>
         </div>
       </div>
     </nav>
