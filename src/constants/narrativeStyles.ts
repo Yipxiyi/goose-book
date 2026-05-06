@@ -1,7 +1,12 @@
-import type { NarrativeStyle } from "@/types";
+import type {
+  Language,
+  NarrativeStyle,
+  NarrativeStylePreset,
+  SystemNarrativeStyle,
+} from "@/types";
 
 export interface NarrativeStyleConfig {
-  id: NarrativeStyle;
+  id: SystemNarrativeStyle;
   name: { zh: string; en: string };
   description: { zh: string; en: string };
   applicableTopics: string[];
@@ -82,5 +87,20 @@ export const NARRATIVE_STYLES: NarrativeStyleConfig[] = [
   },
 ];
 
-export const getStyleById = (id: NarrativeStyle): NarrativeStyleConfig =>
+export const getStyleById = (id: SystemNarrativeStyle): NarrativeStyleConfig =>
   NARRATIVE_STYLES.find((s) => s.id === id) ?? NARRATIVE_STYLES[0];
+
+export function getNarrativeStyleName(
+  id: NarrativeStyle,
+  language: Language,
+  presets: NarrativeStylePreset[] = [],
+  fallbackName?: string
+): string {
+  const systemStyle = NARRATIVE_STYLES.find((style) => style.id === id);
+  if (systemStyle) {
+    return systemStyle.name[language];
+  }
+
+  const preset = presets.find((candidate) => candidate.id === id);
+  return preset?.name ?? fallbackName ?? id;
+}

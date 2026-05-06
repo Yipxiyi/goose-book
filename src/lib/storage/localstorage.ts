@@ -4,6 +4,7 @@ import type {
   Language,
   LLMConfig,
   NarrativeStyle,
+  NarrativeStylePreset,
   StoryLanguagePreference,
   UserPreferences,
 } from "@/types";
@@ -11,6 +12,7 @@ import type {
 const KEYS = {
   PREFERENCES: "goose-book-preferences",
   API_PROFILES: "goose-book-api-profiles",
+  NARRATIVE_STYLE_PRESETS: "goose-book-narrative-style-presets",
   LEGACY_LLM_CONFIG: "goose-book-llm-config",
   ENCRYPTION_KEY: "goose-book-enc-key",
 } as const;
@@ -499,4 +501,67 @@ export async function importSettingsSnapshot(
 
   savePreferences(nextPreferences);
   await persistProfiles(nextProfiles);
+}
+
+export function getNarrativeStylePresets(): NarrativeStylePreset[] {
+  if (!canUseLocalStorage()) {
+    return [];
+  }
+
+  try {
+    const stored = localStorage.getItem(KEYS.NARRATIVE_STYLE_PRESETS);
+    if (!stored) {
+      return [];
+    }
+
+    const parsed = JSON.parse(stored) as NarrativeStylePreset[];
+    return parsed.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  } catch {
+    return [];
+  }
+}
+
+export function saveNarrativeStylePresets(
+  presets: NarrativeStylePreset[]
+): void {
+  if (!canUseLocalStorage()) {
+    return;
+  }
+
+  localStorage.setItem(
+    KEYS.NARRATIVE_STYLE_PRESETS,
+    JSON.stringify(
+      presets.sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+    )
+  );
+}
+
+export function upsertNarrativeStylePreset(
+  preset: Omit<NarrativeStylePreset, "createdAt" | "updatedAt"> & {
+    createdAt?: string;
+  }
+): NarrativeStylePreset[] {
+  const presets = getNarrativeStylePresets();
+  const now = new Date().toISOString();
+  const nextPreset: NarrativeStylePreset = {
+    ...preset,
+    createdAt:
+      presets.find((item) => item.id === preset.id)?.createdAt ??
+      preset.createdAt ??
+      now,
+    updatedAt: now,
+  };
+
+  const nextPresets = [
+    ...presets.filter((item) => item.id !== nextPreset.id),
+    nextPreset,
+  ];
+  saveNarrativeStylePresets(nextPresets);
+  return nextPresets;
+}
+
+export function deleteNarrativeStylePreset(id: string): NarrativeStylePreset[] {
+  const nextPresets = getNarrativeStylePresets().filter((preset) => preset.id !== id);
+  saveNarrativeStylePresets(nextPresets);
+  return nextPresets;
 }

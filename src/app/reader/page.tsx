@@ -6,7 +6,7 @@ import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
 import { StoryEngine, createTokenUsageRecord } from "@/lib/services";
 import { ExportService } from "@/lib/services/exportService";
-import { LAYERS, getLayerByLevel, getStyleById } from "@/constants";
+import { LAYERS, getLayerByLevel, getNarrativeStyleName } from "@/constants";
 import type { Story, StoryLayer, Language } from "@/types";
 import { saveTokenUsage } from "@/lib/storage";
 import { marked } from "marked";
@@ -18,7 +18,8 @@ export default function ReaderPage() {
   const storyId = searchParams.get("id");
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const { t, preferences, llmConfig } = usePreferencesStore();
+  const { narrativeStylePresets, preferences, t, llmConfig } =
+    usePreferencesStore();
   const {
     currentStory,
     setCurrentStory,
@@ -34,6 +35,15 @@ export default function ReaderPage() {
   const [loadingLayer, setLoadingLayer] = useState<number | null>(null);
   const [streamingContent, setStreamingContent] = useState("");
   const [showExport, setShowExport] = useState(false);
+  const [shareState, setShareState] = useState<{
+    loading: boolean;
+    shareId?: string;
+    shareUrl?: string;
+    sharedLayer: number;
+  }>({
+    loading: false,
+    sharedLayer: 1,
+  });
   const visitedRef = useRef<string | null>(null);
 
   const lang = preferences.uiLanguage;
@@ -179,6 +189,57 @@ export default function ReaderPage() {
     [currentStory]
   );
 
+  const handleCreateShare = useCallback(async () => {
+    if (!currentStory) {
+      return;
+    }
+
+    setShareState((current) => ({ ...current, loading: true }));
+    try {
+      const response = await fetch("/api/shares", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          story: currentStory,
+          sharedLayer: shareState.sharedLayer,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Share failed.");
+      }
+
+      setShareState((current) => ({
+        ...current,
+        loading: false,
+        shareId: payload.id,
+        shareUrl: payload.shareUrl,
+      }));
+    } catch (error) {
+      console.error("Share failed:", error);
+      setShareState((current) => ({ ...current, loading: false }));
+    }
+  }, [currentStory, shareState.sharedLayer]);
+
+  const handleRevokeShare = useCallback(async () => {
+    if (!shareState.shareId) {
+      return;
+    }
+
+    setShareState((current) => ({ ...current, loading: true }));
+    await fetch(`/api/shares/${shareState.shareId}`, {
+      method: "DELETE",
+    });
+    setShareState({
+      loading: false,
+      shareId: undefined,
+      shareUrl: undefined,
+      sharedLayer: shareState.sharedLayer,
+    });
+  }, [shareState.shareId, shareState.sharedLayer]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -254,6 +315,38 @@ export default function ReaderPage() {
           ← {t("reader.back")}
         </button>
         <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 rounded-full border border-gray-200 px-3 py-1 text-xs font-sans text-gray-500 dark:border-gray-700 dark:text-gray-300">
+            <label>{t("reader.share")}</label>
+            <select
+              value={shareState.sharedLayer}
+              onChange={(event) =>
+                setShareState((current) => ({
+                  ...current,
+                  sharedLayer: Number(event.target.value),
+                }))
+              }
+              className="bg-transparent text-gray-700 dark:text-gray-200"
+            >
+              {currentStory.layers.map((layer) => (
+                <option key={layer.id} value={layer.level}>
+                  {layer.codeName}
+                </option>
+              ))}
+            </select>
+            {!shareState.shareId ? (
+              <button
+                type="button"
+                onClick={handleCreateShare}
+                className="text-goose-600"
+              >
+                {shareState.loading ? "..." : t("general.confirm")}
+              </button>
+            ) : (
+              <button type="button" onClick={handleRevokeShare} className="text-red-500">
+                {shareState.loading ? "..." : t("general.delete")}
+              </button>
+            )}
+          </div>
           <button
             onClick={() => toggleFavorite(currentStory.id)}
             className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
@@ -305,7 +398,12 @@ export default function ReaderPage() {
       </h1>
       <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 font-sans mb-6">
         <span>
-          {getStyleById(currentStory.narrativeStyle).name[lang]}
+          {getNarrativeStyleName(
+            currentStory.narrativeStyle,
+            lang,
+            narrativeStylePresets,
+            currentStory.narrativeStyleName
+          )}
         </span>
         {currentStory.tokenUsage && (
           <>
@@ -362,6 +460,19 @@ export default function ReaderPage() {
         {getLayerByLevel(currentStory.currentLayer).displayName[lang]} ·{" "}
         {getLayerByLevel(currentStory.currentLayer).description[lang]}
       </div>
+
+      {shareState.shareUrl && (
+        <div className="mb-6 rounded-xl border border-goose-200 bg-goose-50 p-4 text-sm font-sans text-gray-700 dark:border-goose-800/30 dark:bg-goose-900/20 dark:text-gray-200">
+          <div className="font-semibold">
+            {lang === "zh" ? "分享链接已创建" : "Share link created"}
+          </div>
+          <div className="mt-2 break-all">
+            {typeof window === "undefined"
+              ? shareState.shareUrl
+              : `${window.location.origin}${shareState.shareUrl}`}
+          </div>
+        </div>
+      )}
 
       {/* Suggested layer */}
       {currentStory.suggestedLayer &&
@@ -431,6 +542,47 @@ export default function ReaderPage() {
               </button>
             ))}
           </div>
+        </section>
+      )}
+
+      {(currentStory.sourceUrl || currentStory.sourceTitle || currentStory.sourceSite) && (
+        <section className="mt-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+          <h2 className="mb-3 text-lg font-bold text-gray-700 dark:text-gray-200 font-sans">
+            {lang === "zh" ? "来源与说明" : "Source & Notes"}
+          </h2>
+          <div className="text-sm text-gray-600 dark:text-gray-300">
+            {currentStory.sourceUrl ? (
+              <a
+                href={currentStory.sourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-goose-700 underline"
+              >
+                {currentStory.sourceTitle ??
+                  currentStory.sourceSite ??
+                  currentStory.sourceUrl}
+              </a>
+            ) : (
+              <span>{currentStory.sourceTitle ?? currentStory.sourceSite}</span>
+            )}
+          </div>
+          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-gray-500 dark:text-gray-400">
+            <li>
+              {lang === "zh"
+                ? "来源事实：来自原始网页内容与标题信息。"
+                : "Source facts come from the original page content and title."}
+            </li>
+            <li>
+              {lang === "zh"
+                ? "模型推测：为帮助理解而补充的解释、结构整理或合理归纳。"
+                : "Model inference includes explanatory framing, structure, and reasonable synthesis."}
+            </li>
+            <li>
+              {lang === "zh"
+                ? "故事化表达：为增强可读性加入的叙事组织，仍建议继续核验关键事实。"
+                : "Narrative framing is added for readability, so important facts may still need verification."}
+            </li>
+          </ul>
         </section>
       )}
 

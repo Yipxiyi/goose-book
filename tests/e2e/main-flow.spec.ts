@@ -95,7 +95,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("configures an API profile, generates a story, opens the reader, and exports markdown", async ({
+test("configures an API profile, generates a story, shares it, opens the public share page, and exports markdown", async ({
   page,
 }) => {
   await page.goto("/settings");
@@ -104,7 +104,7 @@ test("configures an API profile, generates a story, opens the reader, and export
   await page.getByLabel("API Key").fill("test-key");
   await page.getByRole("button", { name: "测试连接" }).click();
   await expect(page.getByText("连接成功")).toBeVisible();
-  await page.getByRole("button", { name: "保存" }).click();
+  await page.getByRole("button", { name: /保存 Profile|Save Profile/ }).click();
 
   await page.getByRole("link", { name: /探索|Explore/ }).click();
   await page.getByPlaceholder(/输入问题|Enter a question/).fill("隧道是怎么挖的？");
@@ -113,9 +113,22 @@ test("configures an API profile, generates a story, opens the reader, and export
   await page.getByRole("button", { name: /生成 .* 故事|Generate .* Story/ }).click();
 
   await expect(page).toHaveURL(/\/reader\?id=/);
+  const readerUrl = page.url();
   await expect(
     page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()
   ).toBeVisible();
+
+  await page.getByRole("button", { name: "确认" }).click();
+  const shareLink = page.locator("text=/\\/share\\//").first();
+  await expect(shareLink).toBeVisible();
+  const shareHrefText = await shareLink.textContent();
+  const sharePath = shareHrefText?.match(/\/share\/[a-z0-9-]+/i)?.[0];
+  expect(sharePath).toBeTruthy();
+  await page.goto(sharePath!);
+  await expect(
+    page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()
+  ).toBeVisible();
+  await page.goto(readerUrl);
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByTitle(/导出|Export/).click();

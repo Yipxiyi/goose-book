@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
-import { getLayerByLevel, getStyleById } from "@/constants";
+import { getLayerByLevel, getNarrativeStyleName } from "@/constants";
 import type { NarrativeStyle } from "@/types";
 
 const DAILY_CURIOSITIES_ZH = [
@@ -30,7 +30,7 @@ const DAILY_CURIOSITIES_EN = [
 
 export default function HomePage() {
   const router = useRouter();
-  const { t, preferences } = usePreferencesStore();
+  const { narrativeStylePresets, preferences, t } = usePreferencesStore();
   const { stories, history, loadStories, loadHistory } = useStoryStore();
 
   useEffect(() => {
@@ -112,7 +112,11 @@ export default function HomePage() {
                     </span>
                     <span>·</span>
                     <span>
-                      {getStyleById(entry.narrativeStyle as NarrativeStyle).name[preferences.uiLanguage]}
+                      {getNarrativeStyleName(
+                        entry.narrativeStyle as NarrativeStyle,
+                        preferences.uiLanguage,
+                        narrativeStylePresets
+                      )}
                     </span>
                   </div>
                 </Link>

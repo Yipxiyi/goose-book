@@ -79,19 +79,39 @@ export function buildStoryPrompt(
   topic: string,
   layer: LayerCode,
   style: NarrativeStyle,
-  lang: StoryLanguageCode
+  lang: StoryLanguageCode,
+  customStyle?: {
+    name?: string;
+    promptInstruction?: string;
+    examples?: string[];
+  },
+  sourceContext?: {
+    extraInstructions?: string;
+    sourceMaterial?: string;
+    sourceSite?: string;
+    sourceTitle?: string;
+    sourceUrl?: string;
+  }
 ): { system: string; user: string } {
   const langInstruction = getLanguageInstruction(lang);
   const uiLanguage = lang.startsWith("zh") ? "zh" : "en";
-  const styleInstruction = getNarrativeStyleInstruction(style, uiLanguage);
+  const styleInstruction =
+    customStyle?.promptInstruction?.trim() ||
+    getNarrativeStyleInstruction(style, uiLanguage);
   const layerInstruction = getLayerInstruction(layer, uiLanguage);
+  const styleName = customStyle?.name?.trim() || style;
 
   const system = `你是一个知识故事化专家，擅长把任何话题转化为引人入胜的故事。
 
 ${langInstruction}
 
-你的叙事风格是「${style}」：
+你的叙事风格是「${styleName}」：
 ${styleInstruction}
+${customStyle?.examples?.length
+  ? `\n风格示例：\n${customStyle.examples
+      .map((example, index) => `${index + 1}. ${example}`)
+      .join("\n")}`
+  : ""}
 
 输出要求：
 - 使用 Markdown 格式
@@ -101,7 +121,8 @@ ${styleInstruction}
 - 在内容末尾添加一个 "---" 分隔线
 - 然后以 "## 好奇链接" 为标题，列出 2-3 个自然延伸的好奇话题
 - 每个好奇链接格式：- 话题描述(为什么这个话题有趣)
-- 好奇链接要与当前话题自然关联，激发读者继续探索的欲望`;
+- 好奇链接要与当前话题自然关联，激发读者继续探索的欲望
+- 如果提供了来源材料，请优先基于来源事实生成，并明确区分来源事实、合理推测、故事化表达`;
 
   const user = `请为以下话题生成一个故事：
 
@@ -112,7 +133,14 @@ ${styleInstruction}
 请注意：
 1. 内容要准确，基于公认的科学事实
 2. 行文自然流畅，不要有翻译腔
-3. 好奇链接要自然引出，不要太生硬`;
+3. 好奇链接要自然引出，不要太生硬
+${sourceContext?.sourceTitle ? `4. 来源标题：${sourceContext.sourceTitle}` : ""}
+${sourceContext?.sourceSite ? `5. 来源站点：${sourceContext.sourceSite}` : ""}
+${sourceContext?.sourceUrl ? `6. 来源链接：${sourceContext.sourceUrl}` : ""}
+${sourceContext?.extraInstructions ? `7. 附加要求：${sourceContext.extraInstructions}` : ""}
+
+${sourceContext?.sourceMaterial ? `请基于以下来源材料改写：
+${sourceContext.sourceMaterial}` : ""}`;
 
   return { system, user };
 }

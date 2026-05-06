@@ -129,9 +129,28 @@ export class StoryEngine {
     layer: LayerCode,
     style: NarrativeStyle,
     lang: StoryLanguageCode,
+    customStyle?: {
+      name?: string;
+      promptInstruction?: string;
+      examples?: string[];
+    },
+    sourceContext?: {
+      extraInstructions?: string;
+      sourceMaterial?: string;
+      sourceSite?: string;
+      sourceTitle?: string;
+      sourceUrl?: string;
+    },
     onToken?: (token: string) => void
   ): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
-    const { system, user } = buildStoryPrompt(topic, layer, style, lang);
+    const { system, user } = buildStoryPrompt(
+      topic,
+      layer,
+      style,
+      lang,
+      customStyle,
+      sourceContext
+    );
 
     if (onToken) {
       return new Promise((resolve, reject) => {
@@ -255,6 +274,18 @@ export class StoryEngine {
       layerCode,
       style,
       storyLanguage,
+      {
+        name: input.customStyleName,
+        promptInstruction: input.customStylePromptInstruction,
+        examples: input.customStyleExamples,
+      },
+      {
+        extraInstructions: input.extraInstructions,
+        sourceMaterial: input.sourceMaterial,
+        sourceSite: input.sourceSite,
+        sourceTitle: input.sourceTitle,
+        sourceUrl: input.sourceUrl,
+      },
       onToken
     );
 
@@ -298,12 +329,18 @@ export class StoryEngine {
       layers: [storyLayer],
       currentLayer: layerConfig.level,
       narrativeStyle: style,
+      narrativeStyleName: input.customStyleName,
+      narrativeStylePromptInstruction: input.customStylePromptInstruction,
+      narrativeStyleExamples: input.customStyleExamples,
       estimatedReadTime: layerConfig.readTime,
       tags: [],
       curiosityLinks,
       isFavorited: false,
       readProgress: 0,
-      sourceReferences: [],
+      sourceReferences: input.sourceUrl ? [input.sourceUrl] : [],
+      sourceUrl: input.sourceUrl,
+      sourceTitle: input.sourceTitle,
+      sourceSite: input.sourceSite,
       suggestedLayer,
       tokenUsage: {
         provider: this.llmService.provider,
@@ -345,6 +382,16 @@ export class StoryEngine {
       layerConfig.code,
       style,
       story.language,
+      {
+        name: story.narrativeStyleName,
+        promptInstruction: story.narrativeStylePromptInstruction,
+        examples: story.narrativeStyleExamples,
+      },
+      {
+        sourceSite: story.sourceSite,
+        sourceTitle: story.sourceTitle,
+        sourceUrl: story.sourceUrl,
+      },
       onToken
     );
 

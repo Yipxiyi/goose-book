@@ -4,6 +4,7 @@ import type {
   Language,
   LLMConfig,
   NarrativeStyle,
+  NarrativeStylePreset,
   StorageMode,
   StoryLanguagePreference,
   Theme,
@@ -11,13 +12,16 @@ import type {
 } from "@/types";
 import {
   activateApiProfile,
+  deleteNarrativeStylePreset,
   deleteApiProfile,
   getApiProfiles,
   getLLMConfig,
+  getNarrativeStylePresets,
   getPreferences,
   saveLLMConfig,
   savePreferences,
   testLLMConnection,
+  upsertNarrativeStylePreset,
   upsertApiProfile,
 } from "@/lib/storage/localstorage";
 import { getStorageMode } from "@/lib/storage";
@@ -40,6 +44,7 @@ function applyTheme(theme: Theme) {
 interface PreferencesState {
   preferences: UserPreferences;
   apiProfiles: ApiProfile[];
+  narrativeStylePresets: NarrativeStylePreset[];
   llmConfig: LLMConfig | null;
   storageMode: StorageMode;
   isLoaded: boolean;
@@ -61,6 +66,12 @@ interface PreferencesState {
   testApiProfileAction: (
     profile: LLMConfig & { id?: string }
   ) => Promise<{ success: boolean; error?: string }>;
+  upsertNarrativeStylePresetAction: (
+    preset: Omit<NarrativeStylePreset, "createdAt" | "updatedAt"> & {
+      createdAt?: string;
+    }
+  ) => void;
+  deleteNarrativeStylePresetAction: (presetId: string) => void;
   incrementStoriesRead: () => void;
   addTimeSpent: (seconds: number) => void;
   t: (key: string) => string;
@@ -105,6 +116,7 @@ function syncRuntimeState(
 export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   preferences: DEFAULT_PREFERENCES,
   apiProfiles: [],
+  narrativeStylePresets: [],
   llmConfig: null,
   storageMode: "memory",
   isLoaded: false,
@@ -115,9 +127,11 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       getApiProfiles(),
       getStorageMode(),
     ]);
+    const narrativeStylePresets = getNarrativeStylePresets();
 
     set({
       ...syncRuntimeState(preferences, apiProfiles, storageMode),
+      narrativeStylePresets,
       isLoaded: true,
     });
     applyTheme(preferences.theme);
@@ -129,7 +143,11 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       getApiProfiles(),
     ]);
 
-    set({ llmConfig, apiProfiles });
+    set({
+      llmConfig,
+      apiProfiles,
+      narrativeStylePresets: getNarrativeStylePresets(),
+    });
   },
 
   refreshStorageMode: async () => {
@@ -268,6 +286,28 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     }
 
     return result;
+  },
+
+  upsertNarrativeStylePresetAction: (preset) => {
+    const narrativeStylePresets = upsertNarrativeStylePreset(preset);
+    set({ narrativeStylePresets });
+  },
+
+  deleteNarrativeStylePresetAction: (presetId) => {
+    const narrativeStylePresets = deleteNarrativeStylePreset(presetId);
+    set({
+      narrativeStylePresets,
+      preferences:
+        get().preferences.narrativeStylePreference === presetId
+          ? {
+              ...get().preferences,
+              narrativeStylePreference: undefined,
+            }
+          : get().preferences,
+    });
+    if (get().preferences.narrativeStylePreference === presetId) {
+      savePreferences({ narrativeStylePreference: undefined });
+    }
   },
 
   incrementStoriesRead: () => {

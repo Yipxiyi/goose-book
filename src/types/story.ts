@@ -21,7 +21,7 @@ export type StoryLanguageCode =
 export type StoryLanguagePreference = "follow-ui" | StoryLanguageCode;
 export type LLMProvider = "openai" | "claude" | "custom";
 
-export type NarrativeStyle =
+export type SystemNarrativeStyle =
   | "story"
   | "detective"
   | "timeTravel"
@@ -30,6 +30,9 @@ export type NarrativeStyle =
   | "poetic"
   | "dictionary"
   | "casual";
+
+export type NarrativeStyle = SystemNarrativeStyle | `custom:${string}`;
+export type NarrativeStyleSource = "system" | "custom" | "imported";
 
 export type LayerCode = "Egg" | "Gosling" | "Goose" | "Gaggle" | "V-Formation";
 
@@ -43,6 +46,9 @@ export interface Story {
   layers: StoryLayer[];
   currentLayer: number;
   narrativeStyle: NarrativeStyle;
+  narrativeStyleName?: string;
+  narrativeStylePromptInstruction?: string;
+  narrativeStyleExamples?: string[];
   estimatedReadTime: number;
   tags: string[];
   curiosityLinks: CuriosityLink[];
@@ -74,6 +80,17 @@ export interface CuriosityLink {
   linkText: string;
   relationType: string;
   toStoryId?: string;
+}
+
+export interface NarrativeStylePreset {
+  id: NarrativeStyle;
+  name: string;
+  description: string;
+  promptInstruction: string;
+  examples?: string[];
+  source: NarrativeStyleSource;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface DailyCuriosity {
@@ -122,5 +139,13 @@ export interface StoryInput {
   language: StoryLanguageCode;
   complexityLanguage?: UILanguage;
   narrativeStyle?: NarrativeStyle;
+  customStyleName?: string;
+  customStylePromptInstruction?: string;
+  customStyleExamples?: string[];
+  sourceMaterial?: string;
+  sourceSite?: string;
+  sourceTitle?: string;
+  sourceUrl?: string;
+  extraInstructions?: string;
   preferredLayer?: number;
 }

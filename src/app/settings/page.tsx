@@ -27,6 +27,8 @@ import { useStoryStore } from "@/lib/stores/storyStore";
 import type {
   ApiProfile,
   LLMConfig,
+  NarrativeStyle,
+  NarrativeStylePreset,
   StoryLanguagePreference,
   TokenUsageRecord,
   VersionInfoSnapshot,
@@ -62,9 +64,11 @@ export default function SettingsPage() {
   const {
     activateApiProfileAction,
     apiProfiles,
+    deleteNarrativeStylePresetAction,
     deleteApiProfileAction,
     llmConfig,
     loadPreferences,
+    narrativeStylePresets,
     preferences,
     refreshStorageMode,
     setFontSize,
@@ -74,6 +78,7 @@ export default function SettingsPage() {
     setUILanguage,
     storageMode,
     t,
+    upsertNarrativeStylePresetAction,
     upsertApiProfileAction,
   } = usePreferencesStore();
   const {
@@ -104,10 +109,34 @@ export default function SettingsPage() {
   const [visibleFavoritesCount, setVisibleFavoritesCount] = useState(12);
   const [clearTokensAlongsideHistory, setClearTokensAlongsideHistory] =
     useState(false);
+  const [styleEditorId, setStyleEditorId] = useState<NarrativeStyle | "new-style">(
+    "new-style"
+  );
+  const [styleImportText, setStyleImportText] = useState("");
+  const [styleForm, setStyleForm] = useState<{
+    id: NarrativeStyle | "new-style";
+    name: string;
+    description: string;
+    promptInstruction: string;
+    examples: string;
+    source: NarrativeStylePreset["source"];
+  }>({
+    id: "new-style",
+    name: "",
+    description: "",
+    promptInstruction: "",
+    examples: "",
+    source: "custom",
+  });
 
   const activeProfile = useMemo(
     () => apiProfiles.find((profile) => profile.isActive) ?? null,
     [apiProfiles]
+  );
+  const activeStylePreset = useMemo(
+    () =>
+      narrativeStylePresets.find((preset) => preset.id === styleEditorId) ?? null,
+    [narrativeStylePresets, styleEditorId]
   );
 
   const tokenSummary = useMemo(
@@ -194,6 +223,33 @@ export default function SettingsPage() {
     selectedProfileId,
   ]);
 
+  useEffect(() => {
+    if (styleEditorId === "new-style") {
+      setStyleForm({
+        id: "new-style",
+        name: "",
+        description: "",
+        promptInstruction: "",
+        examples: "",
+        source: "custom",
+      });
+      return;
+    }
+
+    if (!activeStylePreset) {
+      return;
+    }
+
+    setStyleForm({
+      id: activeStylePreset.id,
+      name: activeStylePreset.name,
+      description: activeStylePreset.description,
+      promptInstruction: activeStylePreset.promptInstruction,
+      examples: activeStylePreset.examples?.join("\n") ?? "",
+      source: activeStylePreset.source,
+    });
+  }, [activeStylePreset, styleEditorId]);
+
   const handleAddProfile = () => {
     setIsApiExpanded(true);
     setSelectedProfileId("new-profile");
@@ -203,6 +259,79 @@ export default function SettingsPage() {
     });
     setTestStatus("idle");
     setTestError("");
+  };
+
+  const handleSaveStylePreset = () => {
+    const id: NarrativeStyle =
+      styleForm.id === "new-style"
+        ? (`custom:${Date.now()}` as const)
+        : styleForm.id;
+
+    upsertNarrativeStylePresetAction({
+      id,
+      name: styleForm.name.trim() || "Custom Style",
+      description: styleForm.description.trim(),
+      promptInstruction: styleForm.promptInstruction.trim(),
+      examples: styleForm.examples
+        .split("\n")
+        .map((value) => value.trim())
+        .filter(Boolean),
+      source: styleForm.source,
+    });
+    setStyleEditorId(id);
+  };
+
+  const handleExportStylePreset = (preset: NarrativeStylePreset) => {
+    const payload = {
+      type: "goosebook-narrative-style",
+        version: 1,
+        name: preset.name,
+        description: preset.description,
+        promptInstruction: preset.promptInstruction,
+        examples: preset.examples ?? [],
+      };
+
+    void navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+  };
+
+  const handleImportStylePreset = () => {
+    try {
+      const parsed = JSON.parse(styleImportText) as {
+        type: string;
+        version: number;
+        name: string;
+        description: string;
+        promptInstruction: string;
+        examples?: string[];
+      };
+
+      if (
+        parsed.type !== "goosebook-narrative-style" ||
+        typeof parsed.name !== "string" ||
+        typeof parsed.description !== "string" ||
+        typeof parsed.promptInstruction !== "string" ||
+        (parsed.examples !== undefined &&
+          (!Array.isArray(parsed.examples) ||
+            parsed.examples.some((value) => typeof value !== "string"))) ||
+        parsed.promptInstruction.length > 4000
+      ) {
+        throw new Error("invalid");
+      }
+
+      setStyleEditorId("new-style");
+      setStyleForm({
+        id: "new-style",
+        name: parsed.name,
+        description: parsed.description,
+        promptInstruction: parsed.promptInstruction,
+        examples: (parsed.examples ?? []).join("\n"),
+        source: "imported",
+      });
+      setStyleImportText("");
+      setRestoreMessage("");
+    } catch {
+      setRestoreMessage(t("settings.invalidBackup"));
+    }
   };
 
   const handleSelectProfile = (profile: ApiProfile) => {
@@ -566,7 +695,7 @@ export default function SettingsPage() {
                 onClick={handleSaveProfile}
                 className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
               >
-                {t("settings.save")}
+                {t("settings.saveProfile")}
               </button>
               {profileForm.id !== "new-profile" && (
                 <>
@@ -723,7 +852,152 @@ export default function SettingsPage() {
               value={preferences.narrativeStylePreference}
               onChange={setNarrativeStylePreference}
               lang={preferences.uiLanguage}
+              presets={narrativeStylePresets}
             />
+            <div className="mt-4 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+              <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                <div className="mb-3 flex items-center justify-between">
+                  <div className="text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+                    {preferences.uiLanguage === "zh"
+                      ? "自定义叙事风格"
+                      : "Custom Narrative Styles"}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStyleEditorId("new-style")}
+                    className="rounded-lg border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                  >
+                    {t("settings.addProfile")}
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {narrativeStylePresets.map((preset) => (
+                    <div
+                      key={preset.id}
+                      className={`rounded-xl border p-3 ${
+                        styleEditorId === preset.id
+                          ? "border-goose-400 bg-goose-50 dark:border-goose-500 dark:bg-goose-900/20"
+                          : "border-gray-200 dark:border-gray-700"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setStyleEditorId(preset.id)}
+                        className="w-full text-left"
+                      >
+                        <div className="font-semibold text-gray-800 dark:text-gray-100">
+                          {preset.name}
+                        </div>
+                        <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                          {preset.description}
+                        </div>
+                      </button>
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleExportStylePreset(preset)}
+                          className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                        >
+                          {preferences.uiLanguage === "zh"
+                            ? "复制 JSON"
+                            : "Copy JSON"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            deleteNarrativeStylePresetAction(preset.id)
+                          }
+                          className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-sans text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:text-red-300 dark:hover:bg-red-900/20"
+                        >
+                          {t("settings.deleteProfile")}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+                  {preferences.uiLanguage === "zh" ? "风格编辑器" : "Style Editor"}
+                </div>
+                <div className="space-y-4">
+                  <Field
+                    label={preferences.uiLanguage === "zh" ? "名称" : "Name"}
+                    value={styleForm.name}
+                    onChange={(value) =>
+                      setStyleForm((current) => ({ ...current, name: value }))
+                    }
+                  />
+                  <Field
+                    label={
+                      preferences.uiLanguage === "zh" ? "描述" : "Description"
+                    }
+                    value={styleForm.description}
+                    onChange={(value) =>
+                      setStyleForm((current) => ({
+                        ...current,
+                        description: value,
+                      }))
+                    }
+                  />
+                  <TextAreaField
+                    label={
+                      preferences.uiLanguage === "zh"
+                        ? "Prompt 指令"
+                        : "Prompt Instruction"
+                    }
+                    value={styleForm.promptInstruction}
+                    onChange={(value) =>
+                      setStyleForm((current) => ({
+                        ...current,
+                        promptInstruction: value,
+                      }))
+                    }
+                  />
+                  <TextAreaField
+                    label={
+                      preferences.uiLanguage === "zh"
+                        ? "示例语气（每行一条）"
+                        : "Style Examples (one per line)"
+                    }
+                    value={styleForm.examples}
+                    onChange={(value) =>
+                      setStyleForm((current) => ({
+                        ...current,
+                        examples: value,
+                      }))
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveStylePreset}
+                    className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
+                  >
+                    {t("settings.saveStyle")}
+                  </button>
+                  <TextAreaField
+                    label={
+                      preferences.uiLanguage === "zh"
+                        ? "导入风格 JSON"
+                        : "Import Style JSON"
+                    }
+                    value={styleImportText}
+                    onChange={setStyleImportText}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleImportStylePreset}
+                    className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                  >
+                    {preferences.uiLanguage === "zh"
+                      ? "导入到编辑器"
+                      : "Load Into Editor"}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1071,6 +1345,30 @@ function SelectField({
           </option>
         ))}
       </select>
+    </label>
+  );
+}
+
+function TextAreaField({
+  label,
+  onChange,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-sans text-gray-600 dark:text-gray-300">
+        {label}
+      </span>
+      <textarea
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        rows={5}
+        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+      />
     </label>
   );
 }

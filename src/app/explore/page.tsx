@@ -32,7 +32,8 @@ export default function ExplorePage() {
   const searchParams = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { t, preferences, llmConfig } = usePreferencesStore();
+  const { narrativeStylePresets, preferences, t, llmConfig } =
+    usePreferencesStore();
   const {
     isGenerating,
     generatingContent,
@@ -48,6 +49,16 @@ export default function ExplorePage() {
   const { incrementStoriesRead } = usePreferencesStore();
 
   const [topic, setTopic] = useState(searchParams.get("topic") ?? "");
+  const [additionalInstructions, setAdditionalInstructions] = useState("");
+  const [manualSourceText, setManualSourceText] = useState("");
+  const [importPreview, setImportPreview] = useState<{
+    content: string;
+    sourceSite: string;
+    sourceTitle: string;
+    sourceUrl: string;
+  } | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const [importError, setImportError] = useState("");
   const [suggestedLayer, setSuggestedLayer] = useState<number | null>(null);
   const [suggestionReason, setSuggestionReason] = useState("");
   const [isAssessing, setIsAssessing] = useState(false);
@@ -55,6 +66,7 @@ export default function ExplorePage() {
 
   const lang = preferences.uiLanguage;
   const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
+  const isUrlInput = /^https?:\/\//i.test(topic.trim());
 
   // Auto-focus input
   useEffect(() => {
@@ -71,16 +83,65 @@ export default function ExplorePage() {
     if (urlTopic && urlTopic !== topic) {
       setTopic(urlTopic);
       setSuggestedLayer(null);
+      setImportPreview(null);
     }
   }, [searchParams, topic]);
+
+  const importSource = async () => {
+    if (!isUrlInput) {
+      return null;
+    }
+
+    setIsImporting(true);
+    setImportError("");
+
+    try {
+      const response = await fetch("/api/import", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          url: topic.trim(),
+          manualText: manualSourceText.trim() || undefined,
+        }),
+      });
+      const payload = await response.json();
+
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Import failed.");
+      }
+
+      setImportPreview(payload);
+      return payload as {
+        content: string;
+        sourceSite: string;
+        sourceTitle: string;
+        sourceUrl: string;
+      };
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Import failed.");
+      return null;
+    } finally {
+      setIsImporting(false);
+    }
+  };
 
   const handleAssessComplexity = async () => {
     if (!topic.trim() || !llmConfig) return;
 
     setIsAssessing(true);
     try {
+      const imported = isUrlInput ? await importSource() : importPreview;
+      if (isUrlInput && !imported) {
+        return;
+      }
+
       const engine = new StoryEngine(llmConfig);
-      const result = await engine.assessComplexity(topic.trim(), lang);
+      const result = await engine.assessComplexity(
+        imported?.sourceTitle ?? topic.trim(),
+        lang
+      );
       setSuggestedLayer(result.layer);
       setSuggestionReason(result.reason);
       setSelectedLayer(result.layer);
@@ -104,11 +165,29 @@ export default function ExplorePage() {
         preferences.storyLanguagePreference,
         preferences.uiLanguage
       );
+      const imported = isUrlInput ? await importSource() : importPreview;
+      if (isUrlInput && !imported) {
+        return;
+      }
+      const selectedStylePreset =
+        narrativeStylePresets.find(
+          (preset) => preset.id === preferences.narrativeStylePreference
+        ) ?? null;
       const story = await engine.generateStory(
         {
-          topic: topic.trim(),
+          topic: imported?.sourceTitle ?? topic.trim(),
           language: storyLanguage,
           complexityLanguage: preferences.uiLanguage,
+          narrativeStyle: preferences.narrativeStylePreference,
+          customStyleName: selectedStylePreset?.name,
+          customStylePromptInstruction:
+            selectedStylePreset?.promptInstruction,
+          customStyleExamples: selectedStylePreset?.examples,
+          sourceMaterial: imported?.content,
+          sourceSite: imported?.sourceSite,
+          sourceTitle: imported?.sourceTitle,
+          sourceUrl: imported?.sourceUrl,
+          extraInstructions: additionalInstructions.trim() || undefined,
           preferredLayer: selectedLayer ?? undefined,
         },
         undefined,
@@ -173,11 +252,60 @@ export default function ExplorePage() {
           onChange={(e) => {
             setTopic(e.target.value);
             setSuggestedLayer(null);
+            setImportPreview(null);
+            setImportError("");
           }}
           onKeyDown={handleKeyDown}
           placeholder={t("explore.inputPlaceholder")}
           className="w-full px-5 py-4 text-lg bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-2xl focus:border-goose-400 focus:outline-none transition-colors font-sans text-gray-800 dark:text-gray-100"
           disabled={isGenerating}
+        />
+      </div>
+
+      {isUrlInput && (
+        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+          <div className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
+            {lang === "zh" ? "从链接生成故事" : "Generate from link"}
+          </div>
+          <textarea
+            value={manualSourceText}
+            onChange={(event) => setManualSourceText(event.target.value)}
+            placeholder={
+              lang === "zh"
+                ? "如果抓取失败，可在这里粘贴正文作为兜底。"
+                : "If fetching fails, paste the article text here as a fallback."
+            }
+            className="mb-3 h-28 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+          />
+          {importPreview && (
+            <div className="rounded-lg bg-goose-50 p-3 text-sm text-gray-700 dark:bg-goose-900/20 dark:text-gray-200">
+              <div className="font-semibold">{importPreview.sourceTitle}</div>
+              <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {importPreview.sourceSite}
+              </div>
+              <div className="mt-2 line-clamp-4">
+                {importPreview.content}
+              </div>
+            </div>
+          )}
+          {importError && (
+            <div className="mt-3 text-sm text-red-600 dark:text-red-400">
+              {importError}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="mb-6">
+        <textarea
+          value={additionalInstructions}
+          onChange={(event) => setAdditionalInstructions(event.target.value)}
+          placeholder={
+            lang === "zh"
+              ? "补充生成要求，比如强调某个角度、语气或输出重点。"
+              : "Optional guidance for tone, angle, or what to emphasize."
+          }
+          className="h-28 w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
         />
       </div>
 
@@ -232,8 +360,13 @@ export default function ExplorePage() {
             className="flex-1 py-3 px-6 bg-goose-500 text-white rounded-xl font-sans font-medium hover:bg-goose-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isAssessing
+              || isImporting
               ? lang === "zh"
-                ? "评估中..."
+                ? isImporting
+                  ? "导入中..."
+                  : "评估中..."
+                : isImporting
+                ? "Importing..."
                 : "Assessing..."
               : t("explore.submitButton")}
           </button>

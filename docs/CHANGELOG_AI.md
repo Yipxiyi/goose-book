@@ -202,3 +202,62 @@
 #### Remaining Work
 
 - 进入 `v0.2.0`：链接导入、分享链接、动态 OG、自定义叙事风格与风格导入导出
+
+---
+
+### 2026-05-07 - v0.2.0 Import, Share & Narrative Styles
+
+#### Summary
+
+完成 Goose Book `v0.2.0` 的链接导入、公开分享与叙事风格增强交付：探索页支持 URL 导入与失败兜底正文，阅读器支持按层级创建/撤销分享链接，新增公开分享页与动态 OG 卡片，同时补齐自定义叙事风格的创建、默认使用、JSON 导入导出与示例语气注入。
+
+#### Changed Files
+
+- `.gitignore` — 忽略本地分享数据、Playwright 产物与临时工作树噪音
+- `package.json` / `package-lock.json` — 版本升级到 `0.2.0`，新增 `linkedom` 依赖
+- `next.config.js` — 从静态导出切回可承载 Route Handler 的 Next.js 运行模式
+- `playwright.config.ts` — 改为本地 Next server 驱动的 E2E 配置
+- `src/constants/appRuntime.ts` — 统一应用版本与站点 URL 来源
+- `src/app/layout.tsx` — 设置全局 `metadataBase`
+- `src/types/story.ts` — 扩展来源字段、自定义风格示例与分享相关故事元数据
+- `src/lib/services/prompts.ts` — 支持来源上下文、自定义风格指令与示例语气注入
+- `src/lib/services/storyEngine.ts` — 将导入内容、自定义风格与来源元数据贯穿到故事生成与追加层级生成
+- `src/lib/storage/localstorage.ts` — 新增自定义叙事风格 presets 的本地存储、导入导出与校验
+- `src/lib/stores/preferencesStore.ts` — 承载自定义风格 presets 状态与操作
+- `src/constants/narrativeStyles.ts` — 支持系统风格与自定义风格统一展示名称
+- `src/components/shared/NarrativeStyleSelector.tsx` — 支持展示可选自定义风格
+- `src/app/settings/page.tsx` — 新增自定义叙事风格管理器、示例语气编辑、JSON 导入导出
+- `src/app/explore/page.tsx` — 新增 URL 识别、服务端导入、来源预览、附加生成要求
+- `src/app/reader/page.tsx` — 新增分享创建/撤销、来源与说明区块、来源可信度提示
+- `src/app/page.tsx` — 首页故事卡片支持自定义风格名称显示
+- `src/app/api/import/route.ts` — 服务端链接抓取、超时控制、正文提取与失败兜底
+- `src/lib/server/urlSafety.ts` — URL 协议与私网地址校验
+- `src/lib/server/contentExtraction.ts` — HTML 正文、标题与站点信息提取
+- `src/lib/server/shareStore.ts` — 分享记录抽象与本地文件存储实现
+- `src/app/api/shares/route.ts` — 创建分享链接
+- `src/app/api/shares/[id]/route.ts` — 查询/撤销分享链接
+- `src/app/api/shares/[id]/og/route.ts` — 动态 SVG Open Graph 图片
+- `src/app/share/[id]/page.tsx` — 公共分享页与分享 metadata
+- `tests/unit/urlSafety.test.ts` — URL 校验测试
+- `tests/unit/narrativeStyle.test.ts` — 自定义风格名称解析测试
+- `tests/e2e/main-flow.spec.ts` — 设置 Profile -> 生成故事 -> 创建分享 -> 打开公开页 -> 导出 Markdown 的主链路测试
+
+#### Key Decisions
+
+- `v0.2.0` 允许 Goose Book 从纯静态导出切换为带 Route Handler 的 Next.js 运行模式，以满足服务端抓取、公开分享和动态 OG 的产品要求
+- 分享存储先封装在独立 `shareStore` 模块中，当前使用本地文件实现，为后续接 Supabase 保留替换边界
+- 链接导入保留“抓取失败时手动粘贴正文”的兜底路径，避免把可用性绑死在抓取成功率上
+- 自定义叙事风格不仅保存 Prompt 指令，也保存示例语气，并在生成时一并注入
+- 公开分享页只暴露分享层内容、Egg 摘要、来源与生成时间，不暴露本地配置、API Key 或历史记录
+
+#### Verification
+
+- `git diff --check`
+- `npm run lint`
+- `npm run test`
+- `npm run e2e`
+- 自审 `v0.2.0` 改动范围与 spec 对齐，无未解决审查问题
+
+#### Remaining Work
+
+- 进入 `v0.3.0`：每日好奇推荐、好奇日记、兴趣画像与反馈信号复用
