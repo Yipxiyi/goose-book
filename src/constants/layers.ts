@@ -17,8 +17,8 @@ export const LAYERS: LayerConfig[] = [
     readTimeLabel: { zh: "10秒", en: "10s" },
     displayName: { zh: "蛋壳速览", en: "Egg Snapshot" },
     description: {
-      zh: "约 1 分钟，快速理解核心概念。",
-      en: "About 1 minute to grasp the core idea quickly.",
+      zh: "约 10 秒，先抓住核心概念。",
+      en: "About 10 seconds to catch the core idea first.",
     },
   },
   {
@@ -28,8 +28,8 @@ export const LAYERS: LayerConfig[] = [
     readTimeLabel: { zh: "2分钟", en: "2min" },
     displayName: { zh: "小鹅入门", en: "Gosling Intro" },
     description: {
-      zh: "约 5 分钟，用轻量故事讲清基础脉络。",
-      en: "About 5 minutes with a light narrative that explains the basics.",
+      zh: "约 2 分钟，用轻量故事讲清基础脉络。",
+      en: "About 2 minutes with a light narrative that explains the basics.",
     },
   },
   {
@@ -39,8 +39,8 @@ export const LAYERS: LayerConfig[] = [
     readTimeLabel: { zh: "8分钟", en: "8min" },
     displayName: { zh: "成鹅精读", en: "Goose Deep Read" },
     description: {
-      zh: "约 15 分钟，完整展开背景、机制与例子。",
-      en: "About 15 minutes with fuller background, mechanisms, and examples.",
+      zh: "约 8 分钟，完整展开背景、机制与例子。",
+      en: "About 8 minutes with fuller background, mechanisms, and examples.",
     },
   },
   {

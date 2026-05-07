@@ -4,6 +4,8 @@ import { getLayerByLevel } from "@/constants";
 import type {
   CuriosityJournalEntry,
   DailyCuriosity,
+  KnowledgeGraphSnapshot,
+  LearningPath,
   Story,
   StoryFeedbackKind,
   StoryLayer,
@@ -15,10 +17,14 @@ import {
   getDailyCuriosities,
   getFavoriteStories,
   getHistory,
+  getKnowledgeGraphs,
+  getLearningPaths,
   getTopicSubmissions,
   saveCuriosityJournalEntry,
   saveDailyCuriosity,
   saveHistory,
+  saveKnowledgeGraph,
+  saveLearningPath,
   saveStory,
   saveTopicSubmission,
   type HistoryEntry,
@@ -32,6 +38,8 @@ interface StoryState {
   journal: CuriosityJournalEntry[];
   dailyCuriosities: DailyCuriosity[];
   topicSubmissions: TopicSubmission[];
+  knowledgeGraphs: KnowledgeGraphSnapshot[];
+  learningPaths: LearningPath[];
   isGenerating: boolean;
   generatingContent: string;
   generatingProgress: number;
@@ -43,10 +51,16 @@ interface StoryState {
   loadJournal: () => Promise<void>;
   loadDailyCuriosities: () => Promise<void>;
   loadTopicSubmissions: () => Promise<void>;
+  loadKnowledgeGraphs: () => Promise<void>;
+  loadLearningPaths: () => Promise<void>;
   addStory: (story: Story) => Promise<void>;
   updateStory: (story: Story) => Promise<void>;
   submitStoryFeedback: (storyId: string, kind: StoryFeedbackKind) => Promise<void>;
   saveDailyCuriosityAction: (dailyCuriosity: DailyCuriosity) => Promise<void>;
+  saveKnowledgeGraphAction: (
+    knowledgeGraph: KnowledgeGraphSnapshot
+  ) => Promise<void>;
+  saveLearningPathAction: (learningPath: LearningPath) => Promise<void>;
   submitTopicSuggestion: (
     topic: string,
     language: TopicSubmission["language"],
@@ -71,6 +85,8 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   journal: [],
   dailyCuriosities: [],
   topicSubmissions: [],
+  knowledgeGraphs: [],
+  learningPaths: [],
   isGenerating: false,
   generatingContent: "",
   generatingProgress: 0,
@@ -106,6 +122,16 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   loadTopicSubmissions: async () => {
     const topicSubmissions = await getTopicSubmissions();
     set({ topicSubmissions });
+  },
+
+  loadKnowledgeGraphs: async () => {
+    const knowledgeGraphs = await getKnowledgeGraphs();
+    set({ knowledgeGraphs });
+  },
+
+  loadLearningPaths: async () => {
+    const learningPaths = await getLearningPaths();
+    set({ learningPaths });
   },
 
   addStory: async (story) => {
@@ -168,6 +194,26 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       dailyCuriosities: [
         dailyCuriosity,
         ...state.dailyCuriosities.filter((entry) => entry.id !== dailyCuriosity.id),
+      ],
+    }));
+  },
+
+  saveKnowledgeGraphAction: async (knowledgeGraph) => {
+    await saveKnowledgeGraph(knowledgeGraph);
+    set((state) => ({
+      knowledgeGraphs: [
+        knowledgeGraph,
+        ...state.knowledgeGraphs.filter((entry) => entry.id !== knowledgeGraph.id),
+      ],
+    }));
+  },
+
+  saveLearningPathAction: async (learningPath) => {
+    await saveLearningPath(learningPath);
+    set((state) => ({
+      learningPaths: [
+        learningPath,
+        ...state.learningPaths.filter((entry) => entry.id !== learningPath.id),
       ],
     }));
   },

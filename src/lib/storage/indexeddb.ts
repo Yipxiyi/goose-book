@@ -2,6 +2,8 @@ import { openDB, type IDBPDatabase } from "idb";
 import type {
   CuriosityJournalEntry,
   DailyCuriosity,
+  KnowledgeGraphSnapshot,
+  LearningPath,
   ReadingHistoryEntry,
   StorageMode,
   Story,
@@ -10,7 +12,7 @@ import type {
 } from "@/types";
 
 const DB_NAME = "goose-book";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const LOCAL_STORAGE_KEY = "goose-book-app-data";
 
 interface PersistedAppData {
@@ -20,6 +22,8 @@ interface PersistedAppData {
   journal: CuriosityJournalEntry[];
   dailyCuriosities: DailyCuriosity[];
   topicSubmissions: TopicSubmission[];
+  knowledgeGraphs: KnowledgeGraphSnapshot[];
+  learningPaths: LearningPath[];
 }
 
 type GooseBookDatabase = IDBPDatabase<unknown>;
@@ -31,6 +35,8 @@ const EMPTY_DATA: PersistedAppData = {
   journal: [],
   dailyCuriosities: [],
   topicSubmissions: [],
+  knowledgeGraphs: [],
+  learningPaths: [],
 };
 
 let dbInstance: GooseBookDatabase | null = null;
@@ -104,6 +110,20 @@ async function getDB(): Promise<GooseBookDatabase> {
         });
         submissionStore.createIndex("by-createdAt", "createdAt");
       }
+
+      if (!db.objectStoreNames.contains("knowledgeGraphs")) {
+        const graphStore = db.createObjectStore("knowledgeGraphs", {
+          keyPath: "id",
+        });
+        graphStore.createIndex("by-updatedAt", "updatedAt");
+      }
+
+      if (!db.objectStoreNames.contains("learningPaths")) {
+        const pathStore = db.createObjectStore("learningPaths", {
+          keyPath: "id",
+        });
+        pathStore.createIndex("by-updatedAt", "updatedAt");
+      }
     },
   });
 
@@ -129,6 +149,8 @@ function getLocalData(): PersistedAppData {
       journal: parsed.journal ?? [],
       dailyCuriosities: parsed.dailyCuriosities ?? [],
       topicSubmissions: parsed.topicSubmissions ?? [],
+      knowledgeGraphs: parsed.knowledgeGraphs ?? [],
+      learningPaths: parsed.learningPaths ?? [],
     };
   } catch {
     return { ...EMPTY_DATA };
@@ -153,6 +175,8 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       journal,
       dailyCuriosities,
       topicSubmissions,
+      knowledgeGraphs,
+      learningPaths,
     ] = await Promise.all([
       db.getAllFromIndex("stories", "by-createdAt"),
       db.getAllFromIndex("history", "by-visitedAt"),
@@ -160,6 +184,8 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       db.getAllFromIndex("journal", "by-createdAt"),
       db.getAllFromIndex("dailyCuriosities", "by-date"),
       db.getAllFromIndex("topicSubmissions", "by-createdAt"),
+      db.getAllFromIndex("knowledgeGraphs", "by-updatedAt"),
+      db.getAllFromIndex("learningPaths", "by-updatedAt"),
     ]);
 
     return {
@@ -169,6 +195,8 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       journal: journal as CuriosityJournalEntry[],
       dailyCuriosities: dailyCuriosities as DailyCuriosity[],
       topicSubmissions: topicSubmissions as TopicSubmission[],
+      knowledgeGraphs: knowledgeGraphs as KnowledgeGraphSnapshot[],
+      learningPaths: learningPaths as LearningPath[],
     };
   }
 
@@ -193,6 +221,8 @@ async function writeAllToMode(
         "journal",
         "dailyCuriosities",
         "topicSubmissions",
+        "knowledgeGraphs",
+        "learningPaths",
       ],
       "readwrite"
     );
@@ -203,6 +233,8 @@ async function writeAllToMode(
       tx.objectStore("journal").clear(),
       tx.objectStore("dailyCuriosities").clear(),
       tx.objectStore("topicSubmissions").clear(),
+      tx.objectStore("knowledgeGraphs").clear(),
+      tx.objectStore("learningPaths").clear(),
     ]);
 
     await Promise.all([
@@ -215,6 +247,12 @@ async function writeAllToMode(
       ),
       ...data.topicSubmissions.map((entry) =>
         tx.objectStore("topicSubmissions").put(entry)
+      ),
+      ...data.knowledgeGraphs.map((entry) =>
+        tx.objectStore("knowledgeGraphs").put(entry)
+      ),
+      ...data.learningPaths.map((entry) =>
+        tx.objectStore("learningPaths").put(entry)
       ),
     ]);
 
@@ -453,6 +491,8 @@ export async function importAppData(
     journal: snapshot.journal ?? [],
     dailyCuriosities: snapshot.dailyCuriosities ?? [],
     topicSubmissions: snapshot.topicSubmissions ?? [],
+    knowledgeGraphs: snapshot.knowledgeGraphs ?? [],
+    learningPaths: snapshot.learningPaths ?? [],
   };
 
   const next =
@@ -502,6 +542,24 @@ export async function importAppData(
                 )
             ),
             ...incoming.topicSubmissions,
+          ],
+          knowledgeGraphs: [
+            ...current.knowledgeGraphs.filter(
+              (entry) =>
+                !incoming.knowledgeGraphs.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.knowledgeGraphs,
+          ],
+          learningPaths: [
+            ...current.learningPaths.filter(
+              (entry) =>
+                !incoming.learningPaths.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.learningPaths,
           ],
         };
 
@@ -587,5 +645,57 @@ export async function getTopicSubmissions(): Promise<TopicSubmission[]> {
   const data = await readAllData();
   return [...data.topicSubmissions].sort((left, right) =>
     right.createdAt.localeCompare(left.createdAt)
+  );
+}
+
+export async function saveKnowledgeGraph(
+  entry: KnowledgeGraphSnapshot
+): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("knowledgeGraphs", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  const knowledgeGraphs = data.knowledgeGraphs.filter(
+    (item) => item.id !== entry.id
+  );
+  knowledgeGraphs.push(entry);
+  await writeAllData({
+    ...data,
+    knowledgeGraphs,
+  });
+}
+
+export async function getKnowledgeGraphs(): Promise<KnowledgeGraphSnapshot[]> {
+  const data = await readAllData();
+  return [...data.knowledgeGraphs].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt)
+  );
+}
+
+export async function saveLearningPath(entry: LearningPath): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("learningPaths", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  const learningPaths = data.learningPaths.filter((item) => item.id !== entry.id);
+  learningPaths.push(entry);
+  await writeAllData({
+    ...data,
+    learningPaths,
+  });
+}
+
+export async function getLearningPaths(): Promise<LearningPath[]> {
+  const data = await readAllData();
+  return [...data.learningPaths].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt)
   );
 }

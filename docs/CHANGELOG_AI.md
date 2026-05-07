@@ -342,3 +342,49 @@
 #### Remaining Work
 
 - 进入 `v0.4.0`：知识图谱与学习路径
+
+---
+
+### 2026-05-07 - v0.4.0 Knowledge Graph & Learning Paths
+
+#### Summary
+
+完成 Goose Book `v0.4.0` 的知识网络与学习路径 MVP：新增本地图谱节点/边模型、图谱重建与持久化、`/journey` 图谱视图与移动端 fallback、最长探索链与当前故事路径回顾、学习路径生成器与 Markdown 导出；同时把 Cloudflare Pages 的 `_routes.json` 静态资源绕过规则正式收进仓库部署流程，并按你的反馈收紧设置页表单占用，把 API Profiles 与自定义风格编辑改成弹框。
+
+#### Changed Files
+
+- `.gitignore` — 忽略 `.cloudflare-pages/` Pages 部署打包目录
+- `package.json` / `package-lock.json` — 版本升级到 `0.4.0`，新增 `cf:pages:bundle` 与 `cf:pages:deploy`
+- `cloudflare/pages/_routes.json` — 固化 Pages Worker 静态资源绕过规则
+- `scripts/prepare-pages-deploy.mjs` — 将 OpenNext 产物打包成可直接部署到 Pages 的目录
+- `src/types/story.ts` — 新增知识图谱、学习路径模型
+- `src/lib/storage/indexeddb.ts` — 为 knowledge graphs 与 learning paths 增加持久化与导入导出支持
+- `src/lib/stores/storyStore.ts` — 新增图谱快照、学习路径状态与读写 action
+- `src/lib/services/knowledgeGraph.ts` — 图谱重建、最长路径、当前故事路径、学习路径生成与 Markdown 导出
+- `src/lib/services/index.ts` — 导出 knowledge graph 服务
+- `src/components/journey/KnowledgeGraphCanvas.tsx` — 轻量 SVG 图谱视图，支持缩放、拖拽与移动端列表 fallback
+- `src/app/journey/page.tsx` — 日记、图谱、学习路径三合一入口
+- `src/app/reader/page.tsx` — 新增当前故事路径回顾与关联图谱入口
+- `src/app/settings/page.tsx` — API Profiles 与自定义风格编辑改为 modal，压缩设置页常驻体积
+- `src/constants/layers.ts` — 修正默认阅读深度时间文案与简介不一致的问题
+- `src/lib/i18n/translations.ts` — 增补图谱、路径与 Journey 文案
+- `tests/unit/knowledgeGraph.test.ts` — 图谱重建与学习路径逻辑测试
+
+#### Key Decisions
+
+- 不引入 D3 / Cytoscape，先用可维护的轻量 SVG 图谱完成可视化与交互
+- 图谱快照可本地持久化，但始终可以从故事、标签、好奇链接和日记数据重建
+- 超过可视节点阈值时，图谱画布只展示高权重节点，并在侧栏提示已聚合，避免移动端和低性能设备卡顿
+- 学习路径只生成大纲与节点，不预生成所有正文，确保不会提前消耗大量 token
+- Pages 部署流程统一走 `.cloudflare-pages/` 打包目录，并固定携带 `_routes.json`，避免 Worker 抢走 `/_next/static/*` 资源
+- 设置页编辑器改成 modal，让“查看设置”和“编辑对象”两种任务分离，降低页面噪音
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+
+#### Remaining Work
+
+- 暂停在 `v0.4.0`，不继续推进 `v0.5.0`

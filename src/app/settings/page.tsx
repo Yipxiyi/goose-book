@@ -115,6 +115,7 @@ export default function SettingsPage() {
   const [styleEditorId, setStyleEditorId] = useState<NarrativeStyle | "new-style">(
     "new-style"
   );
+  const [isStyleModalOpen, setIsStyleModalOpen] = useState(false);
   const [styleImportText, setStyleImportText] = useState("");
   const [styleForm, setStyleForm] = useState<{
     id: NarrativeStyle | "new-style";
@@ -297,6 +298,7 @@ export default function SettingsPage() {
       source: styleForm.source,
     });
     setStyleEditorId(id);
+    setIsStyleModalOpen(false);
   };
 
   const handleExportStylePreset = (preset: NarrativeStylePreset) => {
@@ -337,6 +339,7 @@ export default function SettingsPage() {
       }
 
       setStyleEditorId("new-style");
+      setIsStyleModalOpen(true);
       setStyleForm({
         id: "new-style",
         name: parsed.name,
@@ -423,6 +426,8 @@ export default function SettingsPage() {
     if (profileForm.isActive) {
       await activateApiProfileAction(id);
     }
+
+    setIsApiExpanded(false);
   };
 
   const handleDeleteProfile = async (profile: ApiProfile) => {
@@ -435,6 +440,7 @@ export default function SettingsPage() {
     }
 
     await deleteApiProfileAction(profile.id);
+    setIsApiExpanded(false);
   };
 
   const handleExportBackup = async () => {
@@ -573,22 +579,13 @@ export default function SettingsPage() {
           <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
             {t("settings.apiProfiles")}
           </h2>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleAddProfile}
-              className="rounded-lg border border-goose-200 px-3 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
-            >
-              {t("settings.addProfile")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsApiExpanded((current) => !current)}
-              className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-sans text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
-            >
-              {isApiExpanded ? t("settings.collapse") : t("settings.expand")}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleAddProfile}
+            className="rounded-lg border border-goose-200 px-3 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+          >
+            {t("settings.addProfile")}
+          </button>
         </div>
 
         <div className="mb-4 grid gap-3 md:grid-cols-2">
@@ -634,128 +631,133 @@ export default function SettingsPage() {
         )}
 
         {isApiExpanded && (
-          <div className="grid gap-4 rounded-2xl border border-gray-200 p-5 dark:border-gray-700">
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field
-                label={t("settings.profileName")}
-                value={profileForm.name}
-                onChange={(value) => handleProfileFieldChange("name", value)}
-              />
-              <SelectField
-                label={t("settings.provider")}
-                value={profileForm.provider}
-                onChange={(value) =>
-                  handleProfileFieldChange("provider", value as LLMConfig["provider"])
-                }
-                options={[
-                  { value: "openai", label: "OpenAI" },
-                  { value: "claude", label: "Claude (Anthropic)" },
-                  { value: "custom", label: "Custom" },
-                ]}
-              />
-            </div>
+          <Modal
+            title={t("settings.apiProfiles")}
+            onClose={() => setIsApiExpanded(false)}
+          >
+            <div className="grid gap-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field
+                  label={t("settings.profileName")}
+                  value={profileForm.name}
+                  onChange={(value) => handleProfileFieldChange("name", value)}
+                />
+                <SelectField
+                  label={t("settings.provider")}
+                  value={profileForm.provider}
+                  onChange={(value) =>
+                    handleProfileFieldChange("provider", value as LLMConfig["provider"])
+                  }
+                  options={[
+                    { value: "openai", label: "OpenAI" },
+                    { value: "claude", label: "Claude (Anthropic)" },
+                    { value: "custom", label: "Custom" },
+                  ]}
+                />
+              </div>
 
-            <Field
-              label={t("settings.apiKey")}
-              type="password"
-              value={profileForm.apiKey}
-              onChange={(value) => handleProfileFieldChange("apiKey", value)}
-            />
+              <Field
+                label={t("settings.apiKey")}
+                type="password"
+                value={profileForm.apiKey}
+                onChange={(value) => handleProfileFieldChange("apiKey", value)}
+              />
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field
-                label={t("settings.endpoint")}
-                value={profileForm.endpoint}
-                onChange={(value) => handleProfileFieldChange("endpoint", value)}
-              />
-              <Field
-                label={t("settings.model")}
-                value={profileForm.model}
-                onChange={(value) => handleProfileFieldChange("model", value)}
-              />
-            </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field
+                  label={t("settings.endpoint")}
+                  value={profileForm.endpoint}
+                  onChange={(value) => handleProfileFieldChange("endpoint", value)}
+                />
+                <Field
+                  label={t("settings.model")}
+                  value={profileForm.model}
+                  onChange={(value) => handleProfileFieldChange("model", value)}
+                />
+              </div>
 
-            <div className="grid gap-4 md:grid-cols-[1fr_auto]">
-              <Field
-                label={t("settings.maxTokens")}
-                type="number"
-                value={String(profileForm.maxTokens)}
-                onChange={(value) =>
-                  handleProfileFieldChange("maxTokens", Number(value) || 4000)
-                }
-              />
-              <label className="mt-7 flex items-center gap-2 text-sm font-sans text-gray-600 dark:text-gray-300">
-                <input
-                  type="checkbox"
-                  checked={profileForm.isActive}
-                  onChange={(event) =>
-                    handleProfileFieldChange("isActive", event.target.checked)
+              <div className="grid gap-4 md:grid-cols-[1fr_auto]">
+                <Field
+                  label={t("settings.maxTokens")}
+                  type="number"
+                  value={String(profileForm.maxTokens)}
+                  onChange={(value) =>
+                    handleProfileFieldChange("maxTokens", Number(value) || 4000)
                   }
                 />
-                {t("settings.active")}
-              </label>
-            </div>
+                <label className="mt-7 flex items-center gap-2 text-sm font-sans text-gray-600 dark:text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={profileForm.isActive}
+                    onChange={(event) =>
+                      handleProfileFieldChange("isActive", event.target.checked)
+                    }
+                  />
+                  {t("settings.active")}
+                </label>
+              </div>
 
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={handleTestProfile}
-                disabled={!profileForm.apiKey || testStatus === "testing"}
-                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-              >
-                {testStatus === "testing"
-                  ? preferences.uiLanguage === "zh"
-                    ? "测试中..."
-                    : "Testing..."
-                  : t("settings.testConnection")}
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveProfile}
-                className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
-              >
-                {t("settings.saveProfile")}
-              </button>
-              {profileForm.id !== "new-profile" && (
-                <>
-                  {!profileForm.isActive && (
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={handleTestProfile}
+                  disabled={!profileForm.apiKey || testStatus === "testing"}
+                  className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                >
+                  {testStatus === "testing"
+                    ? preferences.uiLanguage === "zh"
+                      ? "测试中..."
+                      : "Testing..."
+                    : t("settings.testConnection")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveProfile()}
+                  className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
+                >
+                  {t("settings.saveProfile")}
+                </button>
+                {profileForm.id !== "new-profile" && (
+                  <>
+                    {!profileForm.isActive && (
+                      <button
+                        type="button"
+                        onClick={() => void activateApiProfileAction(profileForm.id)}
+                        className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                      >
+                        {t("settings.activate")}
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => activateApiProfileAction(profileForm.id)}
-                      className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                      onClick={() => {
+                        const profile = apiProfiles.find(
+                          (item) => item.id === profileForm.id
+                        );
+                        if (profile) {
+                          void handleDeleteProfile(profile);
+                        }
+                      }}
+                      className="rounded-lg border border-red-200 px-4 py-2 text-sm font-sans text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:text-red-300 dark:hover:bg-red-900/20"
                     >
-                      {t("settings.activate")}
+                      {t("settings.deleteProfile")}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const profile = apiProfiles.find(
-                        (item) => item.id === profileForm.id
-                      );
-                      if (profile) {
-                        void handleDeleteProfile(profile);
-                      }
-                    }}
-                    className="rounded-lg border border-red-200 px-4 py-2 text-sm font-sans text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:text-red-300 dark:hover:bg-red-900/20"
-                  >
-                    {t("settings.deleteProfile")}
-                  </button>
-                </>
+                  </>
+                )}
+              </div>
+
+              {testStatus === "success" && (
+                <div className="text-sm font-sans text-green-600 dark:text-green-400">
+                  {t("settings.connectionSuccess")}
+                </div>
+              )}
+              {testStatus === "error" && (
+                <div className="text-sm font-sans text-red-600 dark:text-red-400">
+                  {t("settings.connectionFailed")}: {testError}
+                </div>
               )}
             </div>
-
-            {testStatus === "success" && (
-              <div className="text-sm font-sans text-green-600 dark:text-green-400">
-                {t("settings.connectionSuccess")}
-              </div>
-            )}
-            {testStatus === "error" && (
-              <div className="text-sm font-sans text-red-600 dark:text-red-400">
-                {t("settings.connectionFailed")}: {testError}
-              </div>
-            )}
-          </div>
+          </Modal>
         )}
       </section>
 
@@ -873,153 +875,167 @@ export default function SettingsPage() {
               lang={preferences.uiLanguage}
               presets={narrativeStylePresets}
             />
-            <div className="mt-4 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-              <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
-                    {preferences.uiLanguage === "zh"
-                      ? "自定义叙事风格"
-                      : "Custom Narrative Styles"}
-                  </div>
+            <div className="mt-4 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+              <div className="mb-3 flex items-center justify-between">
+                <div className="text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+                  {preferences.uiLanguage === "zh"
+                    ? "自定义叙事风格"
+                    : "Custom Narrative Styles"}
+                </div>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setStyleEditorId("new-style")}
+                    onClick={() => {
+                      setStyleEditorId("new-style");
+                      setIsStyleModalOpen(true);
+                    }}
                     className="rounded-lg border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
                   >
                     {t("settings.addProfile")}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsStyleModalOpen(true)}
+                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                  >
+                    {preferences.uiLanguage === "zh" ? "导入 JSON" : "Import JSON"}
+                  </button>
                 </div>
+              </div>
 
-                <div className="space-y-3">
-                  {narrativeStylePresets.map((preset) => (
-                    <div
-                      key={preset.id}
-                      className={`rounded-xl border p-3 ${
-                        styleEditorId === preset.id
-                          ? "border-goose-400 bg-goose-50 dark:border-goose-500 dark:bg-goose-900/20"
-                          : "border-gray-200 dark:border-gray-700"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setStyleEditorId(preset.id)}
-                        className="w-full text-left"
-                      >
+              <div className="space-y-3">
+                {narrativeStylePresets.map((preset) => (
+                  <div
+                    key={preset.id}
+                    className="rounded-xl border border-gray-200 p-3 dark:border-gray-700"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
                         <div className="font-semibold text-gray-800 dark:text-gray-100">
                           {preset.name}
                         </div>
                         <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                           {preset.description}
                         </div>
-                      </button>
-                      <div className="mt-3 flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleExportStylePreset(preset)}
-                          className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-                        >
-                          {preferences.uiLanguage === "zh"
-                            ? "复制 JSON"
-                            : "Copy JSON"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            deleteNarrativeStylePresetAction(preset.id)
-                          }
-                          className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-sans text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:text-red-300 dark:hover:bg-red-900/20"
-                        >
-                          {t("settings.deleteProfile")}
-                        </button>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStyleEditorId(preset.id);
+                          setIsStyleModalOpen(true);
+                        }}
+                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                      >
+                        {preferences.uiLanguage === "zh" ? "编辑" : "Edit"}
+                      </button>
                     </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-                <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
-                  {preferences.uiLanguage === "zh" ? "风格编辑器" : "Style Editor"}
-                </div>
-                <div className="space-y-4">
-                  <Field
-                    label={preferences.uiLanguage === "zh" ? "名称" : "Name"}
-                    value={styleForm.name}
-                    onChange={(value) =>
-                      setStyleForm((current) => ({ ...current, name: value }))
-                    }
-                  />
-                  <Field
-                    label={
-                      preferences.uiLanguage === "zh" ? "描述" : "Description"
-                    }
-                    value={styleForm.description}
-                    onChange={(value) =>
-                      setStyleForm((current) => ({
-                        ...current,
-                        description: value,
-                      }))
-                    }
-                  />
-                  <TextAreaField
-                    label={
-                      preferences.uiLanguage === "zh"
-                        ? "Prompt 指令"
-                        : "Prompt Instruction"
-                    }
-                    value={styleForm.promptInstruction}
-                    onChange={(value) =>
-                      setStyleForm((current) => ({
-                        ...current,
-                        promptInstruction: value,
-                      }))
-                    }
-                  />
-                  <TextAreaField
-                    label={
-                      preferences.uiLanguage === "zh"
-                        ? "示例语气（每行一条）"
-                        : "Style Examples (one per line)"
-                    }
-                    value={styleForm.examples}
-                    onChange={(value) =>
-                      setStyleForm((current) => ({
-                        ...current,
-                        examples: value,
-                      }))
-                    }
-                  />
-                  <button
-                    type="button"
-                    onClick={handleSaveStylePreset}
-                    className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
-                  >
-                    {t("settings.saveStyle")}
-                  </button>
-                  <TextAreaField
-                    label={
-                      preferences.uiLanguage === "zh"
-                        ? "导入风格 JSON"
-                        : "Import Style JSON"
-                    }
-                    value={styleImportText}
-                    onChange={setStyleImportText}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleImportStylePreset}
-                    className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-                  >
-                    {preferences.uiLanguage === "zh"
-                      ? "导入到编辑器"
-                      : "Load Into Editor"}
-                  </button>
-                </div>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleExportStylePreset(preset)}
+                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                      >
+                        {preferences.uiLanguage === "zh"
+                          ? "复制 JSON"
+                          : "Copy JSON"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          deleteNarrativeStylePresetAction(preset.id)
+                        }
+                        className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-sans text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:text-red-300 dark:hover:bg-red-900/20"
+                      >
+                        {t("settings.deleteProfile")}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      {isStyleModalOpen && (
+        <Modal
+          title={preferences.uiLanguage === "zh" ? "风格编辑器" : "Style Editor"}
+          onClose={() => setIsStyleModalOpen(false)}
+        >
+          <div className="space-y-4">
+            <Field
+              label={preferences.uiLanguage === "zh" ? "名称" : "Name"}
+              value={styleForm.name}
+              onChange={(value) =>
+                setStyleForm((current) => ({ ...current, name: value }))
+              }
+            />
+            <Field
+              label={preferences.uiLanguage === "zh" ? "描述" : "Description"}
+              value={styleForm.description}
+              onChange={(value) =>
+                setStyleForm((current) => ({
+                  ...current,
+                  description: value,
+                }))
+              }
+            />
+            <TextAreaField
+              label={
+                preferences.uiLanguage === "zh"
+                  ? "Prompt 指令"
+                  : "Prompt Instruction"
+              }
+              value={styleForm.promptInstruction}
+              onChange={(value) =>
+                setStyleForm((current) => ({
+                  ...current,
+                  promptInstruction: value,
+                }))
+              }
+            />
+            <TextAreaField
+              label={
+                preferences.uiLanguage === "zh"
+                  ? "示例语气（每行一条）"
+                  : "Style Examples (one per line)"
+              }
+              value={styleForm.examples}
+              onChange={(value) =>
+                setStyleForm((current) => ({
+                  ...current,
+                  examples: value,
+                }))
+              }
+            />
+            <button
+              type="button"
+              onClick={handleSaveStylePreset}
+              className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
+            >
+              {t("settings.saveStyle")}
+            </button>
+            <TextAreaField
+              label={
+                preferences.uiLanguage === "zh"
+                  ? "导入风格 JSON"
+                  : "Import Style JSON"
+              }
+              value={styleImportText}
+              onChange={setStyleImportText}
+            />
+            <button
+              type="button"
+              onClick={handleImportStylePreset}
+              className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+            >
+              {preferences.uiLanguage === "zh"
+                ? "导入到编辑器"
+                : "Load Into Editor"}
+            </button>
+          </div>
+        </Modal>
+      )}
 
       <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
@@ -1354,6 +1370,36 @@ function InfoCard({ label, value }: { label: string; value: string }) {
       </div>
       <div className="break-words text-base font-semibold text-gray-800 dark:text-gray-100">
         {value}
+      </div>
+    </div>
+  );
+}
+
+function Modal({
+  children,
+  onClose,
+  title,
+}: {
+  children: React.ReactNode;
+  onClose: () => void;
+  title: string;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 px-4 py-8 backdrop-blur-sm">
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-800">
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
+            {title}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-gray-200 px-3 py-1 text-sm font-sans text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+          >
+            ×
+          </button>
+        </div>
+        {children}
       </div>
     </div>
   );

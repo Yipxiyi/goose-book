@@ -4,7 +4,12 @@ import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
-import { StoryEngine, createTokenUsageRecord } from "@/lib/services";
+import {
+  StoryEngine,
+  buildStoryExplorationPath,
+  createTokenUsageRecord,
+  exportExplorationPathToMarkdown,
+} from "@/lib/services";
 import { ExportService } from "@/lib/services/exportService";
 import { LAYERS, getLayerByLevel, getNarrativeStyleName } from "@/constants";
 import type { Story, StoryLayer, Language } from "@/types";
@@ -324,6 +329,7 @@ export default function ReaderPage() {
   const activeLayer =
     currentStory.layers.find((l) => l.level === currentStory.currentLayer) ??
     currentStory.layers[0];
+  const explorationPath = buildStoryExplorationPath(currentStory.id, stories);
 
   const renderedContent = renderMarkdown(
     loadingLayer !== null && streamingContent
@@ -590,6 +596,58 @@ export default function ReaderPage() {
         <span className="streaming-cursor" />
       )}
 
+      {explorationPath.length > 1 && (
+        <section className="mb-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+          <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+            {lang === "zh" ? "当前故事路径" : "Current Story Path"}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {explorationPath.map((step, index) => (
+              <div key={step.storyId} className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => router.push(`/reader?id=${step.storyId}`)}
+                  className="rounded-full bg-goose-50 px-3 py-1 text-sm font-sans text-goose-700 dark:bg-goose-900/20 dark:text-goose-300"
+                >
+                  {step.topic}
+                </button>
+                {index < explorationPath.length - 1 && (
+                  <span className="text-gray-400 dark:text-gray-500">→</span>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                downloadMarkdown(
+                  `${currentStory.title}-path.md`,
+                  exportExplorationPathToMarkdown(
+                    lang === "zh" ? "当前故事路径" : "Current Story Path",
+                    explorationPath
+                  )
+                )
+              }
+              className="rounded-full border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
+            >
+              {lang === "zh" ? "导出路径 Markdown" : "Export Path Markdown"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                router.push(
+                  `/journey?view=current-story&storyId=${currentStory.id}`
+                )
+              }
+              className="rounded-full border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 dark:border-goose-700 dark:text-goose-300"
+            >
+              {lang === "zh" ? "查看关联图谱" : "Open Related Graph"}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Curiosity links */}
       {currentStory.curiosityLinks.length > 0 && (
         <section className="mt-8 pt-8 border-t border-gray-200">
@@ -690,6 +748,16 @@ function renderMarkdown(content: string): string {
   if (!content) return "";
   const rawHtml = marked.parse(content, { async: false }) as string;
   return DOMPurify.sanitize(rawHtml);
+}
+
+function downloadMarkdown(filename: string, content: string): void {
+  const blob = new Blob([content], { type: "text/markdown" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 function FeedbackButton({

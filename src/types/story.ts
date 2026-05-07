@@ -162,6 +162,71 @@ export interface InterestProfileSnapshot {
   recentInterestShift: string[];
 }
 
+export type KnowledgeNodeType = "topic" | "story" | "tag";
+export type KnowledgeEdgeType =
+  | "curiosity-link"
+  | "same-tag"
+  | "same-source"
+  | "manual-related";
+export type KnowledgeGraphViewMode =
+  | "all"
+  | "7d"
+  | "30d"
+  | "current-story"
+  | "tag";
+
+export interface KnowledgeNode {
+  id: string;
+  type: KnowledgeNodeType;
+  label: string;
+  weight: number;
+  storyIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  summary?: string;
+}
+
+export interface KnowledgeEdge {
+  id: string;
+  source: string;
+  target: string;
+  type: KnowledgeEdgeType;
+  weight: number;
+  createdAt: string;
+}
+
+export interface KnowledgeGraphSnapshot {
+  id: string;
+  viewMode: KnowledgeGraphViewMode;
+  createdAt: string;
+  updatedAt: string;
+  nodeCount: number;
+  edgeCount: number;
+  focusStoryId?: string;
+  focusTag?: string;
+  nodes: KnowledgeNode[];
+  edges: KnowledgeEdge[];
+}
+
+export interface LearningPathStep {
+  id: string;
+  topic: string;
+  note: string;
+  tags: string[];
+  storyId?: string;
+  generated: boolean;
+}
+
+export interface LearningPath {
+  id: string;
+  goal: string;
+  createdAt: string;
+  updatedAt: string;
+  steps: LearningPathStep[];
+  sourceStoryIds: string[];
+  sourceTags: string[];
+}
+
 export interface TokenUsage {
   provider: LLMProvider;
   inputTokens: number;

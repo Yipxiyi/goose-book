@@ -1,6 +1,6 @@
 {
   "name": "goose-book",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -9,6 +9,8 @@
     "preview": "opennextjs-cloudflare build && wrangler dev",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:build": "opennextjs-cloudflare build",
+    "cf:pages:bundle": "npm run cf:build && node scripts/prepare-pages-deploy.mjs",
+    "cf:pages:deploy": "npm run cf:pages:bundle && wrangler pages deploy .cloudflare-pages --project-name goose-book",
     "cf:typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "lint": "next lint",
     "test": "vitest run",

@@ -4,3 +4,4 @@ export { ExportService } from "./exportService";
 export * from "./tokenUsage";
 export * from "./prompts";
 export * from "./dailyCuriosity";
+export * from "./knowledgeGraph";
