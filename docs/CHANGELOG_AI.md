@@ -261,3 +261,35 @@
 #### Remaining Work
 
 - 进入 `v0.3.0`：每日好奇推荐、好奇日记、兴趣画像与反馈信号复用
+
+---
+
+### 2026-05-07 - Cloudflare Next.js Workers Deployment Fix
+
+#### Summary
+
+修复 Goose Book 在 Cloudflare 上的自动构建路径：由于 `v0.2.0` 引入了 Route Handlers、分享页和动态 OG，项目已经不再适合原来的静态 Pages 导出链路，因此改为使用 Cloudflare 官方推荐的 OpenNext + Workers 部署方案。
+
+#### Changed Files
+
+- `.gitignore` — 忽略 `.open-next/` Worker 构建产物
+- `package.json` — 新增 `preview`、`deploy`、`cf:build`、`cf:typegen` 脚本；移除过时的静态 `pages:deploy`
+- `package-lock.json` — 锁定 Cloudflare OpenNext 适配依赖
+- `open-next.config.ts` — 新增 OpenNext Cloudflare 配置
+- `wrangler.jsonc` — 新增 Workers 部署配置，指向 `.open-next/worker.js`
+
+#### Key Decisions
+
+- 不再沿用原来的静态 `out/` 上传模型，因为它无法承载 `/api/*` Route Handlers 与动态分享页
+- 使用 `@opennextjs/cloudflare@1.3.0` 与 `wrangler@4.19.1`，这是当前仓库 `Next 14.2.x` 下可本地通过的官方适配组合
+- 保持 Next.js 应用代码不动，只修复部署模型与构建入口
+
+#### Verification
+
+- `npm run cf:build`
+- OpenNext 本地构建成功，生成 `.open-next/worker.js` 与 `assets`
+
+#### Remaining Work
+
+- 将新的 Workers 构建配置推送到 GitHub / Cloudflare
+- 在 `v0.3.0` 收口后继续做完整浏览器级验证与后续版本发布
