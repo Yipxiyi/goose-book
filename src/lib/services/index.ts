@@ -3,3 +3,4 @@ export { StoryEngine } from "./storyEngine";
 export { ExportService } from "./exportService";
 export * from "./tokenUsage";
 export * from "./prompts";
+export * from "./dailyCuriosity";

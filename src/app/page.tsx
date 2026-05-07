@@ -1,97 +1,245 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  buildDailyCuriosity,
+  summarizeInterestProfile,
+} from "@/lib/services";
+import {
+  getLayerByLevel,
+  getNarrativeStyleName,
+  resolveStoryLanguage,
+} from "@/constants";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
-import { getLayerByLevel, getNarrativeStyleName } from "@/constants";
-import type { NarrativeStyle } from "@/types";
-
-const DAILY_CURIOSITIES_ZH = [
-  "为什么企鹅不会飞？",
-  "玻璃是怎么做出来的？",
-  "WiFi 信号怎么穿墙？",
-  "为什么我们会打哈欠？",
-  "冰淇淋为什么会冒烟？",
-  "为什么有些人方向感特别好？",
-  "咖啡因到底是怎么让人清醒的？",
-];
-
-const DAILY_CURIOSITIES_EN = [
-  "Why can't penguins fly?",
-  "How is glass made?",
-  "How does WiFi pass through walls?",
-  "Why do we yawn?",
-  "Why does ice cream smoke?",
-  "Why are some people so good with directions?",
-  "How does caffeine keep you awake?",
-];
+import type { DailyCuriosity, NarrativeStyle } from "@/types";
 
 export default function HomePage() {
   const router = useRouter();
   const { narrativeStylePresets, preferences, t } = usePreferencesStore();
-  const { stories, history, loadStories, loadHistory } = useStoryStore();
+  const {
+    dailyCuriosities,
+    history,
+    journal,
+    loadDailyCuriosities,
+    loadHistory,
+    loadJournal,
+    loadStories,
+    loadTopicSubmissions,
+    saveDailyCuriosityAction,
+    stories,
+    submitTopicSuggestion,
+    topicSubmissions,
+  } = useStoryStore();
+  const [activeTopicId, setActiveTopicId] = useState<string>("");
+  const [topicSuggestion, setTopicSuggestion] = useState("");
+  const [suggestionSaved, setSuggestionSaved] = useState(false);
 
   useEffect(() => {
-    loadStories();
-    loadHistory();
-  }, [loadStories, loadHistory]);
+    void Promise.all([
+      loadStories(),
+      loadHistory(),
+      loadJournal(),
+      loadDailyCuriosities(),
+      loadTopicSubmissions(),
+    ]);
+  }, [
+    loadDailyCuriosities,
+    loadHistory,
+    loadJournal,
+    loadStories,
+    loadTopicSubmissions,
+  ]);
 
+  const storyLanguage = resolveStoryLanguage(
+    preferences.storyLanguagePreference,
+    preferences.uiLanguage
+  );
+  const todayKey = new Date().toISOString().slice(0, 10);
+
+  const todaysDaily = useMemo(() => {
+    const existing = dailyCuriosities.find(
+      (entry) => entry.date === todayKey && entry.language === storyLanguage
+    );
+    return (
+      existing ??
+      buildDailyCuriosity({
+        journal,
+        language: storyLanguage,
+        stories,
+        submissions: topicSubmissions,
+      })
+    );
+  }, [dailyCuriosities, journal, storyLanguage, stories, todayKey, topicSubmissions]);
+
+  useEffect(() => {
+    if (!dailyCuriosities.some((entry) => entry.id === todaysDaily.id)) {
+      void saveDailyCuriosityAction(todaysDaily);
+    }
+    if (!activeTopicId) {
+      setActiveTopicId(todaysDaily.primaryTopicId);
+    }
+  }, [activeTopicId, dailyCuriosities, saveDailyCuriosityAction, todaysDaily]);
+
+  const activeDailyTopic =
+    todaysDaily.topics.find((topic) => topic.id === activeTopicId) ??
+    todaysDaily.topics[0];
+  const alternativeTopics = todaysDaily.topics.filter(
+    (topic) => topic.id !== activeDailyTopic?.id
+  );
   const recentStories = stories.slice(0, 5);
   const recentHistory = history.slice(0, 5);
+  const interestProfile = summarizeInterestProfile(journal, stories);
 
-  // Pick a "daily curiosity" based on the day
-  const dayIndex = new Date().getDate() % DAILY_CURIOSITIES_ZH.length;
-  const dailyTopic =
-    preferences.uiLanguage === "zh"
-      ? DAILY_CURIOSITIES_ZH[dayIndex]
-      : DAILY_CURIOSITIES_EN[dayIndex];
+  const handleDailyCuriosity = (daily: DailyCuriosity["topics"][number]) => {
+    router.push(
+      `/explore?topic=${encodeURIComponent(daily.topic)}&source=daily&tags=${daily.tags.join(",")}`
+    );
+  };
 
-  const handleDailyCuriosity = () => {
-    router.push(`/explore?topic=${encodeURIComponent(dailyTopic)}`);
+  const handleSwapDaily = () => {
+    const next = alternativeTopics[0] ?? todaysDaily.topics[0];
+    if (next) {
+      setActiveTopicId(next.id);
+    }
+  };
+
+  const handleSubmitSuggestion = async () => {
+    await submitTopicSuggestion(topicSuggestion, storyLanguage);
+    setTopicSuggestion("");
+    setSuggestionSaved(true);
+    window.setTimeout(() => setSuggestionSaved(false), 1800);
   };
 
   return (
-    <div className="max-w-2xl lg:max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Hero */}
-      <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold mb-3 text-gray-800 dark:text-gray-100">
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-12 text-center">
+        <h1 className="mb-3 text-4xl font-bold text-gray-800 dark:text-gray-100">
           {t("home.title")}
         </h1>
-        <p className="text-lg text-gray-500 dark:text-gray-400 mb-8">{t("home.subtitle")}</p>
+        <p className="mb-8 text-lg text-gray-500 dark:text-gray-400">
+          {t("home.subtitle")}
+        </p>
 
-        {/* Daily curiosity card */}
-        <button
-          onClick={handleDailyCuriosity}
-          className="w-full max-w-md mx-auto block p-6 bg-gradient-to-br from-goose-50 to-warm-100 dark:from-goose-900/20 dark:to-gray-800 rounded-2xl border border-goose-200 dark:border-goose-800/30 hover:shadow-lg transition-all duration-200 cursor-pointer text-left"
-        >
-          <div className="text-xs font-sans text-goose-600 dark:text-goose-400 mb-2 uppercase tracking-wider">
-            {t("home.dailyCuriosity")}
-          </div>
-          <div className="text-xl font-bold text-gray-800 dark:text-gray-100">{dailyTopic}</div>
-          <div className="text-sm text-gray-500 dark:text-gray-400 mt-2 font-sans">
-            {preferences.uiLanguage === "zh"
-              ? "点击开始探索 →"
-              : "Click to explore →"}
-          </div>
-        </button>
+        {activeDailyTopic && (
+          <section className="mx-auto max-w-3xl text-left">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="text-xs font-sans uppercase tracking-[0.18em] text-goose-600 dark:text-goose-400">
+                {t("home.dailyCuriosity")}
+              </div>
+              <button
+                type="button"
+                onClick={handleSwapDaily}
+                className="rounded-full border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+              >
+                {t("home.swapDaily")}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleDailyCuriosity(activeDailyTopic)}
+              className="mb-4 block w-full rounded-2xl border border-goose-200 bg-gradient-to-br from-goose-50 to-warm-100 p-6 text-left transition-all hover:shadow-lg dark:border-goose-800/30 dark:from-goose-900/20 dark:to-gray-800"
+            >
+              <div className="mb-2 text-sm font-sans text-goose-700 dark:text-goose-300">
+                {t("home.dailyPrimary")}
+              </div>
+              <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">
+                {activeDailyTopic.topic}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {activeDailyTopic.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full bg-white/80 px-3 py-1 text-xs font-sans text-gray-600 dark:bg-gray-900/40 dark:text-gray-300"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </button>
+
+            <div className="mb-6">
+              <div className="mb-2 text-sm font-sans text-gray-500 dark:text-gray-400">
+                {t("home.dailyAlternatives")}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {alternativeTopics.map((topic) => (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    onClick={() => setActiveTopicId(topic.id)}
+                    className="rounded-xl border border-gray-200 bg-white p-4 text-left transition-colors hover:border-goose-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-goose-700"
+                  >
+                    <div className="font-semibold text-gray-800 dark:text-gray-100">
+                      {topic.topic}
+                    </div>
+                    <div className="mt-2 text-xs font-sans text-gray-500 dark:text-gray-400">
+                      {topic.tags.join(" · ")}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
       </div>
 
-      {/* Quick action */}
-      <div className="mb-8">
+      <section className="mb-8 grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
         <Link
           href="/explore"
-          className="block w-full py-3 px-6 bg-goose-500 text-white text-center rounded-xl font-sans font-medium hover:bg-goose-600 transition-colors"
+          className="block rounded-2xl bg-goose-500 px-6 py-4 text-center font-sans font-medium text-white transition-colors hover:bg-goose-600"
         >
           {t("home.startExploring")}
         </Link>
-      </div>
 
-      {/* Recent reading */}
+        <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+          <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+            {t("home.submitCuriosity")}
+          </div>
+          <input
+            value={topicSuggestion}
+            onChange={(event) => setTopicSuggestion(event.target.value)}
+            placeholder={t("explore.inputPlaceholder")}
+            className="mb-3 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+          />
+          <button
+            type="button"
+            onClick={() => void handleSubmitSuggestion()}
+            disabled={!topicSuggestion.trim()}
+            className="w-full rounded-xl border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 disabled:opacity-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+          >
+            {t("general.confirm")}
+          </button>
+          <div className="mt-2 text-xs font-sans text-gray-500 dark:text-gray-400">
+            {suggestionSaved ? t("home.submissionSaved") : t("home.submitCuriosityHint")}
+          </div>
+        </div>
+      </section>
+
+      {interestProfile.topTags.length > 0 && (
+        <section className="mb-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+          <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+            {t("journey.recentFields")}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {interestProfile.topTags.slice(0, 4).map((tag) => (
+              <span
+                key={tag.label}
+                className="rounded-full bg-goose-50 px-3 py-1 text-sm font-sans text-goose-700 dark:bg-goose-900/20 dark:text-goose-300"
+              >
+                {tag.label} · {tag.count}
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
+
       {recentHistory.length > 0 && (
         <section className="mb-8">
-          <h2 className="text-lg font-bold mb-4 text-gray-700 dark:text-gray-200 font-sans">
+          <h2 className="mb-4 text-lg font-bold text-gray-700 dark:text-gray-200 font-sans">
             {t("home.recentReading")}
           </h2>
           <div className="space-y-3">
@@ -101,12 +249,12 @@ export default function HomePage() {
                 <Link
                   key={entry.storyId}
                   href={`/reader?id=${entry.storyId}`}
-                  className="block p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 hover:border-goose-200 dark:hover:border-goose-700 hover:shadow-sm transition-all"
+                  className="block rounded-xl border border-gray-100 bg-white p-4 transition-all hover:border-goose-200 hover:shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:hover:border-goose-700"
                 >
-                  <div className="font-bold text-gray-800 dark:text-gray-100 mb-1">
+                  <div className="mb-1 font-bold text-gray-800 dark:text-gray-100">
                     {entry.title}
                   </div>
-                  <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 font-sans">
+                  <div className="flex items-center gap-3 text-sm font-sans text-gray-500 dark:text-gray-400">
                     <span>
                       {layer.code} · {layer.readTimeLabel[preferences.uiLanguage]}
                     </span>
@@ -126,10 +274,9 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* All stories */}
       {recentStories.length > 0 && (
         <section>
-          <h2 className="text-lg font-bold mb-4 text-gray-700 dark:text-gray-200 font-sans">
+          <h2 className="mb-4 text-lg font-bold text-gray-700 dark:text-gray-200 font-sans">
             {preferences.uiLanguage === "zh" ? "我的故事" : "My Stories"}
           </h2>
           <div className="space-y-3">
@@ -139,22 +286,21 @@ export default function HomePage() {
                 <Link
                   key={story.id}
                   href={`/reader?id=${story.id}`}
-                  className="block p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 hover:border-goose-200 dark:hover:border-goose-700 hover:shadow-sm transition-all"
+                  className="block rounded-xl border border-gray-100 bg-white p-4 transition-all hover:border-goose-200 hover:shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:hover:border-goose-700"
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <div className="font-bold text-gray-800 dark:text-gray-100 mb-1">
+                      <div className="mb-1 font-bold text-gray-800 dark:text-gray-100">
                         {story.title}
                       </div>
-                      <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 font-sans">
+                      <div className="flex items-center gap-3 text-sm font-sans text-gray-500 dark:text-gray-400">
                         <span>
-                          {layer.code} ·{" "}
-                          {layer.readTimeLabel[preferences.uiLanguage]}
+                          {layer.code} · {layer.readTimeLabel[preferences.uiLanguage]}
                         </span>
                         {story.isFavorited && <span>❤️</span>}
                       </div>
                     </div>
-                    <div className="text-xs text-gray-400 dark:text-gray-500 font-sans">
+                    <div className="text-xs font-sans text-gray-400 dark:text-gray-500">
                       {formatRelativeTime(story.createdAt, preferences.uiLanguage)}
                     </div>
                   </div>
@@ -165,10 +311,9 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* Empty state */}
       {recentStories.length === 0 && recentHistory.length === 0 && (
-        <div className="text-center py-12 text-gray-400 dark:text-gray-500">
-          <div className="text-5xl mb-4">🪿</div>
+        <div className="py-12 text-center text-gray-400 dark:text-gray-500">
+          <div className="mb-4 text-5xl">🪿</div>
           <p>{t("home.noStories")}</p>
         </div>
       )}

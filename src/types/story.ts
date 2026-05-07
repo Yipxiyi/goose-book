@@ -33,6 +33,15 @@ export type SystemNarrativeStyle =
 
 export type NarrativeStyle = SystemNarrativeStyle | `custom:${string}`;
 export type NarrativeStyleSource = "system" | "custom" | "imported";
+export type StorySourceType = "manual" | "link" | "daily" | "curiosity-link";
+export type StoryFeedbackKind =
+  | "upvote"
+  | "downvote"
+  | "too-shallow"
+  | "too-deep"
+  | "not-interesting"
+  | "fact-questionable"
+  | "style-mismatch";
 
 export type LayerCode = "Egg" | "Gosling" | "Goose" | "Gaggle" | "V-Formation";
 
@@ -56,10 +65,13 @@ export interface Story {
   readProgress: number;
   lastReadAt?: string;
   sourceReferences: string[];
+  sourceType?: StorySourceType;
   sourceUrl?: string;
   sourceTitle?: string;
   sourceSite?: string;
+  parentStoryId?: string;
   suggestedLayer: number;
+  feedback: StoryFeedback[];
   tokenUsage?: TokenUsage;
 }
 
@@ -82,6 +94,12 @@ export interface CuriosityLink {
   toStoryId?: string;
 }
 
+export interface StoryFeedback {
+  id: string;
+  kind: StoryFeedbackKind;
+  createdAt: string;
+}
+
 export interface NarrativeStylePreset {
   id: NarrativeStyle;
   name: string;
@@ -96,10 +114,52 @@ export interface NarrativeStylePreset {
 export interface DailyCuriosity {
   id: string;
   date: string;
-  topic: string;
-  storyId?: string;
-  isRead: boolean;
   language: StoryLanguageCode;
+  primaryTopicId: string;
+  topics: DailyCuriosityTopic[];
+  seenTopicIds: string[];
+  generatedAt: string;
+}
+
+export interface DailyCuriosityTopic {
+  id: string;
+  topic: string;
+  tags: string[];
+  difficulty: 1 | 2 | 3 | 4 | 5;
+  source: "curated" | "history" | "favorite" | "submission";
+  language: StoryLanguageCode;
+}
+
+export interface CuriosityJournalEntry {
+  id: string;
+  storyId: string;
+  topic: string;
+  title: string;
+  summary: string;
+  tags: string[];
+  layer: LayerCode;
+  narrativeStyle: string;
+  sourceType: StorySourceType;
+  parentStoryId?: string;
+  createdAt: string;
+  lastReadAt: string;
+}
+
+export interface TopicSubmission {
+  id: string;
+  topic: string;
+  language: StoryLanguageCode;
+  tags: string[];
+  createdAt: string;
+  status: "candidate";
+}
+
+export interface InterestProfileSnapshot {
+  topTags: Array<{ label: string; count: number }>;
+  topLayers: Array<{ level: number; count: number }>;
+  topNarrativeStyles: Array<{ style: string; count: number }>;
+  topStoryLanguages: Array<{ language: StoryLanguageCode; count: number }>;
+  recentInterestShift: string[];
 }
 
 export interface TokenUsage {
@@ -148,4 +208,7 @@ export interface StoryInput {
   sourceUrl?: string;
   extraInstructions?: string;
   preferredLayer?: number;
+  sourceType?: StorySourceType;
+  parentStoryId?: string;
+  seedTags?: string[];
 }

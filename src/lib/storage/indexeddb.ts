@@ -1,19 +1,25 @@
 import { openDB, type IDBPDatabase } from "idb";
 import type {
+  CuriosityJournalEntry,
+  DailyCuriosity,
   ReadingHistoryEntry,
   StorageMode,
   Story,
+  TopicSubmission,
   TokenUsageRecord,
 } from "@/types";
 
 const DB_NAME = "goose-book";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const LOCAL_STORAGE_KEY = "goose-book-app-data";
 
 interface PersistedAppData {
   stories: Story[];
   history: ReadingHistoryEntry[];
   tokenUsage: TokenUsageRecord[];
+  journal: CuriosityJournalEntry[];
+  dailyCuriosities: DailyCuriosity[];
+  topicSubmissions: TopicSubmission[];
 }
 
 type GooseBookDatabase = IDBPDatabase<unknown>;
@@ -22,6 +28,9 @@ const EMPTY_DATA: PersistedAppData = {
   stories: [],
   history: [],
   tokenUsage: [],
+  journal: [],
+  dailyCuriosities: [],
+  topicSubmissions: [],
 };
 
 let dbInstance: GooseBookDatabase | null = null;
@@ -76,6 +85,25 @@ async function getDB(): Promise<GooseBookDatabase> {
       if (!db.objectStoreNames.contains("curiosityPaths")) {
         db.createObjectStore("curiosityPaths", { keyPath: "id" });
       }
+
+      if (!db.objectStoreNames.contains("journal")) {
+        const journalStore = db.createObjectStore("journal", { keyPath: "storyId" });
+        journalStore.createIndex("by-createdAt", "createdAt");
+      }
+
+      if (!db.objectStoreNames.contains("dailyCuriosities")) {
+        const dailyStore = db.createObjectStore("dailyCuriosities", {
+          keyPath: "id",
+        });
+        dailyStore.createIndex("by-date", "date");
+      }
+
+      if (!db.objectStoreNames.contains("topicSubmissions")) {
+        const submissionStore = db.createObjectStore("topicSubmissions", {
+          keyPath: "id",
+        });
+        submissionStore.createIndex("by-createdAt", "createdAt");
+      }
     },
   });
 
@@ -98,6 +126,9 @@ function getLocalData(): PersistedAppData {
       stories: parsed.stories ?? [],
       history: parsed.history ?? [],
       tokenUsage: parsed.tokenUsage ?? [],
+      journal: parsed.journal ?? [],
+      dailyCuriosities: parsed.dailyCuriosities ?? [],
+      topicSubmissions: parsed.topicSubmissions ?? [],
     };
   } catch {
     return { ...EMPTY_DATA };
@@ -115,16 +146,29 @@ function setLocalData(data: PersistedAppData): void {
 async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
   if (mode === "indexeddb") {
     const db = await getDB();
-    const [stories, history, tokenUsage] = await Promise.all([
+    const [
+      stories,
+      history,
+      tokenUsage,
+      journal,
+      dailyCuriosities,
+      topicSubmissions,
+    ] = await Promise.all([
       db.getAllFromIndex("stories", "by-createdAt"),
       db.getAllFromIndex("history", "by-visitedAt"),
       db.getAllFromIndex("tokenUsage", "by-createdAt"),
+      db.getAllFromIndex("journal", "by-createdAt"),
+      db.getAllFromIndex("dailyCuriosities", "by-date"),
+      db.getAllFromIndex("topicSubmissions", "by-createdAt"),
     ]);
 
     return {
       stories: stories as Story[],
       history: history as ReadingHistoryEntry[],
       tokenUsage: tokenUsage as TokenUsageRecord[],
+      journal: journal as CuriosityJournalEntry[],
+      dailyCuriosities: dailyCuriosities as DailyCuriosity[],
+      topicSubmissions: topicSubmissions as TopicSubmission[],
     };
   }
 
@@ -141,17 +185,37 @@ async function writeAllToMode(
 ): Promise<void> {
   if (mode === "indexeddb") {
     const db = await getDB();
-    const tx = db.transaction(["stories", "history", "tokenUsage"], "readwrite");
+    const tx = db.transaction(
+      [
+        "stories",
+        "history",
+        "tokenUsage",
+        "journal",
+        "dailyCuriosities",
+        "topicSubmissions",
+      ],
+      "readwrite"
+    );
     await Promise.all([
       tx.objectStore("stories").clear(),
       tx.objectStore("history").clear(),
       tx.objectStore("tokenUsage").clear(),
+      tx.objectStore("journal").clear(),
+      tx.objectStore("dailyCuriosities").clear(),
+      tx.objectStore("topicSubmissions").clear(),
     ]);
 
     await Promise.all([
       ...data.stories.map((story) => tx.objectStore("stories").put(story)),
       ...data.history.map((entry) => tx.objectStore("history").put(entry)),
       ...data.tokenUsage.map((entry) => tx.objectStore("tokenUsage").put(entry)),
+      ...data.journal.map((entry) => tx.objectStore("journal").put(entry)),
+      ...data.dailyCuriosities.map((entry) =>
+        tx.objectStore("dailyCuriosities").put(entry)
+      ),
+      ...data.topicSubmissions.map((entry) =>
+        tx.objectStore("topicSubmissions").put(entry)
+      ),
     ]);
 
     await tx.done;
@@ -193,6 +257,7 @@ async function writeAllData(data: PersistedAppData): Promise<void> {
 
 export type HistoryEntry = ReadingHistoryEntry;
 export type TokenUsageEntry = TokenUsageRecord;
+export type JournalEntry = CuriosityJournalEntry;
 
 export async function saveStory(story: Story): Promise<void> {
   const mode = await getStorageMode();
@@ -385,6 +450,9 @@ export async function importAppData(
     stories: snapshot.stories ?? [],
     history: snapshot.history ?? [],
     tokenUsage: snapshot.tokenUsage ?? [],
+    journal: snapshot.journal ?? [],
+    dailyCuriosities: snapshot.dailyCuriosities ?? [],
+    topicSubmissions: snapshot.topicSubmissions ?? [],
   };
 
   const next =
@@ -408,7 +476,116 @@ export async function importAppData(
             ...incoming.history,
           ],
           tokenUsage: [...current.tokenUsage, ...incoming.tokenUsage],
+          journal: [
+            ...current.journal.filter(
+              (entry) =>
+                !incoming.journal.some(
+                  (incomingEntry) => incomingEntry.storyId === entry.storyId
+                )
+            ),
+            ...incoming.journal,
+          ],
+          dailyCuriosities: [
+            ...current.dailyCuriosities.filter(
+              (entry) =>
+                !incoming.dailyCuriosities.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.dailyCuriosities,
+          ],
+          topicSubmissions: [
+            ...current.topicSubmissions.filter(
+              (entry) =>
+                !incoming.topicSubmissions.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.topicSubmissions,
+          ],
         };
 
   await writeAllData(next);
+}
+
+export async function saveCuriosityJournalEntry(
+  entry: CuriosityJournalEntry
+): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("journal", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  const journal = data.journal.filter((item) => item.storyId !== entry.storyId);
+  journal.push(entry);
+  await writeAllData({
+    ...data,
+    journal,
+  });
+}
+
+export async function getCuriosityJournal(): Promise<CuriosityJournalEntry[]> {
+  const data = await readAllData();
+  return [...data.journal].sort((left, right) =>
+    right.lastReadAt.localeCompare(left.lastReadAt)
+  );
+}
+
+export async function saveDailyCuriosity(
+  entry: DailyCuriosity
+): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("dailyCuriosities", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  const dailyCuriosities = data.dailyCuriosities.filter(
+    (item) => item.id !== entry.id
+  );
+  dailyCuriosities.push(entry);
+  await writeAllData({
+    ...data,
+    dailyCuriosities,
+  });
+}
+
+export async function getDailyCuriosities(): Promise<DailyCuriosity[]> {
+  const data = await readAllData();
+  return [...data.dailyCuriosities].sort((left, right) =>
+    right.date.localeCompare(left.date)
+  );
+}
+
+export async function saveTopicSubmission(
+  entry: TopicSubmission
+): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("topicSubmissions", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  const topicSubmissions = data.topicSubmissions.filter(
+    (item) => item.id !== entry.id
+  );
+  topicSubmissions.push(entry);
+  await writeAllData({
+    ...data,
+    topicSubmissions,
+  });
+}
+
+export async function getTopicSubmissions(): Promise<TopicSubmission[]> {
+  const data = await readAllData();
+  return [...data.topicSubmissions].sort((left, right) =>
+    right.createdAt.localeCompare(left.createdAt)
+  );
 }

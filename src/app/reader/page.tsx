@@ -12,6 +12,16 @@ import { saveTokenUsage } from "@/lib/storage";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 
+const FEEDBACK_KEYS = [
+  "upvote",
+  "downvote",
+  "too-shallow",
+  "too-deep",
+  "not-interesting",
+  "fact-questionable",
+  "style-mismatch",
+] as const;
+
 export default function ReaderPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -30,11 +40,13 @@ export default function ReaderPage() {
     switchLayer,
     addLayerToStory,
     recordVisit,
+    submitStoryFeedback,
   } = useStoryStore();
 
   const [loadingLayer, setLoadingLayer] = useState<number | null>(null);
   const [streamingContent, setStreamingContent] = useState("");
   const [showExport, setShowExport] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState("");
   const [shareState, setShareState] = useState<{
     loading: boolean;
     shareId?: string;
@@ -152,9 +164,24 @@ export default function ReaderPage() {
 
   const handleCuriosityLink = useCallback(
     (topic: string) => {
-      router.push(`/explore?topic=${encodeURIComponent(topic)}`);
+      router.push(
+        `/explore?topic=${encodeURIComponent(topic)}&source=curiosity-link&parentStoryId=${currentStory?.id ?? ""}`
+      );
     },
-    [router]
+    [currentStory?.id, router]
+  );
+
+  const handleFeedback = useCallback(
+    async (kind: (typeof FEEDBACK_KEYS)[number]) => {
+      if (!currentStory) {
+        return;
+      }
+
+      await submitStoryFeedback(currentStory.id, kind);
+      setFeedbackMessage(t("reader.feedbackSaved"));
+      window.setTimeout(() => setFeedbackMessage(""), 1800);
+    },
+    [currentStory, submitStoryFeedback, t]
   );
 
   const handleExport = useCallback(
@@ -415,6 +442,47 @@ export default function ReaderPage() {
         )}
       </div>
 
+      <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+        <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+          {t("reader.feedback")}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <FeedbackButton
+            label={t("reader.feedbackUpvote")}
+            onClick={() => void handleFeedback("upvote")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackDownvote")}
+            onClick={() => void handleFeedback("downvote")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackTooShallow")}
+            onClick={() => void handleFeedback("too-shallow")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackTooDeep")}
+            onClick={() => void handleFeedback("too-deep")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackNotInteresting")}
+            onClick={() => void handleFeedback("not-interesting")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackFactQuestionable")}
+            onClick={() => void handleFeedback("fact-questionable")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackStyleMismatch")}
+            onClick={() => void handleFeedback("style-mismatch")}
+          />
+        </div>
+        {feedbackMessage && (
+          <div className="mt-3 text-sm font-sans text-goose-700 dark:text-goose-300">
+            {feedbackMessage}
+          </div>
+        )}
+      </section>
+
       {/* Layer tabs */}
       <div className="mb-6 overflow-x-auto scrollbar-hide">
         <div className="flex gap-2 pb-2">
@@ -622,4 +690,22 @@ function renderMarkdown(content: string): string {
   if (!content) return "";
   const rawHtml = marked.parse(content, { async: false }) as string;
   return DOMPurify.sanitize(rawHtml);
+}
+
+function FeedbackButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded-full border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-600 transition-colors hover:border-goose-300 hover:bg-goose-50 hover:text-goose-700 dark:border-gray-600 dark:text-gray-200 dark:hover:border-goose-600 dark:hover:bg-goose-900/20 dark:hover:text-goose-300"
+    >
+      {label}
+    </button>
+  );
 }

@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { resolveStoryLanguage } from "@/constants";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
-import { StoryEngine, createTokenUsageRecord } from "@/lib/services";
+import {
+  StoryEngine,
+  createTokenUsageRecord,
+  inferTopicTags,
+} from "@/lib/services";
 import { saveTokenUsage } from "@/lib/storage";
 import { LAYERS } from "@/constants";
 
@@ -35,6 +39,7 @@ export default function ExplorePage() {
   const { narrativeStylePresets, preferences, t, llmConfig } =
     usePreferencesStore();
   const {
+    stories,
     isGenerating,
     generatingContent,
     setGenerating,
@@ -42,6 +47,7 @@ export default function ExplorePage() {
     setError,
     error,
     addStory,
+    loadStories,
     setCurrentStory,
     recordVisit,
   } = useStoryStore();
@@ -71,11 +77,12 @@ export default function ExplorePage() {
   // Auto-focus input
   useEffect(() => {
     inputRef.current?.focus();
+    void loadStories();
     return () => {
       // Clean up generating state on unmount
       setGenerating(false, "");
     };
-  }, [setGenerating]);
+  }, [loadStories, setGenerating]);
 
   // Handle topic from URL
   useEffect(() => {
@@ -165,10 +172,35 @@ export default function ExplorePage() {
         preferences.storyLanguagePreference,
         preferences.uiLanguage
       );
+      const sourceType =
+        (searchParams.get("source") as
+          | "manual"
+          | "link"
+          | "daily"
+          | "curiosity-link"
+          | null) ?? (isUrlInput ? "link" : "manual");
+      const parentStoryId = searchParams.get("parentStoryId") ?? undefined;
+      const seedTags = (searchParams.get("tags") ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const previousFeedback = stories
+        .filter((story) => story.topic.trim() === topic.trim())
+        .flatMap((story) => story.feedback.map((feedback) => feedback.kind));
+      const feedbackContext =
+        previousFeedback.length > 0
+          ? preferences.uiLanguage === "zh"
+            ? `延续这个话题时，请注意历史反馈：${previousFeedback.join("、")}。`
+            : `For this topic, account for prior feedback: ${previousFeedback.join(", ")}.`
+          : "";
       const imported = isUrlInput ? await importSource() : importPreview;
       if (isUrlInput && !imported) {
         return;
       }
+      const inferredTags = inferTopicTags(
+        imported?.sourceTitle ?? topic.trim(),
+        seedTags
+      );
       const selectedStylePreset =
         narrativeStylePresets.find(
           (preset) => preset.id === preferences.narrativeStylePreference
@@ -187,8 +219,14 @@ export default function ExplorePage() {
           sourceSite: imported?.sourceSite,
           sourceTitle: imported?.sourceTitle,
           sourceUrl: imported?.sourceUrl,
-          extraInstructions: additionalInstructions.trim() || undefined,
+          extraInstructions:
+            [additionalInstructions.trim(), feedbackContext]
+              .filter(Boolean)
+              .join("\n") || undefined,
           preferredLayer: selectedLayer ?? undefined,
+          sourceType,
+          parentStoryId,
+          seedTags: inferredTags,
         },
         undefined,
         appendGeneratingContent

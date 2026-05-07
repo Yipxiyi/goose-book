@@ -1,11 +1,26 @@
+import { v4 as uuid } from "uuid";
 import { create } from "zustand";
-import type { Story, StoryLayer, CuriosityLink } from "@/types";
+import { getLayerByLevel } from "@/constants";
+import type {
+  CuriosityJournalEntry,
+  DailyCuriosity,
+  Story,
+  StoryFeedbackKind,
+  StoryLayer,
+  TopicSubmission,
+} from "@/types";
 import {
   getAllStories,
+  getCuriosityJournal,
+  getDailyCuriosities,
   getFavoriteStories,
   getHistory,
+  getTopicSubmissions,
+  saveCuriosityJournalEntry,
+  saveDailyCuriosity,
   saveHistory,
   saveStory,
+  saveTopicSubmission,
   type HistoryEntry,
 } from "@/lib/storage";
 
@@ -14,18 +29,29 @@ interface StoryState {
   stories: Story[];
   favorites: Story[];
   history: HistoryEntry[];
+  journal: CuriosityJournalEntry[];
+  dailyCuriosities: DailyCuriosity[];
+  topicSubmissions: TopicSubmission[];
   isGenerating: boolean;
   generatingContent: string;
-  generatingProgress: number; // 0-1
+  generatingProgress: number;
   error: string | null;
-
-  // Actions
   setCurrentStory: (story: Story | null) => void;
   loadStories: () => Promise<void>;
   loadFavorites: () => Promise<void>;
   loadHistory: () => Promise<void>;
+  loadJournal: () => Promise<void>;
+  loadDailyCuriosities: () => Promise<void>;
+  loadTopicSubmissions: () => Promise<void>;
   addStory: (story: Story) => Promise<void>;
   updateStory: (story: Story) => Promise<void>;
+  submitStoryFeedback: (storyId: string, kind: StoryFeedbackKind) => Promise<void>;
+  saveDailyCuriosityAction: (dailyCuriosity: DailyCuriosity) => Promise<void>;
+  submitTopicSuggestion: (
+    topic: string,
+    language: TopicSubmission["language"],
+    tags?: string[]
+  ) => Promise<void>;
   toggleFavorite: (storyId: string) => Promise<void>;
   updateReadProgress: (storyId: string, progress: number) => Promise<void>;
   switchLayer: (storyId: string, level: number) => void;
@@ -42,6 +68,9 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   stories: [],
   favorites: [],
   history: [],
+  journal: [],
+  dailyCuriosities: [],
+  topicSubmissions: [],
   isGenerating: false,
   generatingContent: "",
   generatingProgress: 0,
@@ -51,7 +80,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   loadStories: async () => {
     const stories = await getAllStories();
-    set({ stories: stories.reverse() }); // newest first
+    set({ stories: stories.reverse() });
   },
 
   loadFavorites: async () => {
@@ -64,68 +93,150 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     set({ history });
   },
 
+  loadJournal: async () => {
+    const journal = await getCuriosityJournal();
+    set({ journal });
+  },
+
+  loadDailyCuriosities: async () => {
+    const dailyCuriosities = await getDailyCuriosities();
+    set({ dailyCuriosities });
+  },
+
+  loadTopicSubmissions: async () => {
+    const topicSubmissions = await getTopicSubmissions();
+    set({ topicSubmissions });
+  },
+
   addStory: async (story) => {
     await saveStory(story);
-    set((state) => ({ stories: [story, ...state.stories] }));
+    const journalEntry = buildJournalEntry(story);
+    await saveCuriosityJournalEntry(journalEntry);
+
+    set((state) => ({
+      stories: [story, ...state.stories],
+      journal: [
+        journalEntry,
+        ...state.journal.filter((entry) => entry.storyId !== story.id),
+      ],
+    }));
   },
 
   updateStory: async (story) => {
     await saveStory(story);
+    const existingJournal = get().journal.find((entry) => entry.storyId === story.id);
+    const journalEntry = buildJournalEntry(story, existingJournal);
+    await saveCuriosityJournalEntry(journalEntry);
+
     set((state) => ({
-      stories: state.stories.map((s) => (s.id === story.id ? story : s)),
+      stories: state.stories.map((item) => (item.id === story.id ? story : item)),
       currentStory:
         state.currentStory?.id === story.id ? story : state.currentStory,
-      favorites: state.favorites.map((s) =>
-        s.id === story.id ? story : s
+      favorites: state.favorites.map((item) =>
+        item.id === story.id ? story : item
+      ),
+      journal: state.journal.map((entry) =>
+        entry.storyId === story.id ? journalEntry : entry
       ),
     }));
   },
 
+  submitStoryFeedback: async (storyId, kind) => {
+    const story = get().stories.find((item) => item.id === storyId);
+    if (!story) {
+      return;
+    }
+
+    const updated: Story = {
+      ...story,
+      feedback: [
+        ...story.feedback,
+        {
+          id: uuid(),
+          kind,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    };
+
+    await get().updateStory(updated);
+  },
+
+  saveDailyCuriosityAction: async (dailyCuriosity) => {
+    await saveDailyCuriosity(dailyCuriosity);
+    set((state) => ({
+      dailyCuriosities: [
+        dailyCuriosity,
+        ...state.dailyCuriosities.filter((entry) => entry.id !== dailyCuriosity.id),
+      ],
+    }));
+  },
+
+  submitTopicSuggestion: async (topic, language, tags = []) => {
+    const trimmedTopic = topic.trim();
+    if (!trimmedTopic) {
+      return;
+    }
+
+    const entry: TopicSubmission = {
+      id: uuid(),
+      topic: trimmedTopic,
+      language,
+      tags,
+      createdAt: new Date().toISOString(),
+      status: "candidate",
+    };
+    await saveTopicSubmission(entry);
+    set((state) => ({
+      topicSubmissions: [entry, ...state.topicSubmissions],
+    }));
+  },
+
   toggleFavorite: async (storyId) => {
-    const state = get();
-    const story = state.stories.find((s) => s.id === storyId);
-    if (!story) return;
+    const story = get().stories.find((item) => item.id === storyId);
+    if (!story) {
+      return;
+    }
 
     const updated = { ...story, isFavorited: !story.isFavorited };
     await saveStory(updated);
 
     set((state) => ({
-      stories: state.stories.map((s) => (s.id === storyId ? updated : s)),
+      stories: state.stories.map((item) => (item.id === storyId ? updated : item)),
       currentStory:
         state.currentStory?.id === storyId ? updated : state.currentStory,
       favorites: updated.isFavorited
         ? [...state.favorites, updated]
-        : state.favorites.filter((s) => s.id !== storyId),
+        : state.favorites.filter((item) => item.id !== storyId),
     }));
   },
 
   updateReadProgress: async (storyId, progress) => {
-    const state = get();
-    const story = state.stories.find((s) => s.id === storyId);
-    if (!story) return;
+    const story = get().stories.find((item) => item.id === storyId);
+    if (!story) {
+      return;
+    }
 
     const updated = {
       ...story,
       readProgress: Math.max(story.readProgress, progress),
       lastReadAt: new Date().toISOString(),
     };
-    await saveStory(updated);
-
-    set((state) => ({
-      stories: state.stories.map((s) => (s.id === storyId ? updated : s)),
-      currentStory:
-        state.currentStory?.id === storyId ? updated : state.currentStory,
-    }));
+    await get().updateStory(updated);
   },
 
   switchLayer: (storyId, level) => {
     set((state) => {
-      const story = state.stories.find((s) => s.id === storyId);
-      if (!story) return state;
+      const story = state.stories.find((item) => item.id === storyId);
+      if (!story) {
+        return state;
+      }
 
       const updated = { ...story, currentLayer: level };
       return {
-        stories: state.stories.map((s) => (s.id === storyId ? updated : s)),
+        stories: state.stories.map((item) =>
+          item.id === storyId ? updated : item
+        ),
         currentStory:
           state.currentStory?.id === storyId ? updated : state.currentStory,
       };
@@ -133,31 +244,27 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   },
 
   addLayerToStory: async (storyId, layer) => {
-    const state = get();
-    const story = state.stories.find((s) => s.id === storyId);
-    if (!story) return;
+    const story = get().stories.find((item) => item.id === storyId);
+    if (!story) {
+      return;
+    }
 
-    // Replace existing layer of same level or add new
     const existingIndex = story.layers.findIndex(
-      (l) => l.level === layer.level
+      (candidate) => candidate.level === layer.level
     );
     const layers =
       existingIndex >= 0
-        ? story.layers.map((l, i) => (i === existingIndex ? layer : l))
+        ? story.layers.map((candidate, index) =>
+            index === existingIndex ? layer : candidate
+          )
         : [...story.layers, layer];
 
     const updated = {
       ...story,
-      layers: layers.sort((a, b) => a.level - b.level),
+      layers: layers.sort((left, right) => left.level - right.level),
       currentLayer: layer.level,
     };
-    await saveStory(updated);
-
-    set((state) => ({
-      stories: state.stories.map((s) => (s.id === storyId ? updated : s)),
-      currentStory:
-        state.currentStory?.id === storyId ? updated : state.currentStory,
-    }));
+    await get().updateStory(updated);
   },
 
   setGenerating: (isGenerating, content = "") =>
@@ -185,8 +292,42 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       narrativeStyle: story.narrativeStyle,
     };
     await saveHistory(entry);
+
+    const journalEntry = buildJournalEntry(story, {
+      ...buildJournalEntry(story),
+      lastReadAt: new Date().toISOString(),
+    });
+    await saveCuriosityJournalEntry(journalEntry);
+
     set((state) => ({
       history: [entry, ...state.history.filter((item) => item.storyId !== story.id)],
+      journal: [
+        journalEntry,
+        ...state.journal.filter((item) => item.storyId !== story.id),
+      ],
     }));
   },
 }));
+
+function buildJournalEntry(
+  story: Story,
+  previous?: CuriosityJournalEntry
+): CuriosityJournalEntry {
+  const activeLayer = story.layers.find((layer) => layer.level === story.currentLayer);
+  const summarySource = story.layers[0]?.content ?? activeLayer?.content ?? story.title;
+
+  return {
+    id: previous?.id ?? story.id,
+    storyId: story.id,
+    topic: story.topic,
+    title: story.title,
+    summary: summarySource.slice(0, 180),
+    tags: story.tags,
+    layer: getLayerByLevel(story.currentLayer).code,
+    narrativeStyle: story.narrativeStyleName ?? story.narrativeStyle,
+    sourceType: story.sourceType ?? "manual",
+    parentStoryId: story.parentStoryId,
+    createdAt: previous?.createdAt ?? story.createdAt,
+    lastReadAt: story.lastReadAt ?? new Date().toISOString(),
+  };
+}

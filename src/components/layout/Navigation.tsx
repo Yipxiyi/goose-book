@@ -7,6 +7,7 @@ import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 const navItems = [
   { href: "/", labelKey: "nav.home", icon: "🏠" },
   { href: "/explore", labelKey: "nav.explore", icon: "🔍" },
+  { href: "/journey", labelKey: "nav.journey", icon: "🗂️" },
   { href: "/settings", labelKey: "nav.settings", icon: "⚙️" },
 ];
 

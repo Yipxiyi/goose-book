@@ -9,7 +9,7 @@ import {
   STORY_LANGUAGE_OPTIONS,
   getStoryLanguageLabel,
 } from "@/constants";
-import { summarizeTokenUsage } from "@/lib/services";
+import { summarizeInterestProfile, summarizeTokenUsage } from "@/lib/services";
 import {
   clearHistory,
   clearTokenUsage,
@@ -84,9 +84,12 @@ export default function SettingsPage() {
   const {
     favorites,
     history,
+    journal,
     loadFavorites,
     loadHistory,
+    loadJournal,
     loadStories,
+    stories,
   } = useStoryStore();
 
   const [isApiExpanded, setIsApiExpanded] = useState(apiProfiles.length === 0);
@@ -143,6 +146,19 @@ export default function SettingsPage() {
     () => summarizeTokenUsage(tokenRecords),
     [tokenRecords]
   );
+  const interestProfile = useMemo(
+    () => summarizeInterestProfile(journal, stories),
+    [journal, stories]
+  );
+  const feedbackCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const story of stories) {
+      for (const feedback of story.feedback) {
+        counts.set(feedback.kind, (counts.get(feedback.kind) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [stories]);
 
   const versionInfo = useMemo<VersionInfoSnapshot>(() => {
     const apiStatus: VersionInfoSnapshot["apiStatus"] = !activeProfile
@@ -167,9 +183,11 @@ export default function SettingsPage() {
   useEffect(() => {
     loadHistory();
     loadFavorites();
+    loadJournal();
+    loadStories();
     refreshStorageMode();
     getAllTokenUsage().then(setTokenRecords);
-  }, [loadFavorites, loadHistory, refreshStorageMode]);
+  }, [loadFavorites, loadHistory, loadJournal, loadStories, refreshStorageMode]);
 
   useEffect(() => {
     if (!apiPanelInitialized) {
@@ -475,6 +493,7 @@ export default function SettingsPage() {
       loadStories(),
       loadHistory(),
       loadFavorites(),
+      loadJournal(),
       refreshStorageMode(),
     ]);
     setTokenRecords(await getAllTokenUsage());
@@ -1036,6 +1055,80 @@ export default function SettingsPage() {
 
       <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+          {t("settings.interestProfile")}
+        </h2>
+        {interestProfile.topTags.length > 0 ? (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div>
+              <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+                Tags
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {interestProfile.topTags.map((tag) => (
+                  <span
+                    key={tag.label}
+                    className="rounded-full bg-goose-50 px-3 py-1 text-sm font-sans text-goose-700 dark:bg-goose-900/20 dark:text-goose-300"
+                  >
+                    {tag.label} · {tag.count}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-4">
+              <InfoList
+                label="Layers"
+                values={interestProfile.topLayers.map(
+                  (item) => `${LAYERS[item.level - 1]?.code ?? item.level} · ${item.count}`
+                )}
+              />
+              <InfoList
+                label="Styles"
+                values={interestProfile.topNarrativeStyles.map(
+                  (item) => `${item.style} · ${item.count}`
+                )}
+              />
+              <InfoList
+                label="Languages"
+                values={interestProfile.topStoryLanguages.map(
+                  (item) => `${item.language} · ${item.count}`
+                )}
+              />
+              <InfoList
+                label={t("settings.recentInterestShift")}
+                values={interestProfile.recentInterestShift}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="text-sm font-sans text-gray-500 dark:text-gray-400">
+            {t("settings.noInterestData")}
+          </div>
+        )}
+      </section>
+
+      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+          {t("settings.feedbackStats")}
+        </h2>
+        <div className="flex flex-wrap gap-2">
+          {Array.from(feedbackCounts.entries()).map(([kind, count]) => (
+            <span
+              key={kind}
+              className="rounded-full border border-gray-200 px-3 py-1 text-sm font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
+            >
+              {kind} · {count}
+            </span>
+          ))}
+          {feedbackCounts.size === 0 && (
+            <span className="text-sm font-sans text-gray-500 dark:text-gray-400">
+              {t("settings.noInterestData")}
+            </span>
+          )}
+        </div>
+      </section>
+
+      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.backupRestore")}
         </h2>
         <div className="flex flex-wrap gap-3">
@@ -1261,6 +1354,32 @@ function InfoCard({ label, value }: { label: string; value: string }) {
       </div>
       <div className="break-words text-base font-semibold text-gray-800 dark:text-gray-100">
         {value}
+      </div>
+    </div>
+  );
+}
+
+function InfoList({ label, values }: { label: string; values: string[] }) {
+  return (
+    <div>
+      <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+        {label}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {values.length > 0 ? (
+          values.map((value) => (
+            <span
+              key={value}
+              className="rounded-full border border-gray-200 px-3 py-1 text-xs font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
+            >
+              {value}
+            </span>
+          ))
+        ) : (
+          <span className="text-xs font-sans text-gray-500 dark:text-gray-400">
+            —
+          </span>
+        )}
       </div>
     </div>
   );

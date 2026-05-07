@@ -293,3 +293,52 @@
 
 - 将新的 Workers 构建配置推送到 GitHub / Cloudflare
 - 在 `v0.3.0` 收口后继续做完整浏览器级验证与后续版本发布
+
+---
+
+### 2026-05-07 - v0.3.0 Daily Curiosity & Journal
+
+#### Summary
+
+完成 Goose Book `v0.3.0` 的主动探索闭环：首页每日好奇升级为本地精选池 + 个性化权重推荐，新增好奇日记页面与自动沉淀机制，加入故事反馈信号、基础兴趣画像，以及本地“提交一个好奇问题”候选池。
+
+#### Changed Files
+
+- `package.json` / `package-lock.json` — 版本升级到 `0.3.0`
+- `src/types/story.ts` — 扩展故事来源类型、反馈记录、好奇日记、每日好奇、兴趣画像与候选问题数据模型
+- `src/lib/storage/indexeddb.ts` — 为 journal、daily curiosities、topic submissions 增加持久化与导入导出支持
+- `src/lib/stores/storyStore.ts` — 新增日记、每日推荐、候选问题、反馈写入与自动沉淀逻辑
+- `src/constants/curatedTopics.ts` — 新增本地官方精选话题池
+- `src/constants/index.ts` — 导出新的 curated topic 常量
+- `src/lib/services/dailyCuriosity.ts` — 新增每日推荐生成、兴趣画像汇总、话题标签推断服务
+- `src/lib/services/index.ts` — 导出 Daily Curiosity 相关服务
+- `src/lib/services/storyEngine.ts` — 让故事来源、父故事、反馈上下文与 seed tags 贯穿生成流程
+- `src/app/page.tsx` — 首页改为主推荐 + 备用推荐 + 本地提交候选 + 兴趣领域提示
+- `src/app/journey/page.tsx` — 新增好奇日记时间线、标签筛选与搜索
+- `src/app/explore/page.tsx` — 接入来源类型、父故事、反馈上下文与自动标签推断
+- `src/app/reader/page.tsx` — 新增故事反馈区
+- `src/app/settings/page.tsx` — 新增兴趣画像与反馈统计面板
+- `src/components/layout/Navigation.tsx` — 导航加入 Journey 入口
+- `src/lib/i18n/translations.ts` — 增补 Daily Curiosity / Journey / Feedback / Interest Profile 文案
+- `tests/unit/dailyCuriosity.test.ts` — 每日推荐与兴趣画像逻辑测试
+
+#### Key Decisions
+
+- 每日好奇保持纯本地推荐，不依赖网络，确保离线和新用户都有稳定 fallback
+- 推荐权重同时考虑精选池、最近 30 天去重、收藏偏好、历史标签和负反馈降权
+- 好奇日记以故事为唯一主键自动沉淀，避免同一故事重复写入
+- 用户反馈不做复杂评分系统，先用轻量离散信号驱动后续推荐和 prompt 调整
+- 话题标签采用“入口 seed tags + 本地关键词推断”的组合策略，避免手动输入场景完全没有画像数据
+
+#### Verification
+
+- `git diff --check`
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run e2e`
+- 自审 `v0.3.0` 改动范围与 spec 对齐，无未解决审查问题
+
+#### Remaining Work
+
+- 进入 `v0.4.0`：知识图谱与学习路径
