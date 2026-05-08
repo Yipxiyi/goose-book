@@ -25,6 +25,38 @@
 
 ---
 
+### 2026-05-08 - Cloudflare Pages GitHub Deploy Fix
+
+#### Summary
+
+修复 Goose Book `v0.5.0` 在 Cloudflare Pages 的 GitHub 自动部署失败问题。根因是仓库根目录的 Wrangler 配置仍是 Workers 形态，Pages 构建器无法将其识别为 Pages source-of-truth，导致自动部署没有正确应用 `pages_build_output_dir` 与 Node 兼容配置。
+
+#### Changed Files
+
+- `wrangler.jsonc` — 改为 Pages 项目根配置，显式声明 `.cloudflare-pages` 为构建产物目录
+- `wrangler.worker.jsonc` — 新增 OpenNext Worker 专用 Wrangler 配置，保留本地预览与 Worker 部署入口
+- `package.json` — `preview` / `deploy` / `cf:typegen` 脚本改为显式使用 `wrangler.worker.jsonc`
+- `docs/CHANGELOG_AI.md` — 记录本次部署修复
+
+#### Key Decisions
+
+- 将 Pages 配置与 Worker 配置拆分，避免单个 Wrangler 文件同时承担两套语义而被 Cloudflare Pages 误判
+- 保持现有 `cf:pages:bundle -> .cloudflare-pages` 发布路径不变，只修正配置识别链路
+- 不改动业务代码与应用版本号，本次仅修复部署基础设施
+
+#### Verification
+
+- 通过 Cloudflare Pages API 确认项目 `build_command` 已切换为 `npm run cf:pages:bundle`
+- 通过 Cloudflare Pages API 重试 `1fba4c5` 对应的生产部署，确认失败点已从输出目录超限推进到 Wrangler / Node 兼容配置校验
+- 本地后续需重新触发 GitHub 部署以验证新的仓库根配置被 Cloudflare 正确采纳
+
+#### Remaining Work
+
+- 推送本次配置修复 commit，触发新的 GitHub 生产部署
+- 部署成功后，`goosebook.dev` 仍需单独完成 DNS `CNAME record not set` 修复
+
+---
+
 ### 2026-05-05 - 建立 Claude Code 项目管理体系
 
 #### Summary
