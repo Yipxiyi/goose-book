@@ -2,6 +2,11 @@
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { BookmarkPanel } from "@/components/reader/BookmarkPanel";
+import { ReaderToc } from "@/components/reader/ReaderToc";
+import { ReaderToolbar } from "@/components/reader/ReaderToolbar";
+import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
+import { StoryCover } from "@/components/story/StoryCover";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
 import {
@@ -18,10 +23,8 @@ import {
 } from "@/lib/services";
 import { ExportService } from "@/lib/services/exportService";
 import { LAYERS, getLayerByLevel, getNarrativeStyleName } from "@/constants";
-import type { Story, StoryLayer } from "@/types";
+import type { Story, StoryBookmark, StoryChapter, StoryLayer } from "@/types";
 import { getTokenUsageByPeriod, saveTokenUsage } from "@/lib/storage";
-import { marked } from "marked";
-import DOMPurify from "dompurify";
 
 const FEEDBACK_KEYS = [
   "upvote",
@@ -57,7 +60,7 @@ export default function ReaderPage() {
   const storyId = searchParams.get("id");
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const { narrativeStylePresets, preferences, t, llmConfig } =
+  const { narrativeStylePresets, preferences, setReaderSettings, t, llmConfig } =
     usePreferencesStore();
   const {
     currentStory,
@@ -65,9 +68,11 @@ export default function ReaderPage() {
     stories,
     loadStories,
     toggleFavorite,
-    updateReadProgress,
     switchLayer,
     addLayerToStory,
+    addBookmark,
+    removeBookmark,
+    updateLayerProgress,
     updateStory,
     recordVisit,
     submitStoryFeedback,
@@ -90,11 +95,21 @@ export default function ReaderPage() {
     loading: false,
     sharedLayer: 1,
   });
+  const [activeChapterId, setActiveChapterId] = useState<string | undefined>();
+  const [bookmarkNote, setBookmarkNote] = useState("");
   const visitedRef = useRef<string | null>(null);
+  const progressSaveRef = useRef(0);
   const pauseAfterCurrentStepRef = useRef(false);
 
   const lang = preferences.uiLanguage;
   const fontSize = preferences.fontSize;
+  const activeChaptersForHooks = useMemo(
+    () =>
+      currentStory?.chapters?.filter(
+        (chapter) => chapter.layerLevel === currentStory.currentLayer
+      ) ?? [],
+    [currentStory?.chapters, currentStory?.currentLayer]
+  );
 
   // Load story
   useEffect(() => {
@@ -139,13 +154,43 @@ export default function ReaderPage() {
       if (!currentStory || !contentRef.current) return;
       const el = contentRef.current;
       const progress = el.scrollTop / (el.scrollHeight - el.clientHeight || 1);
-      updateReadProgress(currentStory.id, Math.min(1, progress));
+      const now = Date.now();
+      if (now - progressSaveRef.current < 700) {
+        return;
+      }
+      progressSaveRef.current = now;
+      const activeChapter =
+        activeChaptersForHooks.find((chapter) => {
+          const target = document.getElementById(chapter.anchor);
+          if (!target) {
+            return false;
+          }
+          return target.offsetTop <= el.scrollTop + 120;
+        }) ?? activeChaptersForHooks[0];
+      setActiveChapterId(activeChapter?.id);
+      updateLayerProgress(currentStory.id, {
+        layerLevel: currentStory.currentLayer,
+        chapterId: activeChapter?.id,
+        progress: Math.min(1, progress),
+        scrollTop: el.scrollTop,
+      });
     };
 
     const el = contentRef.current;
     el?.addEventListener("scroll", handleScroll);
     return () => el?.removeEventListener("scroll", handleScroll);
-  }, [currentStory, updateReadProgress]);
+  }, [activeChaptersForHooks, currentStory, updateLayerProgress]);
+
+  useEffect(() => {
+    if (!currentStory || !contentRef.current) {
+      return;
+    }
+
+    const saved =
+      currentStory.readingProgressByLayer?.[String(currentStory.currentLayer)];
+    setActiveChapterId(saved?.chapterId ?? activeChaptersForHooks[0]?.id);
+    contentRef.current.scrollTop = saved?.scrollTop ?? 0;
+  }, [activeChaptersForHooks, currentStory]);
 
   useEffect(() => {
     getTokenUsageByPeriod("day")
@@ -577,6 +622,47 @@ export default function ReaderPage() {
     });
   }, [shareState.shareId, shareState.sharedLayer]);
 
+  const handleSelectChapter = useCallback((chapter: StoryChapter) => {
+    setActiveChapterId(chapter.id);
+    const target = document.getElementById(chapter.anchor);
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
+  const handleAddBookmark = useCallback(async () => {
+    if (!currentStory) {
+      return;
+    }
+
+    const chapter =
+      activeChaptersForHooks.find((item) => item.id === activeChapterId) ??
+      activeChaptersForHooks[0];
+    await addBookmark(currentStory.id, {
+      chapterId: chapter?.id,
+      layerLevel: currentStory.currentLayer,
+      anchor: chapter?.anchor,
+      note: bookmarkNote.trim() || undefined,
+    });
+    setBookmarkNote("");
+  }, [
+    activeChapterId,
+    activeChaptersForHooks,
+    addBookmark,
+    bookmarkNote,
+    currentStory,
+  ]);
+
+  const handleSelectBookmark = useCallback(
+    (bookmark: StoryBookmark) => {
+      const chapter = activeChaptersForHooks.find(
+        (item) => item.id === bookmark.chapterId
+      );
+      if (chapter) {
+        handleSelectChapter(chapter);
+      }
+    },
+    [activeChaptersForHooks, handleSelectChapter]
+  );
+
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -647,12 +733,22 @@ export default function ReaderPage() {
     activeDeepExploration?.mode === "v-formation"
       ? getVisibleVFormationBranches(activeDeepExploration)
       : [];
-
-  const renderedContent = renderMarkdown(
-    (loadingLayer !== null || loadingDeepStepId !== null) && streamingContent
-      ? streamingContent
-      : activeLayer?.content ?? ""
-  );
+  const activeChapters = currentStory.chapters?.filter(
+    (chapter) => chapter.layerLevel === currentStory.currentLayer
+  ) ?? [];
+  const isStreaming = (loadingLayer !== null || loadingDeepStepId !== null) && Boolean(streamingContent);
+  const displayedMarkdown = isStreaming ? streamingContent : activeLayer?.content ?? "";
+  const readerFontFamily =
+    preferences.readerSettings.font === "system-sans"
+      ? "Inter, ui-sans-serif, system-ui, sans-serif"
+      : preferences.readerSettings.font === "noto-serif-sc"
+      ? '"Noto Serif SC", ui-serif, Georgia, serif'
+      : preferences.readerSettings.font === "lxgw-wenkai"
+      ? '"LXGW WenKai", "PingFang SC", serif'
+      : preferences.readerSettings.font === "custom" &&
+        preferences.readerSettings.customFontFamily?.trim()
+      ? preferences.readerSettings.customFontFamily
+      : 'Georgia, "Times New Roman", "Songti SC", serif';
 
   return (
     <div className="max-w-3xl lg:max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -770,6 +866,35 @@ export default function ReaderPage() {
           </>
         )}
       </div>
+
+      <section className="mb-6 grid gap-5 rounded-3xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-[10rem_minmax(0,1fr)]">
+        <StoryCover story={currentStory} compact />
+        <div className="space-y-4">
+          <ReaderToolbar
+            settings={preferences.readerSettings}
+            onChange={setReaderSettings}
+            onAddBookmark={() => void handleAddBookmark()}
+          />
+          <input
+            value={bookmarkNote}
+            onChange={(event) => setBookmarkNote(event.target.value)}
+            placeholder={lang === "zh" ? "书签备注（可选）" : "Bookmark note (optional)"}
+            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-sans text-sm dark:border-gray-700 dark:bg-gray-900"
+          />
+          <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+            <div
+              className="h-full bg-goose-500"
+              style={{
+                width: `${Math.round(
+                  (currentStory.readingProgressByLayer?.[
+                    String(currentStory.currentLayer)
+                  ]?.progress ?? currentStory.readProgress) * 100
+                )}%`,
+              }}
+            />
+          </div>
+        </div>
+      </section>
 
       <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
         <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
@@ -1182,18 +1307,62 @@ export default function ReaderPage() {
         </section>
       )}
 
-      {/* Story content */}
-      <div
-        ref={contentRef}
-        className="story-content mb-8"
-        style={{ fontSize: `${fontSize}px` }}
-        dangerouslySetInnerHTML={{ __html: renderedContent }}
-      />
+      <div className="mb-8 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)_14rem]">
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
+            {lang === "zh" ? "目录" : "Contents"}
+          </div>
+          <ReaderToc
+            chapters={activeChapters}
+            activeChapterId={activeChapterId}
+            onSelect={handleSelectChapter}
+          />
+        </aside>
 
-      {/* Streaming cursor */}
-      {(loadingLayer !== null || loadingDeepStepId !== null) && streamingContent && (
-        <span className="streaming-cursor" />
-      )}
+        <div
+          ref={contentRef}
+          className="max-h-[72vh] overflow-y-auto rounded-3xl border border-gray-100 bg-white px-5 py-6 dark:border-gray-800 dark:bg-gray-900 sm:px-8"
+        >
+          <div
+            className="story-content"
+            style={{
+              fontSize: `${fontSize}px`,
+              fontFamily: readerFontFamily,
+              lineHeight: preferences.readerSettings.lineHeight,
+              letterSpacing: preferences.readerSettings.letterSpacing,
+            }}
+          >
+            {isStreaming || activeChapters.length === 0 ? (
+              <StreamingMarkdownRenderer
+                markdown={displayedMarkdown}
+                streaming={isStreaming}
+              />
+            ) : (
+              activeChapters.map((chapter) => (
+                <section key={chapter.id} id={chapter.anchor} className="scroll-mt-6">
+                  <StreamingMarkdownRenderer markdown={chapter.content ?? ""} />
+                </section>
+              ))
+            )}
+          </div>
+        </div>
+
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
+            {lang === "zh" ? "书签" : "Bookmarks"}
+          </div>
+          <BookmarkPanel
+            bookmarks={(currentStory.bookmarks ?? []).filter(
+              (bookmark) => bookmark.layerLevel === currentStory.currentLayer
+            )}
+            chapters={activeChapters}
+            onDelete={(bookmarkId) =>
+              void removeBookmark(currentStory.id, bookmarkId)
+            }
+            onSelect={handleSelectBookmark}
+          />
+        </aside>
+      </div>
 
       {explorationPath.length > 1 && (
         <section className="mb-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
@@ -1341,12 +1510,6 @@ export default function ReaderPage() {
       </div>
     </div>
   );
-}
-
-function renderMarkdown(content: string): string {
-  if (!content) return "";
-  const rawHtml = marked.parse(content, { async: false }) as string;
-  return DOMPurify.sanitize(rawHtml);
 }
 
 function downloadMarkdown(filename: string, content: string): void {

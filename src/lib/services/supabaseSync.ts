@@ -161,6 +161,24 @@ export async function requestMagicLink(
   }
 }
 
+export async function signInWithSyncOAuth(
+  config: SyncProviderConfig,
+  provider: "google" | "apple",
+  redirectTo: string
+): Promise<void> {
+  const client = createSupabaseSyncClient(config);
+  const { error } = await client.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo,
+    },
+  });
+
+  if (error) {
+    throw error;
+  }
+}
+
 export async function getSyncSession(
   config: SyncProviderConfig
 ): Promise<Session | null> {
@@ -286,6 +304,18 @@ export async function mergeRemoteSnapshotIntoLocal(
       localAppData.learningPaths,
       snapshot.appData.learningPaths,
       (entry) => entry.id,
+      (entry) => entry.updatedAt
+    ),
+    bookmarks: mergeByKey(
+      localAppData.bookmarks,
+      snapshot.appData.bookmarks ?? [],
+      (entry) => entry.id,
+      (entry) => entry.createdAt
+    ),
+    readingProgress: mergeByKey(
+      localAppData.readingProgress,
+      snapshot.appData.readingProgress ?? [],
+      (entry) => `${entry.storyId}:${entry.layerLevel}`,
       (entry) => entry.updatedAt
     ),
   };

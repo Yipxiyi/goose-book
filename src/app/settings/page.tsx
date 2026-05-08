@@ -17,6 +17,7 @@ import {
   mergeAndUploadSnapshot,
   requestMagicLink,
   signOutFromSync,
+  signInWithSyncOAuth,
   subscribeToSnapshotChanges,
   summarizeInterestProfile,
   summarizeTokenUsage,
@@ -79,6 +80,13 @@ interface ProfileFormState extends LLMConfig {
 }
 
 type BatchExportScope = "favorites" | "tag" | "learning-path" | "journal";
+type SettingsTab =
+  | "general"
+  | "api"
+  | "reading"
+  | "narrative"
+  | "sync"
+  | "about";
 
 const EMPTY_PROFILE_FORM: ProfileFormState = {
   id: "new-profile",
@@ -90,6 +98,24 @@ const EMPTY_PROFILE_FORM: ProfileFormState = {
   maxTokens: 4000,
   isActive: false,
 };
+
+const HOSTED_SYNC_CONFIG: SyncProviderConfig = {
+  projectUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+  publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
+  tableName: "user_snapshots",
+};
+
+const SETTINGS_TABS: Array<{
+  id: SettingsTab;
+  label: { zh: string; en: string };
+}> = [
+  { id: "general", label: { zh: "通用", en: "General" } },
+  { id: "api", label: { zh: "API", en: "API" } },
+  { id: "reading", label: { zh: "阅读", en: "Reading" } },
+  { id: "narrative", label: { zh: "叙事风格", en: "Narrative" } },
+  { id: "sync", label: { zh: "同步与备份", en: "Sync & Backup" } },
+  { id: "about", label: { zh: "关于", en: "About" } },
+];
 
 export default function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -107,6 +133,7 @@ export default function SettingsPage() {
     setFontSize,
     setNarrativeStylePreference,
     setPreferredDepth,
+    setReaderSettings,
     setStoryLanguagePreference,
     setUILanguage,
     storageMode,
@@ -157,9 +184,7 @@ export default function SettingsPage() {
   const [syncConfigForm, setSyncConfigForm] = useState<
     SyncProviderConfig & { email: string }
   >({
-    projectUrl: "",
-    publishableKey: "",
-    tableName: "goose_book_snapshots",
+    ...HOSTED_SYNC_CONFIG,
     email: "",
   });
   const [syncRuntime, setSyncRuntime] = useState<SyncRuntimeSnapshot>({
@@ -170,6 +195,7 @@ export default function SettingsPage() {
     useState<BeforeInstallPromptEvent | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [activeTab, setActiveTab] = useState<SettingsTab>("api");
   const [clearTokensAlongsideHistory, setClearTokensAlongsideHistory] =
     useState(false);
   const [styleEditorId, setStyleEditorId] = useState<NarrativeStyle | "new-style">(
@@ -177,6 +203,12 @@ export default function SettingsPage() {
   );
   const [isStyleModalOpen, setIsStyleModalOpen] = useState(false);
   const [styleImportText, setStyleImportText] = useState("");
+  const [styleImportPreview, setStyleImportPreview] = useState<{
+    name: string;
+    description: string;
+    promptInstruction: string;
+    examples: string[];
+  } | null>(null);
   const [styleForm, setStyleForm] = useState<{
     id: NarrativeStyle | "new-style";
     name: string;
@@ -297,25 +329,20 @@ export default function SettingsPage() {
   ]);
 
   useEffect(() => {
-    const config = getSyncProviderConfig();
     const runtime = getSyncRuntimeSnapshot();
-
-    if (config) {
-      setSyncConfigForm((current) => ({
-        ...current,
-        ...config,
-      }));
-    }
+    setSyncConfigForm((current) => ({
+      ...current,
+      ...HOSTED_SYNC_CONFIG,
+    }));
     setSyncRuntime(runtime);
   }, []);
 
   useEffect(() => {
-    const config = getSyncProviderConfig();
-    if (!config) {
+    if (!HOSTED_SYNC_CONFIG.projectUrl || !HOSTED_SYNC_CONFIG.publishableKey) {
       return;
     }
 
-    void getSyncSession(config)
+    void getSyncSession(HOSTED_SYNC_CONFIG)
       .then((session) => {
         if (!session?.user.email) {
           return;
@@ -330,6 +357,29 @@ export default function SettingsPage() {
       })
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const fromQuery = new URLSearchParams(window.location.search).get("tab");
+    const fromHash = window.location.hash.replace("#", "");
+    const requested = (fromQuery || fromHash) as SettingsTab;
+    if (SETTINGS_TABS.some((tab) => tab.id === requested)) {
+      setActiveTab(requested);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", activeTab);
+    window.history.replaceState(null, "", url.toString());
+  }, [activeTab]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -530,21 +580,49 @@ export default function SettingsPage() {
         throw new Error("invalid");
       }
 
-      setStyleEditorId("new-style");
-      setIsStyleModalOpen(true);
-      setStyleForm({
-        id: "new-style",
+      setStyleImportPreview({
         name: parsed.name,
         description: parsed.description,
         promptInstruction: parsed.promptInstruction,
-        examples: (parsed.examples ?? []).join("\n"),
-        source: "imported",
+        examples: parsed.examples ?? [],
       });
-      setStyleImportText("");
       setRestoreMessage("");
     } catch {
       setRestoreMessage(t("settings.invalidBackup"));
     }
+  };
+
+  const handleConfirmImportStylePreset = (editAfterImport: boolean) => {
+    if (!styleImportPreview) {
+      return;
+    }
+
+    const id = `custom:imported-${Date.now()}` as const;
+    upsertNarrativeStylePresetAction({
+      id,
+      name: styleImportPreview.name,
+      description: styleImportPreview.description,
+      promptInstruction: styleImportPreview.promptInstruction,
+      examples: styleImportPreview.examples,
+      source: "imported",
+    });
+
+    if (editAfterImport) {
+      setStyleEditorId(id);
+      setStyleForm({
+        id,
+        name: styleImportPreview.name,
+        description: styleImportPreview.description,
+        promptInstruction: styleImportPreview.promptInstruction,
+        examples: styleImportPreview.examples.join("\n"),
+        source: "imported",
+      });
+    } else {
+      setIsStyleModalOpen(false);
+    }
+
+    setStyleImportPreview(null);
+    setStyleImportText("");
   };
 
   const handleSelectProfile = (profile: ApiProfile) => {
@@ -836,14 +914,9 @@ export default function SettingsPage() {
   };
 
   const handleSaveSyncConfig = async () => {
-    saveSyncProviderConfig({
-      projectUrl: syncConfigForm.projectUrl,
-      publishableKey: syncConfigForm.publishableKey,
-      tableName: syncConfigForm.tableName,
-    });
     const nextRuntime = saveSyncRuntimeSnapshot({
       status:
-        syncConfigForm.projectUrl.trim() && syncConfigForm.publishableKey.trim()
+        HOSTED_SYNC_CONFIG.projectUrl && HOSTED_SYNC_CONFIG.publishableKey
           ? "ready"
           : "unconfigured",
       lastError: undefined,
@@ -852,9 +925,7 @@ export default function SettingsPage() {
 
     try {
       const session = await getSyncSession({
-        projectUrl: syncConfigForm.projectUrl,
-        publishableKey: syncConfigForm.publishableKey,
-        tableName: syncConfigForm.tableName,
+        ...HOSTED_SYNC_CONFIG,
       });
       if (session?.user.email) {
         const authenticatedRuntime = saveSyncRuntimeSnapshot({
@@ -983,6 +1054,39 @@ export default function SettingsPage() {
     }
   };
 
+  const handleOAuthSyncSignIn = async (provider: "google" | "apple") => {
+    if (!syncConfigForm.projectUrl.trim() || !syncConfigForm.publishableKey.trim()) {
+      return;
+    }
+
+    setIsSyncBusy(true);
+    const nextRuntime = saveSyncRuntimeSnapshot({
+      status: "authenticating",
+      lastError: undefined,
+    });
+    setSyncRuntime(nextRuntime);
+
+    try {
+      await signInWithSyncOAuth(
+        {
+          projectUrl: syncConfigForm.projectUrl,
+          publishableKey: syncConfigForm.publishableKey,
+          tableName: syncConfigForm.tableName,
+        },
+        provider,
+        `${window.location.origin}/settings?tab=sync&sync=callback`
+      );
+    } catch (error) {
+      const failedRuntime = saveSyncRuntimeSnapshot({
+        status: "error",
+        lastError: error instanceof Error ? error.message : t("general.error"),
+      });
+      setSyncRuntime(failedRuntime);
+    } finally {
+      setIsSyncBusy(false);
+    }
+  };
+
   const handleUploadLocalSnapshot = async () => {
     setIsSyncBusy(true);
     const nextRuntime = saveSyncRuntimeSnapshot({
@@ -1074,12 +1178,15 @@ export default function SettingsPage() {
     clearSyncProviderConfig();
     clearSyncRuntimeSnapshot();
     setSyncConfigForm({
-      projectUrl: "",
-      publishableKey: "",
-      tableName: "goose_book_snapshots",
+      ...HOSTED_SYNC_CONFIG,
       email: "",
     });
-    setSyncRuntime({ status: "unconfigured" });
+    setSyncRuntime({
+      status:
+        HOSTED_SYNC_CONFIG.projectUrl && HOSTED_SYNC_CONFIG.publishableKey
+          ? "ready"
+          : "unconfigured",
+    });
   };
 
   const handleInstallApp = async () => {
@@ -1092,13 +1199,33 @@ export default function SettingsPage() {
     setInstallPromptEvent(null);
   };
 
+  const tabSectionClass = (tab: SettingsTab) =>
+    activeTab === tab ? "" : "hidden";
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
       <h1 className="mb-8 text-3xl font-bold text-gray-800 dark:text-gray-100">
         {t("settings.title")}
       </h1>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <div className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800">
+        {SETTINGS_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`min-w-max rounded-xl px-4 py-2 font-sans text-sm font-semibold transition-colors ${
+              activeTab === tab.id
+                ? "bg-goose-500 text-white"
+                : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+            }`}
+          >
+            {tab.label[preferences.uiLanguage]}
+          </button>
+        ))}
+      </div>
+
+      <section className={`${tabSectionClass("about")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.versionInfo")}
         </h2>
@@ -1147,7 +1274,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("api")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
             {t("settings.apiProfiles")}
@@ -1334,7 +1461,7 @@ export default function SettingsPage() {
         )}
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("general")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.language")}
         </h2>
@@ -1387,7 +1514,55 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("general")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
+        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+          {preferences.uiLanguage === "zh" ? "阅读排版" : "Reading Typography"}
+        </h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          <Field
+            label={preferences.uiLanguage === "zh" ? "正文字体" : "Reading font"}
+            value={preferences.readerSettings.font}
+            onChange={(value) =>
+              setReaderSettings({
+                font: value as typeof preferences.readerSettings.font,
+              })
+            }
+          />
+          <Field
+            label={preferences.uiLanguage === "zh" ? "行距" : "Line height"}
+            value={String(preferences.readerSettings.lineHeight)}
+            onChange={(value) =>
+              setReaderSettings({
+                lineHeight:
+                  Number(value) as typeof preferences.readerSettings.lineHeight,
+              })
+            }
+          />
+          <Field
+            label={preferences.uiLanguage === "zh" ? "字距" : "Letter spacing"}
+            value={preferences.readerSettings.letterSpacing}
+            onChange={(value) =>
+              setReaderSettings({
+                letterSpacing:
+                  value as typeof preferences.readerSettings.letterSpacing,
+              })
+            }
+          />
+        </div>
+        {preferences.readerSettings.font === "custom" && (
+          <div className="mt-4">
+            <Field
+              label="CSS font-family"
+              value={preferences.readerSettings.customFontFamily ?? ""}
+              onChange={(value) =>
+                setReaderSettings({ customFontFamily: value })
+              }
+            />
+          </div>
+        )}
+      </section>
+
+      <section className={`${tabSectionClass("narrative")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.display")}
         </h2>
@@ -1603,14 +1778,45 @@ export default function SettingsPage() {
               className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
             >
               {preferences.uiLanguage === "zh"
-                ? "导入到编辑器"
-                : "Load Into Editor"}
+                ? "预览导入"
+                : "Preview Import"}
             </button>
+            {styleImportPreview && (
+              <div className="rounded-xl border border-goose-200 bg-goose-50 p-4 dark:border-goose-800/40 dark:bg-goose-900/20">
+                <div className="font-semibold text-gray-800 dark:text-gray-100">
+                  {styleImportPreview.name}
+                </div>
+                <div className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                  {styleImportPreview.description}
+                </div>
+                <div className="mt-2 text-xs font-sans text-gray-500 dark:text-gray-400">
+                  {styleImportPreview.promptInstruction.slice(0, 180)}
+                  {styleImportPreview.promptInstruction.length > 180 ? "..." : ""} ·{" "}
+                  {styleImportPreview.examples.length} examples
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmImportStylePreset(false)}
+                    className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
+                  >
+                    {preferences.uiLanguage === "zh" ? "确认导入" : "Confirm Import"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmImportStylePreset(true)}
+                    className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                  >
+                    {preferences.uiLanguage === "zh" ? "导入后编辑" : "Import and Edit"}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </Modal>
       )}
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("general")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {preferences.uiLanguage === "zh"
             ? "深度探索"
@@ -1707,7 +1913,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("api")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.tokenUsage")}
         </h2>
@@ -1746,7 +1952,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("sync")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
@@ -1974,7 +2180,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("sync")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
@@ -1987,7 +2193,7 @@ export default function SettingsPage() {
             </p>
           </div>
           <span className="rounded-full bg-goose-50 px-3 py-1 text-xs font-sans font-semibold text-goose-700 dark:bg-goose-900/20 dark:text-goose-300">
-            v0.7.0
+            v0.8.0
           </span>
         </div>
 
@@ -2090,40 +2296,19 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid gap-4">
-              <Field
-                label="Project URL"
-                value={syncConfigForm.projectUrl}
-                onChange={(value) =>
-                  setSyncConfigForm((current) => ({
-                    ...current,
-                    projectUrl: value,
-                  }))
-                }
-              />
-              <Field
-                label={
-                  preferences.uiLanguage === "zh"
-                    ? "Publishable Key"
-                    : "Publishable key"
-                }
-                value={syncConfigForm.publishableKey}
-                onChange={(value) =>
-                  setSyncConfigForm((current) => ({
-                    ...current,
-                    publishableKey: value,
-                  }))
-                }
-              />
+              <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                {hasSyncConfig
+                  ? preferences.uiLanguage === "zh"
+                    ? "官方同步服务已由环境变量配置。"
+                    : "The hosted sync service is configured through environment variables."
+                  : preferences.uiLanguage === "zh"
+                  ? "官方同步服务尚未配置环境变量。"
+                  : "The hosted sync service is missing environment variables."}
+              </div>
               <div className="grid gap-4 md:grid-cols-2">
-                <Field
-                  label={preferences.uiLanguage === "zh" ? "表名" : "Table name"}
+                <InfoCard
+                  label={preferences.uiLanguage === "zh" ? "同步表" : "Sync table"}
                   value={syncConfigForm.tableName}
-                  onChange={(value) =>
-                    setSyncConfigForm((current) => ({
-                      ...current,
-                      tableName: value.trim() || "goose_book_snapshots",
-                    }))
-                  }
                 />
                 <Field
                   label={
@@ -2166,10 +2351,19 @@ export default function SettingsPage() {
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
-                  onClick={() => void handleSaveSyncConfig()}
-                  className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                  onClick={() => void handleOAuthSyncSignIn("google")}
+                  disabled={!hasSyncConfig || isSyncBusy}
+                  className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600 disabled:opacity-50"
                 >
-                  {preferences.uiLanguage === "zh" ? "保存配置" : "Save config"}
+                  {preferences.uiLanguage === "zh" ? "使用 Google 登录" : "Sign in with Google"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleOAuthSyncSignIn("apple")}
+                  disabled={!hasSyncConfig || isSyncBusy}
+                  className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 disabled:opacity-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                >
+                  {preferences.uiLanguage === "zh" ? "使用 Apple 登录" : "Sign in with Apple"}
                 </button>
                 <button
                   type="button"
@@ -2196,7 +2390,7 @@ export default function SettingsPage() {
                   onClick={handleClearSyncConfig}
                   className="rounded-lg border border-red-200 px-4 py-2 text-sm font-sans text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:text-red-300 dark:hover:bg-red-900/20"
                 >
-                  {preferences.uiLanguage === "zh" ? "清空配置" : "Clear config"}
+                  {preferences.uiLanguage === "zh" ? "重置登录态" : "Reset session"}
                 </button>
               </div>
 
@@ -2233,7 +2427,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("reading")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.interestProfile")}
         </h2>
@@ -2286,7 +2480,7 @@ export default function SettingsPage() {
         )}
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("reading")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.feedbackStats")}
         </h2>
@@ -2307,7 +2501,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("sync")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.backupRestore")}
         </h2>
@@ -2405,7 +2599,7 @@ export default function SettingsPage() {
         )}
       </section>
 
-      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+      <section className={`${tabSectionClass("about")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {preferences.uiLanguage === "zh" ? "统计" : "Statistics"}
         </h2>
@@ -2434,7 +2628,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10 grid gap-6 xl:grid-cols-2">
+      <section className={`${tabSectionClass("reading")} mb-10 grid gap-6 xl:grid-cols-2`}>
         <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
@@ -2548,6 +2742,14 @@ function Modal({
   onClose: () => void;
   title: string;
 }) {
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 px-4 py-8 backdrop-blur-sm">
       <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-800">

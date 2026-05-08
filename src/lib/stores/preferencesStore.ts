@@ -6,6 +6,7 @@ import type {
   LLMConfig,
   NarrativeStyle,
   NarrativeStylePreset,
+  ReaderSettings,
   StorageMode,
   StoryLanguagePreference,
   Theme,
@@ -61,6 +62,7 @@ interface PreferencesState {
   setDeepExplorationPreferences: (
     preferences: Partial<DeepExplorationPreferences>
   ) => void;
+  setReaderSettings: (settings: Partial<ReaderSettings>) => void;
   saveLLMConfigAction: (config: LLMConfig) => Promise<void>;
   upsertApiProfileAction: (
     profile: Omit<ApiProfile, "createdAt" | "updatedAt">
@@ -97,6 +99,11 @@ const DEFAULT_PREFERENCES: UserPreferences = {
     autoContinue: false,
     maxTokensPerRequest: 2200,
     dailyTokenWarning: 12000,
+  },
+  readerSettings: {
+    font: "system-serif",
+    lineHeight: 1.6,
+    letterSpacing: "normal",
   },
 };
 
@@ -223,6 +230,20 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       preferences: {
         ...state.preferences,
         deepExploration: next,
+      },
+    }));
+  },
+
+  setReaderSettings: (readerSettings) => {
+    const next = {
+      ...get().preferences.readerSettings,
+      ...readerSettings,
+    };
+    savePreferences({ readerSettings: next });
+    set((state) => ({
+      preferences: {
+        ...state.preferences,
+        readerSettings: next,
       },
     }));
   },

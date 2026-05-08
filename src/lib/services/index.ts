@@ -6,6 +6,9 @@ export {
   type ExportCollection,
 } from "./exportService";
 export * from "./tokenUsage";
+export * from "./coverGenerator";
+export * from "./storageRepair";
+export * from "./usageTracker";
 export * from "./prompts";
 export * from "./dailyCuriosity";
 export * from "./knowledgeGraph";

@@ -25,6 +25,44 @@
 
 ---
 
+### 2026-05-08 - v0.8.0 Library Reader Sync Upgrade
+
+#### Summary
+
+落地 Goose Book `v0.8.0`：新增书籍封面、章节、书签、分层阅读进度、阅读排版设置、Explore 双栏书架预览、Reader 目录化阅读、Settings Tab 化，以及官方 Supabase 环境变量驱动的登录同步入口。
+
+#### Changed Files
+
+- `src/types/story.ts` / `src/types/user.ts` — 扩展 Story cover、chapter、bookmark、progress、reader settings 与 token mode
+- `src/lib/storage/indexeddb.ts` — IndexedDB 升级到 v5，新增 bookmarks / readingProgress store 与 fallback snapshot 字段
+- `src/lib/services/coverGenerator.ts` / `src/lib/markdown/*` / `src/lib/services/storageRepair.ts` / `src/lib/services/usageTracker.ts` — 新增封面生成、章节解析、流式 Markdown、存储修复与 usage tracker
+- `src/components/story/*` / `src/components/reader/*` — 新增书封卡片、目录、书签面板、阅读工具栏与流式 Markdown 组件
+- `src/app/explore/page.tsx` — 改为左侧 Section / 最近故事 + 右侧生成与预览布局，支持会话 Layer 切换
+- `src/app/reader/page.tsx` — 增加封面、目录、章节跳转、书签、分层阅读进度恢复和阅读排版控制
+- `src/app/settings/page.tsx` — 增加 Tab 分组、阅读设置、自定义风格导入 preview、官方同步登录入口与 viewport 居中 modal
+- `src/lib/services/supabaseSync.ts` — 增加 Google / Apple OAuth 登录 helper
+- `package.json` / `package-lock.json` — 版本升级到 `0.8.0`
+
+#### Key Decisions
+
+- 封面使用 deterministic procedural CSS/SVG，不调用 LLM，也不引入新依赖。
+- 旧故事通过 `normalizeStoryForStorage` / `repairStorageIntegrity` 统一补齐新增字段，避免页面级补丁。
+- 官方 Supabase 项目未在 spec 中给定，先按 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` 接入托管同步入口。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run e2e`
+- `git diff --check`
+
+#### Remaining Work
+
+- 官方 Supabase 生产项目、Apple / Google provider 配置与 RLS 执行需在部署环境完成。
+
+---
+
 ### 2026-05-08 - v0.7.0 Cloud & PWA
 
 #### Summary

@@ -6,6 +6,7 @@ import type {
   LLMConfig,
   NarrativeStyle,
   NarrativeStylePreset,
+  ReaderSettings,
   SyncProviderConfig,
   SyncRuntimeSnapshot,
   StoryLanguagePreference,
@@ -29,6 +30,12 @@ const DEFAULT_DEEP_EXPLORATION_PREFERENCES: DeepExplorationPreferences = {
   dailyTokenWarning: 12000,
 };
 
+const DEFAULT_READER_SETTINGS: ReaderSettings = {
+  font: "system-serif",
+  lineHeight: 1.6,
+  letterSpacing: "normal",
+};
+
 const DEFAULT_PREFERENCES: UserPreferences = {
   id: "default",
   uiLanguage: "zh",
@@ -41,6 +48,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   totalStoriesRead: 0,
   totalTimeSpent: 0,
   deepExploration: DEFAULT_DEEP_EXPLORATION_PREFERENCES,
+  readerSettings: DEFAULT_READER_SETTINGS,
 };
 
 const DEFAULT_SYNC_RUNTIME: SyncRuntimeSnapshot = {
@@ -105,6 +113,42 @@ function normalizeDeepExplorationPreferences(
   };
 }
 
+function normalizeReaderSettings(value: unknown): ReaderSettings {
+  if (!value || typeof value !== "object") {
+    return DEFAULT_READER_SETTINGS;
+  }
+
+  const parsed = value as Partial<ReaderSettings>;
+  return {
+    font:
+      parsed.font === "system-serif" ||
+      parsed.font === "system-sans" ||
+      parsed.font === "noto-serif-sc" ||
+      parsed.font === "lxgw-wenkai" ||
+      parsed.font === "custom"
+        ? parsed.font
+        : DEFAULT_READER_SETTINGS.font,
+    customFontFamily:
+      typeof parsed.customFontFamily === "string"
+        ? parsed.customFontFamily
+        : undefined,
+    lineHeight:
+      parsed.lineHeight === 1.4 ||
+      parsed.lineHeight === 1.6 ||
+      parsed.lineHeight === 1.8 ||
+      parsed.lineHeight === 2
+        ? parsed.lineHeight
+        : DEFAULT_READER_SETTINGS.lineHeight,
+    letterSpacing:
+      parsed.letterSpacing === "normal" ||
+      parsed.letterSpacing === "0.02em" ||
+      parsed.letterSpacing === "0.04em" ||
+      parsed.letterSpacing === "0.06em"
+        ? parsed.letterSpacing
+        : DEFAULT_READER_SETTINGS.letterSpacing,
+  };
+}
+
 function normalizePreferences(raw: unknown): UserPreferences {
   if (!raw || typeof raw !== "object") {
     return DEFAULT_PREFERENCES;
@@ -122,6 +166,7 @@ function normalizePreferences(raw: unknown): UserPreferences {
     deepExploration: normalizeDeepExplorationPreferences(
       parsed.deepExploration
     ),
+    readerSettings: normalizeReaderSettings(parsed.readerSettings),
     storyLanguagePreference: normalizeStoryLanguagePreference(
       parsed.storyLanguagePreference ?? parsed.storyLanguage,
       uiLanguage
@@ -659,7 +704,7 @@ export function getSyncProviderConfig(): SyncProviderConfig | null {
       tableName:
         typeof parsed.tableName === "string" && parsed.tableName.trim()
           ? parsed.tableName.trim()
-          : "goose_book_snapshots",
+          : "user_snapshots",
     };
   } catch {
     return null;
@@ -676,7 +721,7 @@ export function saveSyncProviderConfig(config: SyncProviderConfig): void {
     JSON.stringify({
       projectUrl: config.projectUrl.trim(),
       publishableKey: config.publishableKey.trim(),
-      tableName: config.tableName.trim() || "goose_book_snapshots",
+      tableName: config.tableName.trim() || "user_snapshots",
     })
   );
 }

@@ -7,11 +7,14 @@ import type {
   KnowledgeGraphSnapshot,
   LearningPath,
   Story,
+  StoryBookmark,
   StoryFeedbackKind,
   StoryLayer,
+  StoryReadingProgress,
   TopicSubmission,
 } from "@/types";
 import {
+  deleteBookmark,
   getAllStories,
   getCuriosityJournal,
   getDailyCuriosities,
@@ -22,13 +25,22 @@ import {
   getTopicSubmissions,
   saveCuriosityJournalEntry,
   saveDailyCuriosity,
+  saveBookmark,
   saveHistory,
   saveKnowledgeGraph,
   saveLearningPath,
+  saveReadingProgress,
   saveStory,
   saveTopicSubmission,
   type HistoryEntry,
 } from "@/lib/storage";
+import {
+  normalizeStoryForStorage,
+  removeStoryBookmark,
+  repairStorageIntegrity,
+  updateStoryReadingProgress,
+  upsertStoryBookmark,
+} from "@/lib/services/storageRepair";
 
 interface StoryState {
   currentStory: Story | null;
@@ -70,6 +82,15 @@ interface StoryState {
   updateReadProgress: (storyId: string, progress: number) => Promise<void>;
   switchLayer: (storyId: string, level: number) => void;
   addLayerToStory: (storyId: string, layer: StoryLayer) => Promise<void>;
+  addBookmark: (
+    storyId: string,
+    bookmark: Omit<StoryBookmark, "id" | "storyId" | "createdAt">
+  ) => Promise<void>;
+  removeBookmark: (storyId: string, bookmarkId: string) => Promise<void>;
+  updateLayerProgress: (
+    storyId: string,
+    progress: Omit<StoryReadingProgress, "storyId" | "updatedAt">
+  ) => Promise<void>;
   setGenerating: (isGenerating: boolean, content?: string) => void;
   appendGeneratingContent: (token: string) => void;
   setGeneratingProgress: (progress: number) => void;
@@ -95,7 +116,8 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   setCurrentStory: (story) => set({ currentStory: story }),
 
   loadStories: async () => {
-    const stories = await getAllStories();
+    await repairStorageIntegrity();
+    const stories = (await getAllStories()).map(normalizeStoryForStorage);
     set({ stories: stories.reverse() });
   },
 
@@ -135,34 +157,42 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   },
 
   addStory: async (story) => {
-    await saveStory(story);
-    const journalEntry = buildJournalEntry(story);
+    const normalizedStory = normalizeStoryForStorage(story);
+    await saveStory(normalizedStory);
+    const journalEntry = buildJournalEntry(normalizedStory);
     await saveCuriosityJournalEntry(journalEntry);
 
     set((state) => ({
-      stories: [story, ...state.stories],
+      stories: [normalizedStory, ...state.stories],
       journal: [
         journalEntry,
-        ...state.journal.filter((entry) => entry.storyId !== story.id),
+        ...state.journal.filter((entry) => entry.storyId !== normalizedStory.id),
       ],
     }));
   },
 
   updateStory: async (story) => {
-    await saveStory(story);
-    const existingJournal = get().journal.find((entry) => entry.storyId === story.id);
-    const journalEntry = buildJournalEntry(story, existingJournal);
+    const normalizedStory = normalizeStoryForStorage(story);
+    await saveStory(normalizedStory);
+    const existingJournal = get().journal.find(
+      (entry) => entry.storyId === normalizedStory.id
+    );
+    const journalEntry = buildJournalEntry(normalizedStory, existingJournal);
     await saveCuriosityJournalEntry(journalEntry);
 
     set((state) => ({
-      stories: state.stories.map((item) => (item.id === story.id ? story : item)),
+      stories: state.stories.map((item) =>
+        item.id === normalizedStory.id ? normalizedStory : item
+      ),
       currentStory:
-        state.currentStory?.id === story.id ? story : state.currentStory,
+        state.currentStory?.id === normalizedStory.id
+          ? normalizedStory
+          : state.currentStory,
       favorites: state.favorites.map((item) =>
-        item.id === story.id ? story : item
+        item.id === normalizedStory.id ? normalizedStory : item
       ),
       journal: state.journal.map((entry) =>
-        entry.storyId === story.id ? journalEntry : entry
+        entry.storyId === normalizedStory.id ? journalEntry : entry
       ),
     }));
   },
@@ -244,16 +274,19 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       return;
     }
 
-    const updated = { ...story, isFavorited: !story.isFavorited };
+    const updated = normalizeStoryForStorage({
+      ...story,
+      isFavorited: !story.isFavorited,
+      updatedAt: new Date().toISOString(),
+    });
     await saveStory(updated);
+    const favorites = await getFavoriteStories();
 
     set((state) => ({
       stories: state.stories.map((item) => (item.id === storyId ? updated : item)),
       currentStory:
         state.currentStory?.id === storyId ? updated : state.currentStory,
-      favorites: updated.isFavorited
-        ? [...state.favorites, updated]
-        : state.favorites.filter((item) => item.id !== storyId),
+      favorites,
     }));
   },
 
@@ -263,30 +296,35 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       return;
     }
 
-    const updated = {
-      ...story,
-      readProgress: Math.max(story.readProgress, progress),
-      lastReadAt: new Date().toISOString(),
-    };
+    const updated = updateStoryReadingProgress(story, {
+      storyId,
+      layerLevel: story.currentLayer,
+      progress: Math.min(1, Math.max(0, progress)),
+      updatedAt: new Date().toISOString(),
+    });
     await get().updateStory(updated);
   },
 
   switchLayer: (storyId, level) => {
-    set((state) => {
-      const story = state.stories.find((item) => item.id === storyId);
-      if (!story) {
-        return state;
-      }
+    const story = get().stories.find((item) => item.id === storyId);
+    if (!story) {
+      return;
+    }
 
-      const updated = { ...story, currentLayer: level };
-      return {
-        stories: state.stories.map((item) =>
-          item.id === storyId ? updated : item
-        ),
-        currentStory:
-          state.currentStory?.id === storyId ? updated : state.currentStory,
-      };
+    const updated = normalizeStoryForStorage({
+      ...story,
+      currentLayer: level,
+      updatedAt: new Date().toISOString(),
     });
+    void saveStory(updated);
+
+    set((state) => ({
+      stories: state.stories.map((item) =>
+        item.id === storyId ? updated : item
+      ),
+      currentStory:
+        state.currentStory?.id === storyId ? updated : state.currentStory,
+    }));
   },
 
   addLayerToStory: async (storyId, layer) => {
@@ -305,12 +343,55 @@ export const useStoryStore = create<StoryState>((set, get) => ({
           )
         : [...story.layers, layer];
 
-    const updated = {
+    const updated = normalizeStoryForStorage({
       ...story,
       layers: layers.sort((left, right) => left.level - right.level),
       currentLayer: layer.level,
-    };
+      updatedAt: new Date().toISOString(),
+    });
     await get().updateStory(updated);
+  },
+
+  addBookmark: async (storyId, bookmarkInput) => {
+    const story = get().stories.find((item) => item.id === storyId);
+    if (!story) {
+      return;
+    }
+
+    const bookmark: StoryBookmark = {
+      ...bookmarkInput,
+      id: uuid(),
+      storyId,
+      createdAt: new Date().toISOString(),
+    };
+    await saveBookmark(bookmark);
+    await get().updateStory(upsertStoryBookmark(story, bookmark));
+  },
+
+  removeBookmark: async (storyId, bookmarkId) => {
+    const story = get().stories.find((item) => item.id === storyId);
+    if (!story) {
+      return;
+    }
+
+    await deleteBookmark(bookmarkId);
+    await get().updateStory(removeStoryBookmark(story, bookmarkId));
+  },
+
+  updateLayerProgress: async (storyId, progressInput) => {
+    const story = get().stories.find((item) => item.id === storyId);
+    if (!story) {
+      return;
+    }
+
+    const progress: StoryReadingProgress = {
+      ...progressInput,
+      storyId,
+      progress: Math.min(1, Math.max(0, progressInput.progress)),
+      updatedAt: new Date().toISOString(),
+    };
+    await saveReadingProgress(progress);
+    await get().updateStory(updateStoryReadingProgress(story, progress));
   },
 
   setGenerating: (isGenerating, content = "") =>

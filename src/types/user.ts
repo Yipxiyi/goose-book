@@ -2,6 +2,7 @@ import type {
   Language,
   LLMProvider,
   NarrativeStyle,
+  ReaderSettings,
   StoryLanguageCode,
   StoryLanguagePreference,
 } from "./story";
@@ -37,6 +38,7 @@ export interface UserPreferences {
   totalStoriesRead: number;
   totalTimeSpent: number;
   deepExploration: DeepExplorationPreferences;
+  readerSettings: ReaderSettings;
 }
 
 export interface LLMConfig {

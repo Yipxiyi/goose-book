@@ -44,9 +44,86 @@ export type StoryFeedbackKind =
   | "style-mismatch";
 
 export type LayerCode = "Egg" | "Gosling" | "Goose" | "Gaggle" | "V-Formation";
-export type DeepGenerationMode = "story" | "layer" | "deep-outline" | "deep-chapter" | "deep-branch";
+export type DeepGenerationMode =
+  | "story"
+  | "layer"
+  | "deep-outline"
+  | "deep-chapter"
+  | "deep-branch"
+  | "complexity-assessment"
+  | "import-summary";
 export type DeepExplorationMode = "gaggle" | "v-formation";
 export type DeepExplorationStatus = "idle" | "ready" | "complete";
+export type StoryCoverPattern =
+  | "waves"
+  | "grid"
+  | "orb"
+  | "feather"
+  | "stars"
+  | "rings";
+export type StoryCoverIcon =
+  | "goose"
+  | "egg"
+  | "book"
+  | "moon"
+  | "cloud"
+  | "compass";
+export type StoryCoverTitleLayout = "center" | "bottom" | "spine";
+export type ReadingFont =
+  | "system-serif"
+  | "system-sans"
+  | "noto-serif-sc"
+  | "lxgw-wenkai"
+  | "custom";
+export type ReadingLineHeight = 1.4 | 1.6 | 1.8 | 2;
+export type ReadingLetterSpacing = "normal" | "0.02em" | "0.04em" | "0.06em";
+
+export interface StoryCover {
+  algorithm: "procedural-v1";
+  seed: string;
+  palette: string[];
+  pattern: StoryCoverPattern;
+  icon: StoryCoverIcon;
+  titleLayout: StoryCoverTitleLayout;
+  createdAt: string;
+}
+
+export interface StoryChapter {
+  id: string;
+  title: string;
+  order: number;
+  layerLevel: number;
+  anchor: string;
+  content?: string;
+  summary?: string;
+  estimatedReadTime?: number;
+}
+
+export interface StoryBookmark {
+  id: string;
+  storyId: string;
+  chapterId?: string;
+  layerLevel: number;
+  anchor?: string;
+  note?: string;
+  createdAt: string;
+}
+
+export interface StoryReadingProgress {
+  storyId: string;
+  layerLevel: number;
+  chapterId?: string;
+  progress: number;
+  scrollTop?: number;
+  updatedAt: string;
+}
+
+export interface ReaderSettings {
+  font: ReadingFont;
+  customFontFamily?: string;
+  lineHeight: ReadingLineHeight;
+  letterSpacing: ReadingLetterSpacing;
+}
 
 export interface DeepExplorationEstimate {
   outlineTokens: number;
@@ -136,6 +213,12 @@ export interface Story {
   suggestedLayer: number;
   feedback: StoryFeedback[];
   tokenUsage?: TokenUsage;
+  cover?: StoryCover;
+  chapters?: StoryChapter[];
+  bookmarks?: StoryBookmark[];
+  readingProgressByLayer?: Record<string, StoryReadingProgress>;
+  readerSettings?: ReaderSettings;
+  updatedAt?: string;
 }
 
 export interface StoryLayer {

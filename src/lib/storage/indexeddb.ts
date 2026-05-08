@@ -5,6 +5,8 @@ import type {
   KnowledgeGraphSnapshot,
   LearningPath,
   ReadingHistoryEntry,
+  StoryBookmark,
+  StoryReadingProgress,
   StorageMode,
   Story,
   TopicSubmission,
@@ -12,7 +14,7 @@ import type {
 } from "@/types";
 
 const DB_NAME = "goose-book";
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const LOCAL_STORAGE_KEY = "goose-book-app-data";
 
 interface PersistedAppData {
@@ -24,6 +26,8 @@ interface PersistedAppData {
   topicSubmissions: TopicSubmission[];
   knowledgeGraphs: KnowledgeGraphSnapshot[];
   learningPaths: LearningPath[];
+  bookmarks: StoryBookmark[];
+  readingProgress: StoryReadingProgress[];
 }
 
 type GooseBookDatabase = IDBPDatabase<unknown>;
@@ -37,6 +41,8 @@ const EMPTY_DATA: PersistedAppData = {
   topicSubmissions: [],
   knowledgeGraphs: [],
   learningPaths: [],
+  bookmarks: [],
+  readingProgress: [],
 };
 
 let dbInstance: GooseBookDatabase | null = null;
@@ -124,6 +130,22 @@ async function getDB(): Promise<GooseBookDatabase> {
         });
         pathStore.createIndex("by-updatedAt", "updatedAt");
       }
+
+      if (!db.objectStoreNames.contains("bookmarks")) {
+        const bookmarkStore = db.createObjectStore("bookmarks", {
+          keyPath: "id",
+        });
+        bookmarkStore.createIndex("by-storyId", "storyId");
+        bookmarkStore.createIndex("by-createdAt", "createdAt");
+      }
+
+      if (!db.objectStoreNames.contains("readingProgress")) {
+        const progressStore = db.createObjectStore("readingProgress", {
+          keyPath: ["storyId", "layerLevel"],
+        });
+        progressStore.createIndex("by-storyId", "storyId");
+        progressStore.createIndex("by-updatedAt", "updatedAt");
+      }
     },
   });
 
@@ -151,6 +173,8 @@ function getLocalData(): PersistedAppData {
       topicSubmissions: parsed.topicSubmissions ?? [],
       knowledgeGraphs: parsed.knowledgeGraphs ?? [],
       learningPaths: parsed.learningPaths ?? [],
+      bookmarks: parsed.bookmarks ?? [],
+      readingProgress: parsed.readingProgress ?? [],
     };
   } catch {
     return { ...EMPTY_DATA };
@@ -177,6 +201,8 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       topicSubmissions,
       knowledgeGraphs,
       learningPaths,
+      bookmarks,
+      readingProgress,
     ] = await Promise.all([
       db.getAllFromIndex("stories", "by-createdAt"),
       db.getAllFromIndex("history", "by-visitedAt"),
@@ -186,6 +212,8 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       db.getAllFromIndex("topicSubmissions", "by-createdAt"),
       db.getAllFromIndex("knowledgeGraphs", "by-updatedAt"),
       db.getAllFromIndex("learningPaths", "by-updatedAt"),
+      db.getAllFromIndex("bookmarks", "by-createdAt"),
+      db.getAllFromIndex("readingProgress", "by-updatedAt"),
     ]);
 
     return {
@@ -197,6 +225,8 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       topicSubmissions: topicSubmissions as TopicSubmission[],
       knowledgeGraphs: knowledgeGraphs as KnowledgeGraphSnapshot[],
       learningPaths: learningPaths as LearningPath[],
+      bookmarks: bookmarks as StoryBookmark[],
+      readingProgress: readingProgress as StoryReadingProgress[],
     };
   }
 
@@ -223,6 +253,8 @@ async function writeAllToMode(
         "topicSubmissions",
         "knowledgeGraphs",
         "learningPaths",
+        "bookmarks",
+        "readingProgress",
       ],
       "readwrite"
     );
@@ -235,6 +267,8 @@ async function writeAllToMode(
       tx.objectStore("topicSubmissions").clear(),
       tx.objectStore("knowledgeGraphs").clear(),
       tx.objectStore("learningPaths").clear(),
+      tx.objectStore("bookmarks").clear(),
+      tx.objectStore("readingProgress").clear(),
     ]);
 
     await Promise.all([
@@ -253,6 +287,10 @@ async function writeAllToMode(
       ),
       ...data.learningPaths.map((entry) =>
         tx.objectStore("learningPaths").put(entry)
+      ),
+      ...data.bookmarks.map((entry) => tx.objectStore("bookmarks").put(entry)),
+      ...data.readingProgress.map((entry) =>
+        tx.objectStore("readingProgress").put(entry)
       ),
     ]);
 
@@ -493,6 +531,8 @@ export async function importAppData(
     topicSubmissions: snapshot.topicSubmissions ?? [],
     knowledgeGraphs: snapshot.knowledgeGraphs ?? [],
     learningPaths: snapshot.learningPaths ?? [],
+    bookmarks: snapshot.bookmarks ?? [],
+    readingProgress: snapshot.readingProgress ?? [],
   };
 
   const next =
@@ -560,6 +600,26 @@ export async function importAppData(
                 )
             ),
             ...incoming.learningPaths,
+          ],
+          bookmarks: [
+            ...current.bookmarks.filter(
+              (entry) =>
+                !incoming.bookmarks.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.bookmarks,
+          ],
+          readingProgress: [
+            ...current.readingProgress.filter(
+              (entry) =>
+                !incoming.readingProgress.some(
+                  (incomingEntry) =>
+                    incomingEntry.storyId === entry.storyId &&
+                    incomingEntry.layerLevel === entry.layerLevel
+                )
+            ),
+            ...incoming.readingProgress,
           ],
         };
 
@@ -698,4 +758,76 @@ export async function getLearningPaths(): Promise<LearningPath[]> {
   return [...data.learningPaths].sort((left, right) =>
     right.updatedAt.localeCompare(left.updatedAt)
   );
+}
+
+export async function saveBookmark(entry: StoryBookmark): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("bookmarks", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    bookmarks: [
+      ...data.bookmarks.filter((item) => item.id !== entry.id),
+      entry,
+    ],
+  });
+}
+
+export async function deleteBookmark(id: string): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.delete("bookmarks", id);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    bookmarks: data.bookmarks.filter((item) => item.id !== id),
+  });
+}
+
+export async function getBookmarks(storyId?: string): Promise<StoryBookmark[]> {
+  const data = await readAllData();
+  return data.bookmarks
+    .filter((bookmark) => !storyId || bookmark.storyId === storyId)
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+}
+
+export async function saveReadingProgress(
+  entry: StoryReadingProgress
+): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("readingProgress", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    readingProgress: [
+      ...data.readingProgress.filter(
+        (item) =>
+          item.storyId !== entry.storyId || item.layerLevel !== entry.layerLevel
+      ),
+      entry,
+    ],
+  });
+}
+
+export async function getReadingProgress(
+  storyId: string
+): Promise<StoryReadingProgress[]> {
+  const data = await readAllData();
+  return data.readingProgress
+    .filter((entry) => entry.storyId === storyId)
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
 }

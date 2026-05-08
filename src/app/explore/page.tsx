@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
+import { StoryBookCard } from "@/components/story/StoryBookCard";
 import { resolveStoryLanguage } from "@/constants";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
@@ -69,21 +71,28 @@ export default function ExplorePage() {
   const [suggestionReason, setSuggestionReason] = useState("");
   const [isAssessing, setIsAssessing] = useState(false);
   const [selectedLayer, setSelectedLayer] = useState<number | null>(null);
+  const [selectedSectionId, setSelectedSectionId] = useState("new-story");
   const [isOffline, setIsOffline] = useState(false);
 
   const lang = preferences.uiLanguage;
   const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
   const isUrlInput = /^https?:\/\//i.test(topic.trim());
+  const recentStories = useMemo(() => stories.slice(0, 8), [stories]);
+  const selectedStory = useMemo(
+    () => stories.find((story) => story.id === selectedSectionId) ?? null,
+    [selectedSectionId, stories]
+  );
 
   // Auto-focus input
   useEffect(() => {
     inputRef.current?.focus();
     void loadStories();
+    setSelectedLayer(preferences.preferredDepth);
     return () => {
       // Clean up generating state on unmount
       setGenerating(false, "");
     };
-  }, [loadStories, setGenerating]);
+  }, [loadStories, preferences.preferredDepth, setGenerating]);
 
   // Handle topic from URL
   useEffect(() => {
@@ -267,7 +276,10 @@ export default function ExplorePage() {
       setCurrentStory(story);
       await recordVisit(story);
       incrementStoriesRead();
-
+      setSelectedSectionId(story.id);
+      setSuggestedLayer(null);
+      setTopic("");
+      setImportPreview(null);
       router.push(`/reader?id=${story.id}`);
     } catch (err) {
       setError(
@@ -290,13 +302,85 @@ export default function ExplorePage() {
   };
 
   return (
-    <div className="max-w-2xl lg:max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">
           {t("explore.title")}
         </h1>
       </div>
+
+      <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <div className="mb-3 flex gap-2 overflow-x-auto pb-1 lg:block lg:space-y-2 lg:overflow-visible">
+            <button
+              type="button"
+              onClick={() => setSelectedSectionId("new-story")}
+              className={`min-w-max rounded-2xl border px-4 py-3 text-left font-sans text-sm font-semibold transition-colors lg:w-full ${
+                selectedSectionId === "new-story"
+                  ? "border-goose-300 bg-goose-50 text-goose-800 dark:border-goose-700 dark:bg-goose-900/20 dark:text-goose-200"
+                  : "border-gray-200 bg-white text-gray-700 hover:border-goose-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+              }`}
+            >
+              {lang === "zh" ? "新故事" : "New Story"}
+            </button>
+            {isGenerating && (
+              <button
+                type="button"
+                className="min-w-max rounded-2xl border border-goose-200 bg-white px-4 py-3 text-left font-sans text-sm text-goose-700 dark:border-goose-800/40 dark:bg-gray-800 dark:text-goose-300 lg:w-full"
+              >
+                {lang === "zh" ? "生成中" : "Generating"}
+              </button>
+            )}
+          </div>
+
+          <div className="hidden text-xs font-sans uppercase tracking-wider text-gray-400 lg:mb-3 lg:block">
+            {lang === "zh" ? "最近生成" : "Recent Stories"}
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-1">
+            {recentStories.map((story) => (
+              <StoryBookCard
+                key={story.id}
+                story={story}
+                selected={selectedSectionId === story.id}
+                onClick={() => setSelectedSectionId(story.id)}
+                meta={`${story.readProgress ? Math.round(story.readProgress * 100) : 0}%`}
+              />
+            ))}
+          </div>
+        </aside>
+
+        <main className="min-w-0">
+          {selectedStory && selectedSectionId !== "new-story" && (
+            <section className="mb-6 rounded-3xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+              <div className="grid gap-5 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                <StoryBookCard story={selectedStory} selected />
+                <div>
+                  <div className="mb-2 text-sm font-sans text-gray-500 dark:text-gray-400">
+                    {lang === "zh" ? "故事预览" : "Story Preview"}
+                  </div>
+                  <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">
+                    {selectedStory.title}
+                  </h2>
+                  <StreamingMarkdownRenderer
+                    markdown={
+                      selectedStory.layers.find(
+                        (layer) => layer.level === selectedStory.currentLayer
+                      )?.content ?? ""
+                    }
+                    className="story-content mt-4 line-clamp-[10] text-gray-700 dark:text-gray-200"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/reader?id=${selectedStory.id}`)}
+                    className="mt-4 rounded-xl bg-goose-500 px-4 py-2 font-sans text-sm font-semibold text-white transition-colors hover:bg-goose-600"
+                  >
+                    {lang === "zh" ? "进入阅读器" : "Open Reader"}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
 
       {/* Input */}
       <div className="relative mb-6">
@@ -417,7 +501,7 @@ export default function ExplorePage() {
       )}
 
       {/* Action buttons */}
-      <div className="flex gap-3 mb-6">
+      <div className="flex flex-col gap-3 mb-6 sm:flex-row">
         {!suggestedLayer ? (
           <button
             onClick={handleAssessComplexity}
@@ -448,6 +532,33 @@ export default function ExplorePage() {
               : `Generate ${LAYERS[(selectedLayer ?? 2) - 1].code} Story`}
           </button>
         )}
+        <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 font-sans text-sm dark:border-gray-700 dark:bg-gray-800">
+          <span className="text-gray-500 dark:text-gray-400">
+            {lang === "zh" ? "层级" : "Layer"}
+          </span>
+          <select
+            value={selectedLayer ?? preferences.preferredDepth}
+            onChange={(event) => setSelectedLayer(Number(event.target.value))}
+            className="bg-transparent font-semibold text-gray-800 outline-none dark:text-gray-100"
+          >
+            {LAYERS.map((layer) => (
+              <option key={layer.level} value={layer.level}>
+                {layer.code}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() =>
+              usePreferencesStore
+                .getState()
+                .setPreferredDepth(selectedLayer ?? preferences.preferredDepth)
+            }
+            className="text-xs text-goose-700 dark:text-goose-300"
+          >
+            {lang === "zh" ? "设为默认" : "Default"}
+          </button>
+        </div>
       </div>
 
       {/* No API key warning */}
@@ -471,10 +582,11 @@ export default function ExplorePage() {
       {/* Streaming preview */}
       {isGenerating && generatingContent && (
         <div className="mb-6 p-6 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
-          <div className="story-content text-base leading-relaxed">
-            {generatingContent}
-            <span className="streaming-cursor" />
-          </div>
+          <StreamingMarkdownRenderer
+            markdown={generatingContent}
+            streaming
+            className="story-content text-base leading-relaxed"
+          />
         </div>
       )}
 
@@ -500,6 +612,8 @@ export default function ExplorePage() {
           </div>
         </section>
       )}
+        </main>
+      </div>
     </div>
   );
 }

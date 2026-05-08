@@ -1,0 +1,70 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { renderFinalMarkdown, splitMarkdownChunks } from "@/lib/markdown/chunkedMarkdown";
+
+interface StreamingMarkdownRendererProps {
+  markdown: string;
+  streaming?: boolean;
+  className?: string;
+}
+
+export function StreamingMarkdownRenderer({
+  markdown,
+  streaming = false,
+  className = "",
+}: StreamingMarkdownRendererProps) {
+  const [visibleMarkdown, setVisibleMarkdown] = useState(markdown);
+
+  useEffect(() => {
+    if (!streaming) {
+      setVisibleMarkdown(markdown);
+      return;
+    }
+
+    const handle = window.setTimeout(() => {
+      window.requestAnimationFrame(() => setVisibleMarkdown(markdown));
+    }, 140);
+
+    return () => window.clearTimeout(handle);
+  }, [markdown, streaming]);
+
+  const chunks = useMemo(
+    () => splitMarkdownChunks(visibleMarkdown),
+    [visibleMarkdown]
+  );
+  const finalHtml = useMemo(
+    () => (!streaming ? renderFinalMarkdown(visibleMarkdown) : ""),
+    [streaming, visibleMarkdown]
+  );
+
+  if (!streaming) {
+    return (
+      <div
+        className={className}
+        dangerouslySetInnerHTML={{ __html: finalHtml }}
+      />
+    );
+  }
+
+  return (
+    <div className={className}>
+      {chunks.map((chunk) =>
+        chunk.complete ? (
+          <div
+            key={chunk.key}
+            dangerouslySetInnerHTML={{ __html: chunk.html }}
+          />
+        ) : (
+          <pre
+            key={chunk.key}
+            className="whitespace-pre-wrap font-serif text-inherit"
+          >
+            {chunk.markdown}
+          </pre>
+        )
+      )}
+      <span className="streaming-cursor" />
+    </div>
+  );
+}
