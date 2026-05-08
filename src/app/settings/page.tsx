@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NarrativeStyleSelector } from "@/components/shared/NarrativeStyleSelector";
 import {
   APP_ENVIRONMENT,
@@ -9,7 +9,20 @@ import {
   STORY_LANGUAGE_OPTIONS,
   getStoryLanguageLabel,
 } from "@/constants";
-import { summarizeInterestProfile, summarizeTokenUsage } from "@/lib/services";
+import {
+  ExportService,
+  type ExportCollection,
+  formatFileSize,
+  mergeRemoteSnapshotIntoLocal,
+  mergeAndUploadSnapshot,
+  requestMagicLink,
+  signOutFromSync,
+  subscribeToSnapshotChanges,
+  summarizeInterestProfile,
+  summarizeTokenUsage,
+  uploadLocalSnapshot,
+  getSyncSession,
+} from "@/lib/services";
 import {
   clearHistory,
   clearTokenUsage,
@@ -18,17 +31,26 @@ import {
   importAppData,
 } from "@/lib/storage";
 import {
+  clearSyncProviderConfig,
+  clearSyncRuntimeSnapshot,
   exportSettingsSnapshot,
+  getSyncProviderConfig,
+  getSyncRuntimeSnapshot,
   importSettingsSnapshot,
+  saveSyncProviderConfig,
+  saveSyncRuntimeSnapshot,
   testLLMConnection,
 } from "@/lib/storage/localstorage";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
 import type {
   ApiProfile,
+  ExportConfig,
   LLMConfig,
   NarrativeStyle,
   NarrativeStylePreset,
+  SyncProviderConfig,
+  SyncRuntimeSnapshot,
   StoryLanguagePreference,
   TokenUsageRecord,
   VersionInfoSnapshot,
@@ -42,11 +64,21 @@ interface BackupPayload {
   appData: Awaited<ReturnType<typeof exportAppData>>;
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{
+    outcome: "accepted" | "dismissed";
+    platform: string;
+  }>;
+}
+
 interface ProfileFormState extends LLMConfig {
   id: string;
   name: string;
   isActive: boolean;
 }
+
+type BatchExportScope = "favorites" | "tag" | "learning-path" | "journal";
 
 const EMPTY_PROFILE_FORM: ProfileFormState = {
   id: "new-profile",
@@ -61,12 +93,12 @@ const EMPTY_PROFILE_FORM: ProfileFormState = {
 
 export default function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const exportServiceRef = useRef(new ExportService());
   const {
     activateApiProfileAction,
     apiProfiles,
     deleteNarrativeStylePresetAction,
     deleteApiProfileAction,
-    llmConfig,
     loadPreferences,
     narrativeStylePresets,
     preferences,
@@ -89,7 +121,9 @@ export default function SettingsPage() {
     loadFavorites,
     loadHistory,
     loadJournal,
+    loadLearningPaths,
     loadStories,
+    learningPaths,
     stories,
   } = useStoryStore();
 
@@ -111,6 +145,31 @@ export default function SettingsPage() {
   const [restoreMessage, setRestoreMessage] = useState("");
   const [visibleHistoryCount, setVisibleHistoryCount] = useState(20);
   const [visibleFavoritesCount, setVisibleFavoritesCount] = useState(12);
+  const [batchExportScope, setBatchExportScope] =
+    useState<BatchExportScope>("favorites");
+  const [batchExportTag, setBatchExportTag] = useState("");
+  const [batchExportPathId, setBatchExportPathId] = useState("");
+  const [journalWindowDays, setJournalWindowDays] = useState(7);
+  const [batchExportFormat, setBatchExportFormat] =
+    useState<ExportConfig["format"]>("markdown");
+  const [batchExportMessage, setBatchExportMessage] = useState("");
+  const [isBatchExporting, setIsBatchExporting] = useState(false);
+  const [syncConfigForm, setSyncConfigForm] = useState<
+    SyncProviderConfig & { email: string }
+  >({
+    projectUrl: "",
+    publishableKey: "",
+    tableName: "goose_book_snapshots",
+    email: "",
+  });
+  const [syncRuntime, setSyncRuntime] = useState<SyncRuntimeSnapshot>({
+    status: "unconfigured",
+  });
+  const [isSyncBusy, setIsSyncBusy] = useState(false);
+  const [installPromptEvent, setInstallPromptEvent] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
   const [clearTokensAlongsideHistory, setClearTokensAlongsideHistory] =
     useState(false);
   const [styleEditorId, setStyleEditorId] = useState<NarrativeStyle | "new-style">(
@@ -137,6 +196,20 @@ export default function SettingsPage() {
   const activeProfile = useMemo(
     () => apiProfiles.find((profile) => profile.isActive) ?? null,
     [apiProfiles]
+  );
+  const allExportTags = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...stories.flatMap((story) => story.tags),
+          ...journal.flatMap((entry) => entry.tags),
+        ])
+      ).sort((left, right) => left.localeCompare(right)),
+    [journal, stories]
+  );
+  const selectedLearningPath = useMemo(
+    () => learningPaths.find((path) => path.id === batchExportPathId) ?? null,
+    [batchExportPathId, learningPaths]
   );
   const activeStylePreset = useMemo(
     () =>
@@ -182,14 +255,132 @@ export default function SettingsPage() {
     };
   }, [activeProfile, storageMode]);
 
+  const hasSyncConfig = Boolean(
+    syncConfigForm.projectUrl.trim() && syncConfigForm.publishableKey.trim()
+  );
+  const canRunCloudSync =
+    hasSyncConfig && syncRuntime.status === "authenticated";
+  const syncStatusLabel =
+    preferences.uiLanguage === "zh"
+      ? {
+          unconfigured: "未配置",
+          ready: "已配置",
+          authenticating: "等待邮箱登录",
+          authenticated: "已登录",
+          syncing: "同步中",
+          error: "配置错误",
+        }[syncRuntime.status]
+      : {
+          unconfigured: "Unconfigured",
+          ready: "Configured",
+          authenticating: "Waiting for email sign-in",
+          authenticated: "Signed in",
+          syncing: "Syncing",
+          error: "Error",
+        }[syncRuntime.status];
+
   useEffect(() => {
     loadHistory();
     loadFavorites();
     loadJournal();
+    loadLearningPaths();
     loadStories();
     refreshStorageMode();
     getAllTokenUsage().then(setTokenRecords);
-  }, [loadFavorites, loadHistory, loadJournal, loadStories, refreshStorageMode]);
+  }, [
+    loadFavorites,
+    loadHistory,
+    loadJournal,
+    loadLearningPaths,
+    loadStories,
+    refreshStorageMode,
+  ]);
+
+  useEffect(() => {
+    const config = getSyncProviderConfig();
+    const runtime = getSyncRuntimeSnapshot();
+
+    if (config) {
+      setSyncConfigForm((current) => ({
+        ...current,
+        ...config,
+      }));
+    }
+    setSyncRuntime(runtime);
+  }, []);
+
+  useEffect(() => {
+    const config = getSyncProviderConfig();
+    if (!config) {
+      return;
+    }
+
+    void getSyncSession(config)
+      .then((session) => {
+        if (!session?.user.email) {
+          return;
+        }
+
+        const nextRuntime = saveSyncRuntimeSnapshot({
+          status: "authenticated",
+          userEmail: session.user.email,
+          lastError: undefined,
+        });
+        setSyncRuntime(nextRuntime);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const updateOnlineState = () => setIsOffline(!window.navigator.onLine);
+    const updateStandaloneState = () => {
+      setIsStandalone(
+        window.matchMedia("(display-mode: standalone)").matches ||
+          // @ts-expect-error legacy iOS Safari
+          window.navigator.standalone === true
+      );
+    };
+
+    updateOnlineState();
+    updateStandaloneState();
+    window.addEventListener("online", updateOnlineState);
+    window.addEventListener("offline", updateOnlineState);
+
+    return () => {
+      window.removeEventListener("online", updateOnlineState);
+      window.removeEventListener("offline", updateOnlineState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const handleBeforeInstallPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPromptEvent(event as BeforeInstallPromptEvent);
+    };
+    const handleInstalled = () => {
+      setInstallPromptEvent(null);
+      setIsStandalone(true);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleInstalled);
+
+    return () => {
+      window.removeEventListener(
+        "beforeinstallprompt",
+        handleBeforeInstallPrompt
+      );
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, []);
 
   useEffect(() => {
     if (!apiPanelInitialized) {
@@ -501,6 +692,7 @@ export default function SettingsPage() {
       loadHistory(),
       loadFavorites(),
       loadJournal(),
+      loadLearningPaths(),
       refreshStorageMode(),
     ]);
     setTokenRecords(await getAllTokenUsage());
@@ -519,6 +711,386 @@ export default function SettingsPage() {
 
   const historyItems = history.slice(0, visibleHistoryCount);
   const favoriteItems = favorites.slice(0, visibleFavoritesCount);
+
+  const batchExportCollection = useMemo<ExportCollection>(() => {
+    const storyById = new Map(stories.map((story) => [story.id, story]));
+
+    if (batchExportScope === "favorites") {
+      return {
+        slug: "favorites",
+        title: "Favorites Collection",
+        description: `${favorites.length} saved stories`,
+        stories: favorites,
+      };
+    }
+
+    if (batchExportScope === "tag") {
+      const filteredStories = stories.filter((story) =>
+        batchExportTag ? story.tags.includes(batchExportTag) : false
+      );
+      return {
+        slug: batchExportTag || "tag",
+        title: batchExportTag
+          ? `Tag — ${batchExportTag}`
+          : "Tag Collection",
+        description: batchExportTag
+          ? `Stories connected to #${batchExportTag}`
+          : "Select a tag to export",
+        stories: filteredStories,
+      };
+    }
+
+    if (batchExportScope === "learning-path") {
+      const linkedStories = (selectedLearningPath?.steps ?? [])
+        .flatMap((step) => (step.storyId ? [storyById.get(step.storyId)] : []))
+        .filter(Boolean) as typeof stories;
+
+      return {
+        slug: selectedLearningPath?.id ?? "learning-path",
+        title: selectedLearningPath?.goal || "Learning Path Export",
+        description: selectedLearningPath
+          ? `${selectedLearningPath.steps.length} steps`
+          : "Select a saved learning path",
+        stories: linkedStories,
+        learningPath: selectedLearningPath ?? undefined,
+      };
+    }
+
+    const cutoff = new Date(Date.now() - journalWindowDays * 24 * 60 * 60 * 1000);
+    const journalStories = journal
+      .filter((entry) => new Date(entry.createdAt) >= cutoff)
+      .flatMap((entry) => {
+        const story = storyById.get(entry.storyId);
+        return story ? [story] : [];
+      });
+
+    return {
+      slug: `journal-${journalWindowDays}d`,
+      title: `Curiosity Journal — Last ${journalWindowDays} Days`,
+      description: `${journalStories.length} stories from your recent journal`,
+      stories: journalStories,
+      prefaceMarkdown: journal
+        .filter((entry) => new Date(entry.createdAt) >= cutoff)
+        .map(
+          (entry) =>
+            `- **${entry.title}** (${entry.createdAt.slice(0, 10)}) — ${entry.summary}`
+        )
+        .join("\n"),
+    };
+  }, [
+    batchExportScope,
+    batchExportTag,
+    favorites,
+    journal,
+    journalWindowDays,
+    selectedLearningPath,
+    stories,
+  ]);
+
+  const batchExportPreview = useMemo(
+    () =>
+      exportServiceRef.current.estimateCollection(
+        batchExportCollection,
+        batchExportFormat
+      ),
+    [batchExportCollection, batchExportFormat]
+  );
+
+  const handleBatchExport = async (format: ExportConfig["format"]) => {
+    if (
+      batchExportCollection.stories.length === 0 &&
+      !batchExportCollection.learningPath
+    ) {
+      setBatchExportMessage(t("general.noResults"));
+      return;
+    }
+
+    setIsBatchExporting(true);
+    setBatchExportFormat(format);
+    setBatchExportMessage("");
+
+    try {
+      const result = await exportServiceRef.current.exportCollection(
+        batchExportCollection,
+        {
+          format,
+          includeCuriosityLinks: true,
+          includeMetadata: true,
+          printFriendly: format === "pdf",
+        }
+      );
+
+      exportServiceRef.current.downloadFile(result.blob, result.filename);
+      setBatchExportMessage(
+        `${result.exportedCount} ${
+          preferences.uiLanguage === "zh" ? "个故事已导出" : "stories exported"
+        } · ${formatFileSize(result.blob.size)}`
+      );
+    } catch (error) {
+      setBatchExportMessage(
+        error instanceof Error ? error.message : t("general.error")
+      );
+    } finally {
+      setIsBatchExporting(false);
+    }
+  };
+
+  const handleSaveSyncConfig = async () => {
+    saveSyncProviderConfig({
+      projectUrl: syncConfigForm.projectUrl,
+      publishableKey: syncConfigForm.publishableKey,
+      tableName: syncConfigForm.tableName,
+    });
+    const nextRuntime = saveSyncRuntimeSnapshot({
+      status:
+        syncConfigForm.projectUrl.trim() && syncConfigForm.publishableKey.trim()
+          ? "ready"
+          : "unconfigured",
+      lastError: undefined,
+    });
+    setSyncRuntime(nextRuntime);
+
+    try {
+      const session = await getSyncSession({
+        projectUrl: syncConfigForm.projectUrl,
+        publishableKey: syncConfigForm.publishableKey,
+        tableName: syncConfigForm.tableName,
+      });
+      if (session?.user.email) {
+        const authenticatedRuntime = saveSyncRuntimeSnapshot({
+          status: "authenticated",
+          userEmail: session.user.email,
+          lastError: undefined,
+        });
+        setSyncRuntime(authenticatedRuntime);
+      }
+    } catch {
+      // Keep the saved configuration even if the session probe fails.
+    }
+  };
+
+  const refreshAfterSync = useCallback(
+    async (lastSyncedAt: string, userEmail?: string) => {
+      await Promise.all([
+        loadPreferences(),
+        loadStories(),
+        loadHistory(),
+        loadFavorites(),
+        loadJournal(),
+        loadLearningPaths(),
+        refreshStorageMode(),
+      ]);
+      setTokenRecords(await getAllTokenUsage());
+      const nextRuntime = saveSyncRuntimeSnapshot({
+        status: "authenticated",
+        userEmail,
+        lastSyncedAt,
+        lastError: undefined,
+      });
+      setSyncRuntime(nextRuntime);
+    },
+    [
+      loadFavorites,
+      loadHistory,
+      loadJournal,
+      loadLearningPaths,
+      loadPreferences,
+      loadStories,
+      refreshStorageMode,
+    ]
+  );
+
+  useEffect(() => {
+    if (!canRunCloudSync) {
+      return;
+    }
+
+    const config = {
+      projectUrl: syncConfigForm.projectUrl,
+      publishableKey: syncConfigForm.publishableKey,
+      tableName: syncConfigForm.tableName,
+    };
+    let disposed = false;
+    let cleanup: undefined | (() => void | Promise<void>);
+
+    void subscribeToSnapshotChanges(config, async (snapshot) => {
+      if (disposed) {
+        return;
+      }
+
+      await mergeRemoteSnapshotIntoLocal(snapshot);
+      const session = await getSyncSession(config).catch(() => null);
+      if (disposed) {
+        return;
+      }
+
+      await refreshAfterSync(snapshot.updatedAt, session?.user.email);
+    })
+      .then((nextCleanup) => {
+        if (disposed) {
+          void nextCleanup();
+          return;
+        }
+
+        cleanup = nextCleanup;
+      })
+      .catch(() => undefined);
+
+    return () => {
+      disposed = true;
+      if (cleanup) {
+        void cleanup();
+      }
+    };
+  }, [
+    canRunCloudSync,
+    refreshAfterSync,
+    syncConfigForm.projectUrl,
+    syncConfigForm.publishableKey,
+    syncConfigForm.tableName,
+  ]);
+
+  const handleRequestMagicLink = async () => {
+    if (!syncConfigForm.projectUrl.trim() || !syncConfigForm.publishableKey.trim()) {
+      return;
+    }
+
+    setIsSyncBusy(true);
+    const nextRuntime = saveSyncRuntimeSnapshot({
+      status: "authenticating",
+      lastError: undefined,
+    });
+    setSyncRuntime(nextRuntime);
+
+    try {
+      await requestMagicLink(
+        {
+          projectUrl: syncConfigForm.projectUrl,
+          publishableKey: syncConfigForm.publishableKey,
+          tableName: syncConfigForm.tableName,
+        },
+        syncConfigForm.email,
+        `${window.location.origin}/settings?sync=callback`
+      );
+    } catch (error) {
+      const failedRuntime = saveSyncRuntimeSnapshot({
+        status: "error",
+        lastError: error instanceof Error ? error.message : t("general.error"),
+      });
+      setSyncRuntime(failedRuntime);
+    } finally {
+      setIsSyncBusy(false);
+    }
+  };
+
+  const handleUploadLocalSnapshot = async () => {
+    setIsSyncBusy(true);
+    const nextRuntime = saveSyncRuntimeSnapshot({
+      status: "syncing",
+      lastError: undefined,
+    });
+    setSyncRuntime(nextRuntime);
+
+    try {
+      const result = await uploadLocalSnapshot({
+        projectUrl: syncConfigForm.projectUrl,
+        publishableKey: syncConfigForm.publishableKey,
+        tableName: syncConfigForm.tableName,
+      });
+      const session = await getSyncSession({
+        projectUrl: syncConfigForm.projectUrl,
+        publishableKey: syncConfigForm.publishableKey,
+        tableName: syncConfigForm.tableName,
+      });
+      await refreshAfterSync(result.uploadedAt, session?.user.email);
+    } catch (error) {
+      const failedRuntime = saveSyncRuntimeSnapshot({
+        status: "error",
+        lastError: error instanceof Error ? error.message : t("general.error"),
+      });
+      setSyncRuntime(failedRuntime);
+    } finally {
+      setIsSyncBusy(false);
+    }
+  };
+
+  const handleMergeSync = async () => {
+    setIsSyncBusy(true);
+    const nextRuntime = saveSyncRuntimeSnapshot({
+      status: "syncing",
+      lastError: undefined,
+    });
+    setSyncRuntime(nextRuntime);
+
+    try {
+      const result = await mergeAndUploadSnapshot({
+        projectUrl: syncConfigForm.projectUrl,
+        publishableKey: syncConfigForm.publishableKey,
+        tableName: syncConfigForm.tableName,
+      });
+      const session = await getSyncSession({
+        projectUrl: syncConfigForm.projectUrl,
+        publishableKey: syncConfigForm.publishableKey,
+        tableName: syncConfigForm.tableName,
+      });
+      await refreshAfterSync(result.uploadedAt, session?.user.email);
+    } catch (error) {
+      const failedRuntime = saveSyncRuntimeSnapshot({
+        status: "error",
+        lastError: error instanceof Error ? error.message : t("general.error"),
+      });
+      setSyncRuntime(failedRuntime);
+    } finally {
+      setIsSyncBusy(false);
+    }
+  };
+
+  const handleSyncSignOut = async () => {
+    if (!syncConfigForm.projectUrl.trim() || !syncConfigForm.publishableKey.trim()) {
+      return;
+    }
+
+    setIsSyncBusy(true);
+    try {
+      await signOutFromSync({
+        projectUrl: syncConfigForm.projectUrl,
+        publishableKey: syncConfigForm.publishableKey,
+        tableName: syncConfigForm.tableName,
+      });
+      clearSyncRuntimeSnapshot();
+      setSyncRuntime({ status: "ready" });
+    } catch (error) {
+      const failedRuntime = saveSyncRuntimeSnapshot({
+        status: "error",
+        lastError: error instanceof Error ? error.message : t("general.error"),
+      });
+      setSyncRuntime(failedRuntime);
+    } finally {
+      setIsSyncBusy(false);
+    }
+  };
+
+  const handleClearSyncConfig = () => {
+    clearSyncProviderConfig();
+    clearSyncRuntimeSnapshot();
+    setSyncConfigForm({
+      projectUrl: "",
+      publishableKey: "",
+      tableName: "goose_book_snapshots",
+      email: "",
+    });
+    setSyncRuntime({ status: "unconfigured" });
+  };
+
+  const handleInstallApp = async () => {
+    if (!installPromptEvent) {
+      return;
+    }
+
+    await installPromptEvent.prompt();
+    await installPromptEvent.userChoice;
+    setInstallPromptEvent(null);
+  };
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
@@ -1171,6 +1743,493 @@ export default function SettingsPage() {
             primaryValue={tokenSummary.deepMode.totalTokens.toLocaleString()}
             secondaryValue={`$${tokenSummary.deepMode.estimatedCost.toFixed(4)}`}
           />
+        </div>
+      </section>
+
+      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+        <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+              Export Pro
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm font-sans text-gray-500 dark:text-gray-400">
+              {preferences.uiLanguage === "zh"
+                ? "把收藏、标签、学习路径或最近日记整理成长期可读的合集。EPUB 适合通用阅读器，Kindle 请选择 Kindle 友好 EPUB；原生 MOBI 仍保留给未来的服务端转换。"
+                : "Package favorites, tags, learning paths, or recent journal entries into long-form collections. EPUB works well for general readers, while Kindle-friendly EPUB is the current Kindle path. Native MOBI remains a future server-side conversion step."}
+            </p>
+          </div>
+          <span className="rounded-full bg-goose-50 px-3 py-1 text-xs font-sans font-semibold text-goose-700 dark:bg-goose-900/20 dark:text-goose-300">
+            v0.6.0
+          </span>
+        </div>
+
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
+          <div className="space-y-5">
+            <div>
+              <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+                {preferences.uiLanguage === "zh" ? "导出范围" : "Export scope"}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  [
+                    "favorites",
+                    preferences.uiLanguage === "zh" ? "收藏夹" : "Favorites",
+                  ],
+                  ["tag", preferences.uiLanguage === "zh" ? "标签" : "Tag"],
+                  [
+                    "learning-path",
+                    preferences.uiLanguage === "zh"
+                      ? "学习路径"
+                      : "Learning Path",
+                  ],
+                  [
+                    "journal",
+                    preferences.uiLanguage === "zh"
+                      ? "最近日记"
+                      : "Recent Journal",
+                  ],
+                ] as const).map(([scope, label]) => (
+                  <button
+                    key={scope}
+                    type="button"
+                    onClick={() => setBatchExportScope(scope)}
+                    className={`rounded-full px-4 py-2 text-sm font-sans transition-colors ${
+                      batchExportScope === scope
+                        ? "bg-goose-500 text-white"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {batchExportScope === "tag" && (
+              <SelectField
+                label={preferences.uiLanguage === "zh" ? "选择标签" : "Select a tag"}
+                value={batchExportTag}
+                onChange={setBatchExportTag}
+                options={[
+                  {
+                    value: "",
+                    label:
+                      preferences.uiLanguage === "zh"
+                        ? "请选择一个标签"
+                        : "Choose a tag",
+                  },
+                  ...allExportTags.map((tag) => ({ value: tag, label: `#${tag}` })),
+                ]}
+              />
+            )}
+
+            {batchExportScope === "learning-path" && (
+              <SelectField
+                label={
+                  preferences.uiLanguage === "zh"
+                    ? "选择学习路径"
+                    : "Select a learning path"
+                }
+                value={batchExportPathId}
+                onChange={setBatchExportPathId}
+                options={[
+                  {
+                    value: "",
+                    label:
+                      preferences.uiLanguage === "zh"
+                        ? "请选择一条路径"
+                        : "Choose a path",
+                  },
+                  ...learningPaths.map((path) => ({
+                    value: path.id,
+                    label: `${path.goal} (${path.steps.length})`,
+                  })),
+                ]}
+              />
+            )}
+
+            {batchExportScope === "journal" && (
+              <Field
+                label={
+                  preferences.uiLanguage === "zh"
+                    ? "最近多少天"
+                    : "Number of recent days"
+                }
+                value={String(journalWindowDays)}
+                onChange={(value) =>
+                  setJournalWindowDays(Math.max(1, Number(value) || 7))
+                }
+                type="number"
+              />
+            )}
+
+            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30">
+              <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+                {batchExportCollection.title}
+              </div>
+              <div className="text-sm font-sans text-gray-500 dark:text-gray-400">
+                {batchExportCollection.description}
+              </div>
+              {batchExportCollection.learningPath && (
+                <div className="mt-3 text-xs font-sans text-gray-500 dark:text-gray-400">
+                  {preferences.uiLanguage === "zh"
+                    ? `已连接 ${batchExportCollection.learningPath.steps.length} 个学习节点`
+                    : `${batchExportCollection.learningPath.steps.length} learning steps linked`}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-5">
+            <div>
+              <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+                {preferences.uiLanguage === "zh" ? "预估格式" : "Preview format"}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {([
+                  ["markdown", "Markdown"],
+                  ["epub", "EPUB"],
+                  [
+                    "kindle-epub",
+                    preferences.uiLanguage === "zh"
+                      ? "Kindle 友好 EPUB"
+                      : "Kindle-friendly EPUB",
+                  ],
+                  ["pdf", "PDF"],
+                ] as const).map(([format, label]) => (
+                  <button
+                    key={format}
+                    type="button"
+                    onClick={() => setBatchExportFormat(format)}
+                    className={`rounded-xl border px-4 py-3 text-left text-sm font-sans transition-colors ${
+                      batchExportFormat === format
+                        ? "border-goose-400 bg-goose-50 text-goose-700 dark:border-goose-500 dark:bg-goose-900/20 dark:text-goose-300"
+                        : "border-gray-200 text-gray-700 hover:border-goose-200 dark:border-gray-700 dark:text-gray-200 dark:hover:border-goose-700"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <MetricCard
+                label={preferences.uiLanguage === "zh" ? "故事数量" : "Stories"}
+                primaryValue={String(batchExportPreview.storyCount)}
+              />
+              <MetricCard
+                label={
+                  preferences.uiLanguage === "zh"
+                    ? "预计文件大小"
+                    : "Estimated size"
+                }
+                primaryValue={batchExportPreview.estimatedLabel}
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => void handleBatchExport("markdown")}
+                disabled={isBatchExporting}
+                className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+              >
+                Markdown
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBatchExport("epub")}
+                disabled={isBatchExporting}
+                className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+              >
+                EPUB
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBatchExport("kindle-epub")}
+                disabled={isBatchExporting}
+                className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+              >
+                {preferences.uiLanguage === "zh"
+                  ? "Kindle 友好 EPUB"
+                  : "Kindle-friendly EPUB"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBatchExport("pdf")}
+                disabled={isBatchExporting}
+                className="rounded-xl bg-goose-500 px-4 py-3 text-sm font-sans text-white transition-colors hover:bg-goose-600 disabled:opacity-50"
+              >
+                PDF
+              </button>
+            </div>
+
+            {batchExportMessage && (
+              <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-300">
+                {batchExportMessage}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+        <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+              Cloud Sync & Offline
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm font-sans text-gray-500 dark:text-gray-400">
+              {preferences.uiLanguage === "zh"
+                ? "把 Goose Book 安装到桌面或主屏，离线时继续阅读本地历史；联网后再用 Supabase 把设置、历史、收藏、日记、知识图谱和自定义风格同步到云端。"
+                : "Install Goose Book on desktop or mobile, keep reading local history while offline, and sync settings, history, favorites, journal entries, knowledge graphs, and custom styles through Supabase when you are back online."}
+            </p>
+          </div>
+          <span className="rounded-full bg-goose-50 px-3 py-1 text-xs font-sans font-semibold text-goose-700 dark:bg-goose-900/20 dark:text-goose-300">
+            v0.7.0
+          </span>
+        </div>
+
+        <div className="grid gap-6 xl:grid-cols-2">
+          <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5 dark:border-gray-700 dark:bg-gray-900/30">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-base font-semibold text-gray-800 dark:text-gray-100">
+                  {preferences.uiLanguage === "zh"
+                    ? "PWA 安装与离线"
+                    : "PWA install & offline"}
+                </div>
+                <div className="mt-1 text-sm font-sans text-gray-500 dark:text-gray-400">
+                  {preferences.uiLanguage === "zh"
+                    ? "静态资源会缓存到本地，离线时可继续打开已读故事。"
+                    : "Static assets are cached locally so previously opened stories remain readable offline."}
+                </div>
+              </div>
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-sans font-semibold ${
+                  isOffline
+                    ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200"
+                    : "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200"
+                }`}
+              >
+                {isOffline
+                  ? preferences.uiLanguage === "zh"
+                    ? "离线"
+                    : "Offline"
+                  : preferences.uiLanguage === "zh"
+                    ? "在线"
+                    : "Online"}
+              </span>
+            </div>
+
+            <div className="space-y-3 text-sm font-sans text-gray-600 dark:text-gray-300">
+              <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
+                {isStandalone
+                  ? preferences.uiLanguage === "zh"
+                    ? "已作为独立应用安装。"
+                    : "Installed as a standalone app."
+                  : installPromptEvent
+                    ? preferences.uiLanguage === "zh"
+                      ? "当前浏览器已满足安装条件，可以直接安装。"
+                      : "This browser is installable right now."
+                    : preferences.uiLanguage === "zh"
+                      ? "如果浏览器没有显示安装按钮，也可以通过浏览器菜单“添加到主屏幕”。"
+                      : 'If the browser does not show an install button, use "Add to Home Screen" from the browser menu.'}
+              </div>
+              <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
+                {preferences.uiLanguage === "zh"
+                  ? "离线时不会发起新的故事生成，请先阅读已缓存故事，恢复网络后再继续探索与同步。"
+                  : "New story generation is paused while offline. Read cached stories first, then continue exploring and syncing after the network returns."}
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => void handleInstallApp()}
+                disabled={!installPromptEvent || isStandalone}
+                className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600 disabled:opacity-50"
+              >
+                {isStandalone
+                  ? preferences.uiLanguage === "zh"
+                    ? "已安装"
+                    : "Installed"
+                  : preferences.uiLanguage === "zh"
+                    ? "安装 Goose Book"
+                    : "Install Goose Book"}
+              </button>
+              <a
+                href="/offline"
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+              >
+                {preferences.uiLanguage === "zh"
+                  ? "查看离线页"
+                  : "Open offline page"}
+              </a>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5 dark:border-gray-700 dark:bg-gray-900/30">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-base font-semibold text-gray-800 dark:text-gray-100">
+                  {preferences.uiLanguage === "zh"
+                    ? "Supabase 云同步"
+                    : "Supabase cloud sync"}
+                </div>
+                <div className="mt-1 text-sm font-sans text-gray-500 dark:text-gray-400">
+                  {preferences.uiLanguage === "zh"
+                    ? "默认本地优先，不上传明文 API Key。登录后你可以选择先上传本地快照，或先把云端数据合并回来。"
+                    : "Local data stays the source of truth by default, and plaintext API keys never leave the device. After signing in, you can upload the local snapshot first or merge cloud data back into this device."}
+                </div>
+              </div>
+              <span className="rounded-full bg-white px-3 py-1 text-xs font-sans font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                {syncStatusLabel}
+              </span>
+            </div>
+
+            <div className="grid gap-4">
+              <Field
+                label="Project URL"
+                value={syncConfigForm.projectUrl}
+                onChange={(value) =>
+                  setSyncConfigForm((current) => ({
+                    ...current,
+                    projectUrl: value,
+                  }))
+                }
+              />
+              <Field
+                label={
+                  preferences.uiLanguage === "zh"
+                    ? "Publishable Key"
+                    : "Publishable key"
+                }
+                value={syncConfigForm.publishableKey}
+                onChange={(value) =>
+                  setSyncConfigForm((current) => ({
+                    ...current,
+                    publishableKey: value,
+                  }))
+                }
+              />
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field
+                  label={preferences.uiLanguage === "zh" ? "表名" : "Table name"}
+                  value={syncConfigForm.tableName}
+                  onChange={(value) =>
+                    setSyncConfigForm((current) => ({
+                      ...current,
+                      tableName: value.trim() || "goose_book_snapshots",
+                    }))
+                  }
+                />
+                <Field
+                  label={
+                    preferences.uiLanguage === "zh"
+                      ? "登录邮箱"
+                      : "Sign-in email"
+                  }
+                  value={syncConfigForm.email}
+                  onChange={(value) =>
+                    setSyncConfigForm((current) => ({
+                      ...current,
+                      email: value,
+                    }))
+                  }
+                  type="email"
+                />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InfoCard
+                  label={preferences.uiLanguage === "zh" ? "当前用户" : "Current user"}
+                  value={syncRuntime.userEmail ?? "—"}
+                />
+                <InfoCard
+                  label={
+                    preferences.uiLanguage === "zh"
+                      ? "最近同步时间"
+                      : "Last sync"
+                  }
+                  value={
+                    syncRuntime.lastSyncedAt
+                      ? new Date(syncRuntime.lastSyncedAt).toLocaleString(
+                          preferences.uiLanguage === "zh" ? "zh-CN" : "en-US"
+                        )
+                      : "—"
+                  }
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleSaveSyncConfig()}
+                  className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                >
+                  {preferences.uiLanguage === "zh" ? "保存配置" : "Save config"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleRequestMagicLink()}
+                  disabled={
+                    !hasSyncConfig || !syncConfigForm.email.trim() || isSyncBusy
+                  }
+                  className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 disabled:opacity-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                >
+                  {preferences.uiLanguage === "zh"
+                    ? "发送 Magic Link"
+                    : "Send magic link"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSyncSignOut()}
+                  disabled={!canRunCloudSync || isSyncBusy}
+                  className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                >
+                  {preferences.uiLanguage === "zh" ? "退出登录" : "Sign out"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearSyncConfig}
+                  className="rounded-lg border border-red-200 px-4 py-2 text-sm font-sans text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:text-red-300 dark:hover:bg-red-900/20"
+                >
+                  {preferences.uiLanguage === "zh" ? "清空配置" : "Clear config"}
+                </button>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => void handleUploadLocalSnapshot()}
+                  disabled={!canRunCloudSync || isSyncBusy}
+                  className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                >
+                  {preferences.uiLanguage === "zh"
+                    ? "先上传本地快照"
+                    : "Upload local snapshot first"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleMergeSync()}
+                  disabled={!canRunCloudSync || isSyncBusy}
+                  className="rounded-xl bg-goose-500 px-4 py-3 text-sm font-sans text-white transition-colors hover:bg-goose-600 disabled:opacity-50"
+                >
+                  {preferences.uiLanguage === "zh"
+                    ? "合并云端并回写"
+                    : "Merge cloud snapshot"}
+                </button>
+              </div>
+
+              {syncRuntime.lastError && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-sans text-red-700 dark:border-red-800/30 dark:bg-red-900/20 dark:text-red-300">
+                  {syncRuntime.lastError}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </section>
 

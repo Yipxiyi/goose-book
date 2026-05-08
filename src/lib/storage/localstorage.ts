@@ -6,6 +6,8 @@ import type {
   LLMConfig,
   NarrativeStyle,
   NarrativeStylePreset,
+  SyncProviderConfig,
+  SyncRuntimeSnapshot,
   StoryLanguagePreference,
   UserPreferences,
 } from "@/types";
@@ -14,6 +16,8 @@ const KEYS = {
   PREFERENCES: "goose-book-preferences",
   API_PROFILES: "goose-book-api-profiles",
   NARRATIVE_STYLE_PRESETS: "goose-book-narrative-style-presets",
+  SUPABASE_SYNC_CONFIG: "goose-book-supabase-sync-config",
+  SYNC_RUNTIME: "goose-book-sync-runtime",
   LEGACY_LLM_CONFIG: "goose-book-llm-config",
   ENCRYPTION_KEY: "goose-book-enc-key",
 } as const;
@@ -37,6 +41,10 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   totalStoriesRead: 0,
   totalTimeSpent: 0,
   deepExploration: DEFAULT_DEEP_EXPLORATION_PREFERENCES,
+};
+
+const DEFAULT_SYNC_RUNTIME: SyncRuntimeSnapshot = {
+  status: "unconfigured",
 };
 
 interface EncryptedData {
@@ -505,10 +513,12 @@ export async function testLLMConnection(
 export async function exportSettingsSnapshot(): Promise<{
   preferences: UserPreferences;
   apiProfiles: ApiProfile[];
+  narrativeStylePresets: NarrativeStylePreset[];
 }> {
   return {
     preferences: getPreferences(),
     apiProfiles: await getApiProfiles(),
+    narrativeStylePresets: getNarrativeStylePresets(),
   };
 }
 
@@ -516,11 +526,13 @@ export async function importSettingsSnapshot(
   snapshot: {
     preferences?: UserPreferences;
     apiProfiles?: ApiProfile[];
+    narrativeStylePresets?: NarrativeStylePreset[];
   },
   mode: "merge" | "overwrite"
 ): Promise<void> {
   const currentPreferences = getPreferences();
   const currentProfiles = await getApiProfiles();
+  const currentNarrativeStylePresets = getNarrativeStylePresets();
 
   const nextPreferences =
     mode === "overwrite"
@@ -541,8 +553,22 @@ export async function importSettingsSnapshot(
           ),
         ]);
 
+  const nextNarrativeStylePresets =
+    mode === "overwrite"
+      ? snapshot.narrativeStylePresets ?? []
+      : [
+          ...currentNarrativeStylePresets.filter(
+            (preset) =>
+              !(snapshot.narrativeStylePresets ?? []).some(
+                (incoming) => incoming.id === preset.id
+              )
+          ),
+          ...(snapshot.narrativeStylePresets ?? []),
+        ].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+
   savePreferences(nextPreferences);
   await persistProfiles(nextProfiles);
+  saveNarrativeStylePresets(nextNarrativeStylePresets);
 }
 
 export function getNarrativeStylePresets(): NarrativeStylePreset[] {
@@ -606,4 +632,108 @@ export function deleteNarrativeStylePreset(id: string): NarrativeStylePreset[] {
   const nextPresets = getNarrativeStylePresets().filter((preset) => preset.id !== id);
   saveNarrativeStylePresets(nextPresets);
   return nextPresets;
+}
+
+export function getSyncProviderConfig(): SyncProviderConfig | null {
+  if (!canUseLocalStorage()) {
+    return null;
+  }
+
+  try {
+    const stored = localStorage.getItem(KEYS.SUPABASE_SYNC_CONFIG);
+    if (!stored) {
+      return null;
+    }
+
+    const parsed = JSON.parse(stored) as Partial<SyncProviderConfig>;
+    if (
+      typeof parsed.projectUrl !== "string" ||
+      typeof parsed.publishableKey !== "string"
+    ) {
+      return null;
+    }
+
+    return {
+      projectUrl: parsed.projectUrl.trim(),
+      publishableKey: parsed.publishableKey.trim(),
+      tableName:
+        typeof parsed.tableName === "string" && parsed.tableName.trim()
+          ? parsed.tableName.trim()
+          : "goose_book_snapshots",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveSyncProviderConfig(config: SyncProviderConfig): void {
+  if (!canUseLocalStorage()) {
+    return;
+  }
+
+  localStorage.setItem(
+    KEYS.SUPABASE_SYNC_CONFIG,
+    JSON.stringify({
+      projectUrl: config.projectUrl.trim(),
+      publishableKey: config.publishableKey.trim(),
+      tableName: config.tableName.trim() || "goose_book_snapshots",
+    })
+  );
+}
+
+export function clearSyncProviderConfig(): void {
+  if (!canUseLocalStorage()) {
+    return;
+  }
+
+  localStorage.removeItem(KEYS.SUPABASE_SYNC_CONFIG);
+}
+
+export function getSyncRuntimeSnapshot(): SyncRuntimeSnapshot {
+  if (!canUseLocalStorage()) {
+    return DEFAULT_SYNC_RUNTIME;
+  }
+
+  try {
+    const stored = localStorage.getItem(KEYS.SYNC_RUNTIME);
+    if (!stored) {
+      return DEFAULT_SYNC_RUNTIME;
+    }
+
+    const parsed = JSON.parse(stored) as Partial<SyncRuntimeSnapshot>;
+    return {
+      status: parsed.status ?? DEFAULT_SYNC_RUNTIME.status,
+      userEmail: parsed.userEmail,
+      lastSyncedAt: parsed.lastSyncedAt,
+      lastError: parsed.lastError,
+    };
+  } catch {
+    return DEFAULT_SYNC_RUNTIME;
+  }
+}
+
+export function saveSyncRuntimeSnapshot(
+  runtime: Partial<SyncRuntimeSnapshot>
+): SyncRuntimeSnapshot {
+  if (!canUseLocalStorage()) {
+    return {
+      ...DEFAULT_SYNC_RUNTIME,
+      ...runtime,
+    };
+  }
+
+  const next = {
+    ...getSyncRuntimeSnapshot(),
+    ...runtime,
+  };
+  localStorage.setItem(KEYS.SYNC_RUNTIME, JSON.stringify(next));
+  return next;
+}
+
+export function clearSyncRuntimeSnapshot(): void {
+  if (!canUseLocalStorage()) {
+    return;
+  }
+
+  localStorage.removeItem(KEYS.SYNC_RUNTIME);
 }

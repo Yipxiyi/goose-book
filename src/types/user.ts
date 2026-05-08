@@ -9,6 +9,13 @@ import type {
 export type Theme = "light" | "dark" | "system";
 export type StorageMode = "indexeddb" | "localstorage" | "memory";
 export type ApiTestStatus = "success" | "failed";
+export type SyncStatus =
+  | "unconfigured"
+  | "ready"
+  | "authenticating"
+  | "authenticated"
+  | "syncing"
+  | "error";
 
 export interface DeepExplorationPreferences {
   lowCostMode: boolean;
@@ -48,6 +55,24 @@ export interface ApiProfile extends LLMConfig {
   lastTestStatus?: ApiTestStatus;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SyncedApiProfileMetadata
+  extends Omit<ApiProfile, "apiKey"> {
+  apiKeyConfigured: boolean;
+}
+
+export interface SyncProviderConfig {
+  projectUrl: string;
+  publishableKey: string;
+  tableName: string;
+}
+
+export interface SyncRuntimeSnapshot {
+  status: SyncStatus;
+  userEmail?: string;
+  lastSyncedAt?: string;
+  lastError?: string;
 }
 
 export const LLM_PROVIDER_DEFAULTS: Record<

@@ -25,6 +25,91 @@
 
 ---
 
+### 2026-05-08 - v0.7.0 Cloud & PWA
+
+#### Summary
+
+完成 Goose Book `v0.7.0` 的 Cloud & PWA 交付：新增 Web App Manifest、可安装图标、基础离线页、Service Worker 静态缓存与离线阅读提示；同时接入 Supabase Email Magic Link、快照同步、自动合并回写、实时订阅更新，以及设置页中的云同步与安装入口。
+
+#### Changed Files
+
+- `package.json` / `package-lock.json` — 版本升级到 `0.7.0`
+- `src/app/layout.tsx` — 注册 PWA manifest 元数据
+- `src/components/layout/ClientLayout.tsx` — 注册 Service Worker
+- `src/app/explore/page.tsx` — 新增离线提示并在离线时禁用新故事生成
+- `src/app/settings/page.tsx` — 新增 Cloud Sync & Offline 设置面板、安装入口、Supabase 配置与同步操作
+- `src/app/manifest.ts` — 生成 Web App Manifest
+- `src/app/offline/page.tsx` — 提供基础离线页
+- `src/app/icon.tsx` / `src/app/apple-icon.tsx` / `src/app/icon-192/route.tsx` / `src/app/icon-512/route.tsx` / `src/lib/pwa/icon.tsx` — 生成应用图标
+- `public/sw.js` — 实现 Service Worker 缓存与离线 fallback
+- `src/types/user.ts` — 新增同步状态、同步配置与运行态模型
+- `src/lib/storage/localstorage.ts` — 新增 Supabase 同步配置 / runtime 持久化，并把叙事风格快照纳入设置导入导出
+- `src/lib/services/supabaseSync.ts` — 新增 Supabase Auth、快照构建、上传、合并、实时订阅能力
+- `src/lib/services/index.ts` — 导出同步服务
+- `supabase/goose_book_sync.sql` — 提供同步表、RLS 与 Realtime publication 初始化脚本
+- `tests/unit/supabaseSync.test.ts` — 覆盖 API Key 脱敏与合并策略
+- `docs/CHANGELOG_AI.md` — 记录本次版本交付
+
+#### Key Decisions
+
+- 保持“本地优先”作为同步原则，登录后由用户显式选择“先上传本地快照”或“先合并云端快照”
+- API Profile 只同步 metadata，继续把明文 API Key 留在本机加密存储
+- PWA 不引入额外插件，直接用 App Router metadata + 原生 Service Worker 实现最小可靠离线能力
+- 用 Realtime 订阅当前用户快照表，在远端更新时自动合并回本地状态
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run e2e`
+- `git diff --check`
+
+#### Remaining Work
+
+- 若后续需要“分享链接状态”跨设备严格一致，需要把当前本地 / 运行时分享记录进一步抽象成可同步实体，而不是只依赖现有 share route 的服务端记录
+
+---
+
+### 2026-05-08 - v0.6.0 Export Pro
+
+#### Summary
+
+完成 Goose Book `v0.6.0` 的 Export Pro 交付：导出从“单文件下载”升级为“可长期阅读和收藏”的集合能力，支持标准 EPUB、Kindle 友好 EPUB、增强 PDF 和 Markdown 合集，并在设置页加入收藏夹 / 标签 / 学习路径 / 最近日记的批量导出入口、故事数量与文件大小预估。
+
+#### Changed Files
+
+- `src/lib/services/exportService.ts` — 重写导出服务，接入 `epub-gen-memory`、`html2pdf.js`、合集导出、文件体积预估与 Kindle 友好 EPUB
+- `src/app/reader/page.tsx` — 单故事导出支持 Kindle 友好 EPUB，并加入导出中状态
+- `src/app/settings/page.tsx` — 新增 Export Pro 批量导出面板
+- `src/types/story.ts` — 扩展导出配置格式与打印 / 当前层级选项
+- `src/lib/i18n/translations.ts` — 补充 Kindle EPUB 文案
+- `src/lib/services/index.ts` — 导出 `ExportService` 辅助类型与文件大小格式化函数
+- `tests/unit/exportService.test.ts` — 覆盖 Markdown 导出与合集体积预估
+- `package.json` / `package-lock.json` — 新增 `epub-gen-memory`、`html2pdf.js`
+- `docs/CHANGELOG_AI.md` — 记录本次版本交付
+
+#### Key Decisions
+
+- EPUB 优先选用浏览器可用的成熟库，避免自己拼压缩包与 OPF/TOC 结构
+- 原生 MOBI 仍不在浏览器端实现，当前明确用 Kindle 友好 EPUB 作为 MVP 路径
+- PDF 导出改为 HTML 渲染后分页，统一处理中文、页眉页脚与打印友好样式
+- 批量导出先落在设置页，避免 Reader 页面承担过多集合管理职责
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run e2e`
+- `git diff --check`
+
+#### Remaining Work
+
+- 如果未来要支持真正的 MOBI，需要新增服务端转换能力而不是继续在浏览器端硬做
+
+---
+
 ### 2026-05-08 - Cloudflare Pages GitHub Deploy Fix
 
 #### Summary

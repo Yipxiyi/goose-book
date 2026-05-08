@@ -79,6 +79,7 @@ export default function ReaderPage() {
   const [deepModeNotice, setDeepModeNotice] = useState("");
   const [todayTokenTotal, setTodayTokenTotal] = useState(0);
   const [showExport, setShowExport] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [shareState, setShareState] = useState<{
     loading: boolean;
@@ -243,7 +244,7 @@ export default function ReaderPage() {
   );
 
   const handleExport = useCallback(
-    async (format: "epub" | "pdf" | "markdown") => {
+    async (format: "epub" | "kindle-epub" | "pdf" | "markdown") => {
       if (!currentStory) return;
 
       const exportService = new ExportService();
@@ -251,22 +252,30 @@ export default function ReaderPage() {
         format,
         includeCuriosityLinks: true,
         includeMetadata: true,
+        currentLayerOnly: false,
+        printFriendly: format === "pdf",
       };
 
       try {
+        setIsExporting(true);
         if (format === "markdown") {
           const md = await exportService.exportToMarkdown(currentStory, config);
           const blob = new Blob([md], { type: "text/markdown" });
           exportService.downloadFile(blob, `${currentStory.title}.md`);
-        } else if (format === "epub") {
+        } else if (format === "epub" || format === "kindle-epub") {
           const blob = await exportService.exportToEpub(currentStory, config);
-          exportService.downloadFile(blob, `${currentStory.title}.xhtml`);
+          exportService.downloadFile(
+            blob,
+            `${currentStory.title}${format === "kindle-epub" ? "-kindle" : ""}.epub`
+          );
         } else {
           const blob = await exportService.exportToPdf(currentStory, config);
-          exportService.downloadFile(blob, `${currentStory.title}.html`);
+          exportService.downloadFile(blob, `${currentStory.title}.pdf`);
         }
       } catch (err) {
         console.error("Export failed:", err);
+      } finally {
+        setIsExporting(false);
       }
 
       setShowExport(false);
@@ -713,19 +722,25 @@ export default function ReaderPage() {
                   onClick={() => handleExport("epub")}
                   className="w-full px-4 py-2 text-left text-sm font-sans hover:bg-gray-50 dark:hover:bg-gray-700"
                 >
-                  {t("export.epub")}
+                  {isExporting ? t("export.downloading") : t("export.epub")}
                 </button>
                 <button
                   onClick={() => handleExport("pdf")}
                   className="w-full px-4 py-2 text-left text-sm font-sans hover:bg-gray-50 dark:hover:bg-gray-700"
                 >
-                  {t("export.pdf")}
+                  {isExporting ? t("export.downloading") : t("export.pdf")}
+                </button>
+                <button
+                  onClick={() => handleExport("kindle-epub")}
+                  className="w-full px-4 py-2 text-left text-sm font-sans hover:bg-gray-50 dark:hover:bg-gray-700"
+                >
+                  {isExporting ? t("export.downloading") : t("export.kindleEpub")}
                 </button>
                 <button
                   onClick={() => handleExport("markdown")}
                   className="w-full px-4 py-2 text-left text-sm font-sans hover:bg-gray-50 dark:hover:bg-gray-700"
                 >
-                  {t("export.markdown")}
+                  {isExporting ? t("export.downloading") : t("export.markdown")}
                 </button>
               </div>
             )}

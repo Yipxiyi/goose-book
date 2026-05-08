@@ -185,6 +185,7 @@ const zh: TranslationMap = {
   // Export
   "export.title": "导出故事",
   "export.epub": "导出为 EPUB",
+  "export.kindleEpub": "导出为 Kindle 友好 EPUB",
   "export.pdf": "导出为 PDF",
   "export.markdown": "导出为 Markdown",
   "export.includeLinks": "包含好奇链接",
@@ -387,6 +388,7 @@ const en: TranslationMap = {
   // Export
   "export.title": "Export Story",
   "export.epub": "Export as EPUB",
+  "export.kindleEpub": "Export as Kindle-friendly EPUB",
   "export.pdf": "Export as PDF",
   "export.markdown": "Export as Markdown",
   "export.includeLinks": "Include curiosity links",

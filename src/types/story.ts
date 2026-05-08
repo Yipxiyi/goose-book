@@ -317,9 +317,11 @@ export interface TokenUsageSummary {
 }
 
 export interface ExportConfig {
-  format: "epub" | "pdf" | "markdown";
+  format: "epub" | "kindle-epub" | "pdf" | "markdown";
   includeCuriosityLinks: boolean;
   includeMetadata: boolean;
+  currentLayerOnly?: boolean;
+  printFriendly?: boolean;
   collectionIds?: string[];
 }
 

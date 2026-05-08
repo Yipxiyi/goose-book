@@ -69,6 +69,7 @@ export default function ExplorePage() {
   const [suggestionReason, setSuggestionReason] = useState("");
   const [isAssessing, setIsAssessing] = useState(false);
   const [selectedLayer, setSelectedLayer] = useState<number | null>(null);
+  const [isOffline, setIsOffline] = useState(false);
 
   const lang = preferences.uiLanguage;
   const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
@@ -93,6 +94,22 @@ export default function ExplorePage() {
       setImportPreview(null);
     }
   }, [searchParams, topic]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const syncOnlineState = () => setIsOffline(!window.navigator.onLine);
+    syncOnlineState();
+    window.addEventListener("online", syncOnlineState);
+    window.addEventListener("offline", syncOnlineState);
+
+    return () => {
+      window.removeEventListener("online", syncOnlineState);
+      window.removeEventListener("offline", syncOnlineState);
+    };
+  }, []);
 
   const importSource = async () => {
     if (!isUrlInput) {
@@ -135,7 +152,7 @@ export default function ExplorePage() {
   };
 
   const handleAssessComplexity = async () => {
-    if (!topic.trim() || !llmConfig) return;
+    if (!topic.trim() || !llmConfig || isOffline) return;
 
     setIsAssessing(true);
     try {
@@ -161,7 +178,7 @@ export default function ExplorePage() {
   };
 
   const handleSubmit = async () => {
-    if (!topic.trim() || !llmConfig || isGenerating) return;
+    if (!topic.trim() || !llmConfig || isGenerating || isOffline) return;
 
     setGenerating(true, "");
     setError(null);
@@ -300,6 +317,16 @@ export default function ExplorePage() {
         />
       </div>
 
+      {isOffline && (
+        <div className="mb-6 rounded-xl border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-800/30 dark:bg-yellow-900/20">
+          <p className="text-sm font-sans text-yellow-800 dark:text-yellow-300">
+            {lang === "zh"
+              ? "当前处于离线状态，已缓存的故事仍可阅读，但新的故事生成、链接导入和云同步需要恢复网络后继续。"
+              : "You are offline. Cached stories remain readable, but new story generation, link import, and cloud sync resume after the network returns."}
+          </p>
+        </div>
+      )}
+
       {isUrlInput && (
         <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
           <div className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
@@ -394,7 +421,7 @@ export default function ExplorePage() {
         {!suggestedLayer ? (
           <button
             onClick={handleAssessComplexity}
-            disabled={!topic.trim() || !llmConfig || isAssessing}
+            disabled={!topic.trim() || !llmConfig || isAssessing || isOffline}
             className="flex-1 py-3 px-6 bg-goose-500 text-white rounded-xl font-sans font-medium hover:bg-goose-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isAssessing
@@ -411,7 +438,7 @@ export default function ExplorePage() {
         ) : (
           <button
             onClick={handleSubmit}
-            disabled={!topic.trim() || !llmConfig || isGenerating}
+            disabled={!topic.trim() || !llmConfig || isGenerating || isOffline}
             className="flex-1 py-3 px-6 bg-goose-500 text-white rounded-xl font-sans font-medium hover:bg-goose-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isGenerating
