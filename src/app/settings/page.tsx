@@ -71,6 +71,7 @@ export default function SettingsPage() {
     narrativeStylePresets,
     preferences,
     refreshStorageMode,
+    setDeepExplorationPreferences,
     setFontSize,
     setNarrativeStylePreference,
     setPreferredDepth,
@@ -1039,9 +1040,106 @@ export default function SettingsPage() {
 
       <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+          {preferences.uiLanguage === "zh"
+            ? "深度探索"
+            : "Deep Exploration"}
+        </h2>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="space-y-4">
+            <label className="flex items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+              <input
+                type="checkbox"
+                checked={preferences.deepExploration.lowCostMode}
+                onChange={(event) =>
+                  setDeepExplorationPreferences({
+                    lowCostMode: event.target.checked,
+                  })
+                }
+                className="mt-1"
+              />
+              <div>
+                <div className="font-semibold text-gray-800 dark:text-gray-100">
+                  {preferences.uiLanguage === "zh"
+                    ? "低成本模式"
+                    : "Low-cost mode"}
+                </div>
+                <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  {preferences.uiLanguage === "zh"
+                    ? "先生成大纲或分支地图，再决定逐步展开哪一部分。"
+                    : "Generate the outline or branch map first, then decide what to expand step by step."}
+                </div>
+              </div>
+            </label>
+
+            <label className="flex items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+              <input
+                type="checkbox"
+                checked={preferences.deepExploration.autoContinue}
+                onChange={(event) =>
+                  setDeepExplorationPreferences({
+                    autoContinue: event.target.checked,
+                  })
+                }
+                className="mt-1"
+              />
+              <div>
+                <div className="font-semibold text-gray-800 dark:text-gray-100">
+                  {preferences.uiLanguage === "zh"
+                    ? "自动续写 Gaggle"
+                    : "Auto-continue Gaggle"}
+                </div>
+                <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  {preferences.uiLanguage === "zh"
+                    ? "生成大纲后按章节连续推进，直到你主动暂停。"
+                    : "After the outline, keep moving chapter by chapter until you pause it."}
+                </div>
+              </div>
+            </label>
+          </div>
+
+          <div className="grid gap-4">
+            <Field
+              label={
+                preferences.uiLanguage === "zh"
+                  ? "单次深度生成 Token 上限"
+                  : "Per deep-step token cap"
+              }
+              value={String(preferences.deepExploration.maxTokensPerRequest)}
+              onChange={(value) =>
+                setDeepExplorationPreferences({
+                  maxTokensPerRequest: Number(value) || 2200,
+                })
+              }
+              type="number"
+            />
+            <Field
+              label={
+                preferences.uiLanguage === "zh"
+                  ? "每日提醒阈值"
+                  : "Daily reminder threshold"
+              }
+              value={String(preferences.deepExploration.dailyTokenWarning)}
+              onChange={(value) =>
+                setDeepExplorationPreferences({
+                  dailyTokenWarning: Number(value) || 12000,
+                })
+              }
+              type="number"
+            />
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-300">
+              {preferences.uiLanguage === "zh"
+                ? "Reader 会在进入 Gaggle / V-Formation 前展示预计 token，并支持继续、暂停与分章节 / 分支推进。"
+                : "Reader shows the estimated token cost before entering Gaggle or V-Formation, then lets you continue, pause, and deepen chapter by chapter or branch by branch."}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.tokenUsage")}
         </h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
           <MetricCard
             label={t("settings.currentRequest")}
             primaryValue={
@@ -1065,6 +1163,13 @@ export default function SettingsPage() {
             label={t("settings.total")}
             primaryValue={tokenSummary.total.totalTokens.toLocaleString()}
             secondaryValue={`$${tokenSummary.total.estimatedCost.toFixed(4)}`}
+          />
+          <MetricCard
+            label={
+              preferences.uiLanguage === "zh" ? "深度模式" : "Deep mode"
+            }
+            primaryValue={tokenSummary.deepMode.totalTokens.toLocaleString()}
+            secondaryValue={`$${tokenSummary.deepMode.estimatedCost.toFixed(4)}`}
           />
         </div>
       </section>

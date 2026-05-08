@@ -9,11 +9,17 @@ import {
   buildStoryExplorationPath,
   createTokenUsageRecord,
   exportExplorationPathToMarkdown,
+  getNextPendingGaggleChapter,
+  getVFormationBranch,
+  getVisibleVFormationBranches,
+  setGaggleGenerationMode,
+  setVFormationActivePath,
+  setVFormationPaused,
 } from "@/lib/services";
 import { ExportService } from "@/lib/services/exportService";
 import { LAYERS, getLayerByLevel, getNarrativeStyleName } from "@/constants";
-import type { Story, StoryLayer, Language } from "@/types";
-import { saveTokenUsage } from "@/lib/storage";
+import type { Story, StoryLayer } from "@/types";
+import { getTokenUsageByPeriod, saveTokenUsage } from "@/lib/storage";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 
@@ -26,6 +32,24 @@ const FEEDBACK_KEYS = [
   "fact-questionable",
   "style-mismatch",
 ] as const;
+
+function replaceStoryLayer(story: Story, layer: StoryLayer): Story {
+  const existingIndex = story.layers.findIndex(
+    (candidate) => candidate.level === layer.level
+  );
+  const layers =
+    existingIndex >= 0
+      ? story.layers.map((candidate, index) =>
+          index === existingIndex ? layer : candidate
+        )
+      : [...story.layers, layer];
+
+  return {
+    ...story,
+    layers: layers.sort((left, right) => left.level - right.level),
+    currentLayer: layer.level,
+  };
+}
 
 export default function ReaderPage() {
   const router = useRouter();
@@ -44,12 +68,16 @@ export default function ReaderPage() {
     updateReadProgress,
     switchLayer,
     addLayerToStory,
+    updateStory,
     recordVisit,
     submitStoryFeedback,
   } = useStoryStore();
 
   const [loadingLayer, setLoadingLayer] = useState<number | null>(null);
+  const [loadingDeepStepId, setLoadingDeepStepId] = useState<string | null>(null);
   const [streamingContent, setStreamingContent] = useState("");
+  const [deepModeNotice, setDeepModeNotice] = useState("");
+  const [todayTokenTotal, setTodayTokenTotal] = useState(0);
   const [showExport, setShowExport] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [shareState, setShareState] = useState<{
@@ -62,6 +90,7 @@ export default function ReaderPage() {
     sharedLayer: 1,
   });
   const visitedRef = useRef<string | null>(null);
+  const pauseAfterCurrentStepRef = useRef(false);
 
   const lang = preferences.uiLanguage;
   const fontSize = preferences.fontSize;
@@ -117,6 +146,16 @@ export default function ReaderPage() {
     return () => el?.removeEventListener("scroll", handleScroll);
   }, [currentStory, updateReadProgress]);
 
+  useEffect(() => {
+    getTokenUsageByPeriod("day")
+      .then((entries) =>
+        setTodayTokenTotal(
+          entries.reduce((total, entry) => total + entry.totalTokens, 0)
+        )
+      )
+      .catch(() => setTodayTokenTotal(0));
+  }, [currentStory?.id]);
+
   const handleSwitchLayer = useCallback(
     async (level: number) => {
       if (!currentStory || !llmConfig) return;
@@ -136,11 +175,18 @@ export default function ReaderPage() {
 
       try {
         const engine = new StoryEngine(llmConfig);
+        const isDeepLayer = level >= 4;
         const { inputTokens, layer, outputTokens } =
           await engine.generateAdditionalLayer(
           currentStory,
           level,
-          (token) => setStreamingContent((prev) => prev + token)
+          isDeepLayer
+            ? undefined
+            : (token) => setStreamingContent((prev) => prev + token),
+          {
+            deepPreferences: preferences.deepExploration,
+            maxTokens: preferences.deepExploration.maxTokensPerRequest,
+          }
         );
 
         await addLayerToStory(currentStory.id, layer);
@@ -150,13 +196,20 @@ export default function ReaderPage() {
             config: llmConfig,
             storyId: currentStory.id,
             layerLevel: level,
-            mode: "layer",
+            mode: isDeepLayer ? "deep-outline" : "layer",
             inputTokens,
             outputTokens,
             inputText: currentStory.topic,
             outputText: layer.content,
           })
         );
+        if (isDeepLayer) {
+          setDeepModeNotice(
+            lang === "zh"
+              ? "深度模式先生成结构，再按需继续展开。"
+              : "Deep mode starts with structure first, then continues on demand."
+          );
+        }
       } catch (err) {
         console.error("Failed to generate layer:", err);
       } finally {
@@ -164,7 +217,7 @@ export default function ReaderPage() {
         setStreamingContent("");
       }
     },
-    [currentStory, llmConfig, switchLayer, addLayerToStory]
+    [currentStory, llmConfig, preferences.deepExploration, lang, switchLayer, addLayerToStory]
   );
 
   const handleCuriosityLink = useCallback(
@@ -219,6 +272,249 @@ export default function ReaderPage() {
       setShowExport(false);
     },
     [currentStory]
+  );
+
+  const persistDeepLayer = useCallback(
+    async (
+      story: Story,
+      layer: StoryLayer,
+      usage?: {
+        mode: "deep-outline" | "deep-chapter" | "deep-branch";
+        inputTokens: number;
+        outputTokens: number;
+      }
+    ) => {
+      await addLayerToStory(story.id, layer);
+      if (usage) {
+        await saveTokenUsage(
+          createTokenUsageRecord({
+            config: llmConfig!,
+            storyId: story.id,
+            layerLevel: layer.level,
+            mode: usage.mode,
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+            inputText: story.topic,
+            outputText: layer.content,
+          })
+        );
+      }
+
+      const nextStory = replaceStoryLayer(story, layer);
+      setCurrentStory(nextStory);
+      const todayEntries = await getTokenUsageByPeriod("day");
+      setTodayTokenTotal(
+        todayEntries.reduce((total, entry) => total + entry.totalTokens, 0)
+      );
+      return nextStory;
+    },
+    [addLayerToStory, llmConfig, setCurrentStory]
+  );
+
+  const handleContinueGaggle = useCallback(
+    async (chapterId?: string, autoContinue = false) => {
+      if (!currentStory || !llmConfig) {
+        return;
+      }
+
+      const layer =
+        currentStory.layers.find((candidate) => candidate.level === 4) ?? null;
+      if (layer?.deepExploration?.mode !== "gaggle") {
+        return;
+      }
+
+      pauseAfterCurrentStepRef.current = false;
+      let workingStory = currentStory;
+      let workingLayer = layer;
+      let targetChapterId = chapterId;
+      setDeepModeNotice("");
+
+      while (true) {
+        const deep = workingLayer.deepExploration;
+        if (deep?.mode !== "gaggle") {
+          break;
+        }
+
+        const chapter =
+          deep.chapters.find((candidate) => candidate.id === targetChapterId) ??
+          getNextPendingGaggleChapter(deep);
+        if (!chapter) {
+          setDeepModeNotice(
+            lang === "zh"
+              ? "Gaggle 全部章节都已生成完成。"
+              : "All Gaggle chapters have been generated."
+          );
+          break;
+        }
+
+        setLoadingDeepStepId(chapter.id);
+        setStreamingContent("");
+
+        try {
+          const engine = new StoryEngine(llmConfig);
+          const { layer: nextLayer, inputTokens, outputTokens } =
+            await engine.generateGaggleChapter(
+              workingStory,
+              workingLayer,
+              chapter,
+              preferences.deepExploration.maxTokensPerRequest,
+              (token) => setStreamingContent((prev) => prev + token)
+            );
+
+          workingStory = await persistDeepLayer(workingStory, nextLayer, {
+            mode: "deep-chapter",
+            inputTokens,
+            outputTokens,
+          });
+          workingLayer = nextLayer;
+        } catch (error) {
+          console.error("Failed to continue Gaggle deep dive:", error);
+          break;
+        } finally {
+          setStreamingContent("");
+          setLoadingDeepStepId(null);
+        }
+
+        targetChapterId = undefined;
+        if (!autoContinue || pauseAfterCurrentStepRef.current) {
+          break;
+        }
+      }
+    },
+    [
+      currentStory,
+      llmConfig,
+      lang,
+      persistDeepLayer,
+      preferences.deepExploration.maxTokensPerRequest,
+    ]
+  );
+
+  const handleSetGaggleAutoContinue = useCallback(
+    async (autoContinue: boolean) => {
+      if (!currentStory) {
+        return;
+      }
+
+      const layer =
+        currentStory.layers.find((candidate) => candidate.level === 4) ?? null;
+      if (!layer) {
+        return;
+      }
+
+      const nextLayer = setGaggleGenerationMode(layer, {
+        autoContinue,
+        paused: !autoContinue,
+      });
+      await updateStory(replaceStoryLayer(currentStory, nextLayer));
+      setCurrentStory(replaceStoryLayer(currentStory, nextLayer));
+    },
+    [currentStory, updateStory, setCurrentStory]
+  );
+
+  const handlePauseDeepSequence = useCallback(async () => {
+    pauseAfterCurrentStepRef.current = true;
+    if (!currentStory) {
+      return;
+    }
+
+    const layer =
+      currentStory.layers.find((candidate) => candidate.level === 4) ?? null;
+    if (!layer) {
+      return;
+    }
+
+    const nextLayer = setGaggleGenerationMode(layer, { paused: true });
+    await updateStory(replaceStoryLayer(currentStory, nextLayer));
+    setCurrentStory(replaceStoryLayer(currentStory, nextLayer));
+    setDeepModeNotice(
+      lang === "zh"
+        ? "会在当前章节结束后暂停自动续写。"
+        : "Auto-continue will pause after the current chapter."
+    );
+  }, [currentStory, updateStory, setCurrentStory, lang]);
+
+  const handleOpenVFormationBranch = useCallback(
+    async (branchId: string) => {
+      if (!currentStory || !llmConfig) {
+        return;
+      }
+
+      const layer =
+        currentStory.layers.find((candidate) => candidate.level === 5) ?? null;
+      if (!layer) {
+        return;
+      }
+
+      const branch = getVFormationBranch(layer, branchId);
+      if (!branch) {
+        return;
+      }
+
+      if (branch.content) {
+        const nextLayer = setVFormationActivePath(
+          setVFormationPaused(layer, false),
+          branch.id
+        );
+        await updateStory(replaceStoryLayer(currentStory, nextLayer));
+        setCurrentStory(replaceStoryLayer(currentStory, nextLayer));
+        return;
+      }
+
+      setLoadingDeepStepId(branch.id);
+      setStreamingContent("");
+      setDeepModeNotice("");
+
+      try {
+        const engine = new StoryEngine(llmConfig);
+        const { layer: nextLayer, inputTokens, outputTokens } =
+          await engine.generateVFormationBranch(
+            currentStory,
+            layer,
+            branch.id,
+            preferences.deepExploration.maxTokensPerRequest,
+            (token) => setStreamingContent((prev) => prev + token)
+          );
+
+        await persistDeepLayer(currentStory, nextLayer, {
+          mode: "deep-branch",
+          inputTokens,
+          outputTokens,
+        });
+      } catch (error) {
+        console.error("Failed to open V-Formation branch:", error);
+      } finally {
+        setStreamingContent("");
+        setLoadingDeepStepId(null);
+      }
+    },
+    [
+      currentStory,
+      llmConfig,
+      persistDeepLayer,
+      preferences.deepExploration.maxTokensPerRequest,
+      updateStory,
+      setCurrentStory,
+    ]
+  );
+
+  const handleNavigateVFormationPath = useCallback(
+    async (branchId?: string) => {
+      if (!currentStory) {
+        return;
+      }
+
+      const layer =
+        currentStory.layers.find((candidate) => candidate.level === 5) ?? null;
+      if (!layer) {
+        return;
+      }
+
+      const nextLayer = setVFormationActivePath(layer, branchId);
+      await updateStory(replaceStoryLayer(currentStory, nextLayer));
+      setCurrentStory(replaceStoryLayer(currentStory, nextLayer));
+    },
+    [currentStory, updateStory, setCurrentStory]
   );
 
   const handleCreateShare = useCallback(async () => {
@@ -330,9 +626,21 @@ export default function ReaderPage() {
     currentStory.layers.find((l) => l.level === currentStory.currentLayer) ??
     currentStory.layers[0];
   const explorationPath = buildStoryExplorationPath(currentStory.id, stories);
+  const activeDeepExploration = activeLayer?.deepExploration;
+  const projectedDeepTotal = activeDeepExploration?.estimate
+    ? todayTokenTotal + activeDeepExploration.estimate.projectedTotalTokens
+    : 0;
+  const shouldWarnDailyBudget =
+    Boolean(activeDeepExploration?.estimate) &&
+    projectedDeepTotal >
+      (activeDeepExploration?.estimate.dailyWarningThreshold ?? Number.MAX_SAFE_INTEGER);
+  const visibleVFormationBranches =
+    activeDeepExploration?.mode === "v-formation"
+      ? getVisibleVFormationBranches(activeDeepExploration)
+      : [];
 
   const renderedContent = renderMarkdown(
-    loadingLayer !== null && streamingContent
+    (loadingLayer !== null || loadingDeepStepId !== null) && streamingContent
       ? streamingContent
       : activeLayer?.content ?? ""
   );
@@ -583,6 +891,282 @@ export default function ReaderPage() {
           </div>
         )}
 
+      {activeDeepExploration?.mode === "gaggle" && (
+        <section className="mb-8 rounded-2xl border border-goose-200 bg-goose-50/80 p-5 dark:border-goose-800/30 dark:bg-goose-900/10">
+          <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <div className="text-sm font-sans font-semibold text-goose-700 dark:text-goose-300">
+                {lang === "zh" ? "Gaggle 深潜模式" : "Gaggle Deep Dive"}
+              </div>
+              <h2 className="mt-1 text-xl font-bold text-gray-800 dark:text-gray-100">
+                {activeDeepExploration.outlineTitle}
+              </h2>
+              <p className="mt-2 text-sm font-sans text-gray-600 dark:text-gray-300">
+                {activeDeepExploration.outlineSummary}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-sans">
+              <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
+                {lang === "zh" ? "大纲约" : "Outline ~"}{" "}
+                {activeDeepExploration.estimate.outlineTokens}
+              </span>
+              <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
+                {lang === "zh" ? "单章上限" : "Chapter cap"}{" "}
+                {activeDeepExploration.estimate.nextStepTokens}
+              </span>
+              <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
+                {lang === "zh" ? "预计总量" : "Projected"}{" "}
+                {activeDeepExploration.estimate.projectedTotalTokens}
+              </span>
+            </div>
+          </div>
+
+          {shouldWarnDailyBudget && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-sans text-amber-700 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
+              {lang === "zh"
+                ? `按当前节奏，今天的深度探索可能会超过 ${activeDeepExploration.estimate.dailyWarningThreshold.toLocaleString()} tokens。`
+                : `At the current pace, today's deep exploration may go beyond ${activeDeepExploration.estimate.dailyWarningThreshold.toLocaleString()} tokens.`}
+            </div>
+          )}
+
+          {deepModeNotice && (
+            <div className="mb-4 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+              {deepModeNotice}
+            </div>
+          )}
+
+          <div className="mb-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                void handleContinueGaggle(
+                  undefined,
+                  activeDeepExploration.autoContinue
+                )
+              }
+              disabled={Boolean(loadingDeepStepId)}
+              className="rounded-full bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loadingDeepStepId
+                ? lang === "zh"
+                  ? "正在继续..."
+                  : "Continuing..."
+                : lang === "zh"
+                ? "继续下一章"
+                : "Continue next chapter"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void handleSetGaggleAutoContinue(
+                  !activeDeepExploration.autoContinue
+                )
+              }
+              className="rounded-full border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-white dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+            >
+              {activeDeepExploration.autoContinue
+                ? lang === "zh"
+                  ? "改为手动逐章"
+                  : "Switch to manual"
+                : lang === "zh"
+                ? "开启自动续写"
+                : "Enable auto-continue"}
+            </button>
+            {activeDeepExploration.autoContinue && Boolean(loadingDeepStepId) && (
+              <button
+                type="button"
+                onClick={() => void handlePauseDeepSequence()}
+                className="rounded-full border border-amber-200 px-4 py-2 text-sm font-sans text-amber-700 transition-colors hover:bg-amber-50 dark:border-amber-800/30 dark:text-amber-300 dark:hover:bg-amber-900/20"
+              >
+                {lang === "zh" ? "当前章结束后暂停" : "Pause after current chapter"}
+              </button>
+            )}
+          </div>
+
+          <div className="grid gap-3">
+            {activeDeepExploration.chapters.map((chapter) => (
+              <article
+                key={chapter.id}
+                className="rounded-xl border border-white/70 bg-white/90 p-4 dark:border-gray-700 dark:bg-gray-800/80"
+              >
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                  <div>
+                    <div className="text-xs font-sans text-gray-500 dark:text-gray-400">
+                      {lang === "zh" ? `第 ${chapter.order} 章` : `Chapter ${chapter.order}`}
+                    </div>
+                    <div className="mt-1 font-semibold text-gray-800 dark:text-gray-100">
+                      {chapter.title}
+                    </div>
+                    <div className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                      {chapter.content?.slice(0, 140) || chapter.goal}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-sm font-sans">
+                    <span
+                      className={`rounded-full px-3 py-1 ${
+                        chapter.status === "complete"
+                          ? "bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-300"
+                          : "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                      }`}
+                    >
+                      {chapter.status === "complete"
+                        ? lang === "zh"
+                          ? "已完成"
+                          : "Done"
+                        : lang === "zh"
+                        ? "仅大纲"
+                        : "Outline only"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleContinueGaggle(chapter.id, false)
+                      }
+                      disabled={Boolean(loadingDeepStepId)}
+                      className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 transition-colors hover:bg-goose-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                    >
+                      {chapter.status === "complete"
+                        ? lang === "zh"
+                          ? "重生成本章"
+                          : "Regenerate"
+                        : lang === "zh"
+                        ? "生成本章"
+                        : "Generate"}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeDeepExploration?.mode === "v-formation" && (
+        <section className="mb-8 rounded-2xl border border-goose-200 bg-goose-50/80 p-5 dark:border-goose-800/30 dark:bg-goose-900/10">
+          <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <div className="text-sm font-sans font-semibold text-goose-700 dark:text-goose-300">
+                {lang === "zh" ? "V-Formation 兔子洞" : "V-Formation Rabbit Hole"}
+              </div>
+              <h2 className="mt-1 text-xl font-bold text-gray-800 dark:text-gray-100">
+                {activeDeepExploration.mapTitle}
+              </h2>
+              <p className="mt-2 text-sm font-sans text-gray-600 dark:text-gray-300">
+                {activeDeepExploration.mapSummary}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-sans">
+              <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
+                {lang === "zh" ? "地图约" : "Map ~"}{" "}
+                {activeDeepExploration.estimate.outlineTokens}
+              </span>
+              <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
+                {lang === "zh" ? "单支上限" : "Branch cap"}{" "}
+                {activeDeepExploration.estimate.nextStepTokens}
+              </span>
+              <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
+                {lang === "zh" ? "今日累计" : "Today"} {todayTokenTotal.toLocaleString()}
+              </span>
+            </div>
+          </div>
+
+          {shouldWarnDailyBudget && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-sans text-amber-700 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
+              {lang === "zh"
+                ? `继续分支探索后，今日总消耗可能超过 ${activeDeepExploration.estimate.dailyWarningThreshold.toLocaleString()} tokens。`
+                : `Continuing the branch exploration may push today's total beyond ${activeDeepExploration.estimate.dailyWarningThreshold.toLocaleString()} tokens.`}
+            </div>
+          )}
+
+          {deepModeNotice && (
+            <div className="mb-4 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+              {deepModeNotice}
+            </div>
+          )}
+
+          {activeDeepExploration.activePath.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-sm font-sans text-gray-600 dark:text-gray-300">
+              <button
+                type="button"
+                onClick={() => void handleNavigateVFormationPath()}
+                className="rounded-full border border-gray-200 px-3 py-1 text-gray-600 transition-colors hover:bg-white dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                {lang === "zh" ? "回到地图" : "Back to map"}
+              </button>
+              {activeDeepExploration.activePath.map((branchId) => {
+                const branch = getVFormationBranch(activeLayer, branchId);
+                if (!branch) {
+                  return null;
+                }
+                return (
+                  <button
+                    type="button"
+                    key={branch.id}
+                    onClick={() => void handleNavigateVFormationPath(branch.id)}
+                    className="rounded-full bg-white px-3 py-1 text-goose-700 dark:bg-gray-800 dark:text-goose-300"
+                  >
+                    {branch.title}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {visibleVFormationBranches.map((branch) => (
+              <article
+                key={branch.id}
+                className="rounded-xl border border-white/70 bg-white/90 p-4 dark:border-gray-700 dark:bg-gray-800/80"
+              >
+                <div className="text-xs font-sans text-gray-500 dark:text-gray-400">
+                  {branch.depth === 1
+                    ? lang === "zh"
+                      ? "一级分支"
+                      : "Top-level branch"
+                    : lang === "zh"
+                    ? `第 ${branch.depth} 层分支`
+                    : `Depth ${branch.depth}`}
+                </div>
+                <div className="mt-1 font-semibold text-gray-800 dark:text-gray-100">
+                  {branch.title}
+                </div>
+                <div className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                  {branch.question}
+                </div>
+                <div className="mt-2 text-xs font-sans text-gray-500 dark:text-gray-400">
+                  {branch.whyItMatters}
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenVFormationBranch(branch.id)}
+                    disabled={Boolean(loadingDeepStepId)}
+                    className="rounded-full bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {branch.content
+                      ? lang === "zh"
+                        ? "重新打开该分支"
+                        : "Reopen branch"
+                      : loadingDeepStepId === branch.id
+                      ? lang === "zh"
+                        ? "正在生成..."
+                        : "Generating..."
+                      : lang === "zh"
+                      ? "进入这一支"
+                      : "Enter branch"}
+                  </button>
+                  {branch.status === "complete" && (
+                    <span className="rounded-full bg-green-50 px-3 py-2 text-sm font-sans text-green-700 dark:bg-green-900/20 dark:text-green-300">
+                      {lang === "zh" ? "已展开" : "Expanded"}
+                    </span>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Story content */}
       <div
         ref={contentRef}
@@ -592,7 +1176,7 @@ export default function ReaderPage() {
       />
 
       {/* Streaming cursor */}
-      {loadingLayer !== null && streamingContent && (
+      {(loadingLayer !== null || loadingDeepStepId !== null) && streamingContent && (
         <span className="streaming-cursor" />
       )}
 

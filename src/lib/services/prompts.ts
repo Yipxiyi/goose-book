@@ -218,3 +218,243 @@ Requirements:
 Return ONLY this JSON format:
 {"links": [{"topic": "Extended topic", "linkText": "Natural language description", "relationType": "Relation type"}]}`;
 }
+
+function buildDeepSystemPrompt(lang: StoryLanguageCode): string {
+  return `你是 Goose Book 的深度探索编辑。
+
+${getLanguageInstruction(lang)}
+
+你的任务不是一次性写超长文章，而是：
+- 先搭结构，再逐步展开
+- 保持章节或分支之间清晰衔接
+- 用 Markdown 输出正文
+- 把准确性、可读性和探索欲放在同一优先级`;
+}
+
+export function buildGaggleOutlinePrompt(
+  topic: string,
+  lang: StoryLanguageCode
+): string {
+  const locale = lang.startsWith("zh") ? "zh" : "en";
+
+  if (locale === "zh") {
+    return `${buildDeepSystemPrompt(lang)}
+
+请为话题「${topic}」生成一个 Gaggle 深潜大纲。
+
+要求：
+- 必须是结构化专题，不是长文提纲的随意拆段
+- 输出 8 个章节
+- 每个章节包含 title 和 goal
+- title 要简洁
+- goal 要说明这一章要解决什么问题
+- summary 用 1-2 句话说明整条深潜路径
+
+请严格返回以下 JSON：
+{"title":"总标题","summary":"整体摘要","chapters":[{"title":"章节标题","goal":"章节目标"}]}`;
+  }
+
+  return `${buildDeepSystemPrompt(lang)}
+
+Create a Gaggle deep-dive outline for "${topic}".
+
+Requirements:
+- This is a structured topic exploration, not a stretched long essay
+- Return exactly 8 chapters
+- Each chapter must include title and goal
+- Keep titles concise
+- Use summary to explain the whole deep-dive path in 1-2 sentences
+
+Return ONLY this JSON:
+{"title":"Overall title","summary":"Overall summary","chapters":[{"title":"Chapter title","goal":"What this chapter should resolve"}]}`;
+}
+
+export function buildGaggleChapterPrompt(input: {
+  topic: string;
+  lang: StoryLanguageCode;
+  outlineTitle: string;
+  outlineSummary: string;
+  chapterTitle: string;
+  chapterGoal: string;
+  chapterOrder: number;
+  previousChapterTitles: string[];
+}): { system: string; user: string } {
+  const locale = input.lang.startsWith("zh") ? "zh" : "en";
+  const system = buildDeepSystemPrompt(input.lang);
+
+  if (locale === "zh") {
+    return {
+      system,
+      user: `请继续为话题「${input.topic}」写 Gaggle 深潜的第 ${input.chapterOrder} 章。
+
+总标题：${input.outlineTitle}
+整体路径：${input.outlineSummary}
+当前章节：${input.chapterTitle}
+章节目标：${input.chapterGoal}
+已完成章节：${input.previousChapterTitles.join("、") || "暂无"}
+
+要求：
+- 这一章独立成篇，但要自然承接前文
+- 用二级标题开头
+- 提供具体例子、类比或场景
+- 结尾要留一个自然过渡，便于进入下一章
+- 不要重复整篇总纲，不要输出目录或 JSON`,
+    };
+  }
+
+  return {
+    system,
+    user: `Continue the Gaggle deep dive for "${input.topic}" by writing chapter ${input.chapterOrder}.
+
+Overall title: ${input.outlineTitle}
+Path summary: ${input.outlineSummary}
+Current chapter: ${input.chapterTitle}
+Chapter goal: ${input.chapterGoal}
+Already completed chapters: ${input.previousChapterTitles.join(", ") || "None"}
+
+Requirements:
+- The chapter should stand on its own while connecting naturally to the earlier path
+- Start with an H2 heading
+- Use concrete examples, analogies, or scenes
+- End with a natural handoff into what comes next
+- Do not repeat the full outline and do not output JSON`,
+  };
+}
+
+export function buildVFormationMapPrompt(
+  topic: string,
+  lang: StoryLanguageCode
+): string {
+  const locale = lang.startsWith("zh") ? "zh" : "en";
+
+  if (locale === "zh") {
+    return `${buildDeepSystemPrompt(lang)}
+
+请为话题「${topic}」生成 V-Formation 兔子洞探索地图。
+
+要求：
+- 先给出 mapTitle 和 mapSummary
+- 再给出 5 个一级分支
+- 每个分支必须包含 title、question、whyItMatters
+- 分支要覆盖不同角度，避免同义重复
+- 重点是帮助用户决定先钻哪条线，而不是直接写正文
+
+请严格返回以下 JSON：
+{"title":"地图标题","summary":"地图摘要","branches":[{"title":"分支标题","question":"这一支要追问什么","whyItMatters":"为什么值得继续"}]}`;
+  }
+
+  return `${buildDeepSystemPrompt(lang)}
+
+Generate a V-Formation rabbit-hole exploration map for "${topic}".
+
+Requirements:
+- Return mapTitle and mapSummary first
+- Then return 5 top-level branches
+- Each branch must include title, question, and whyItMatters
+- Cover meaningfully different angles, not synonyms
+- The goal is to help the reader choose where to dig next, not to write the long-form content yet
+
+Return ONLY this JSON:
+{"title":"Map title","summary":"Map summary","branches":[{"title":"Branch title","question":"What this branch asks","whyItMatters":"Why this path is worth taking"}]}`;
+}
+
+export function buildVFormationBranchPrompt(input: {
+  topic: string;
+  lang: StoryLanguageCode;
+  mapTitle: string;
+  mapSummary: string;
+  branchTitle: string;
+  branchQuestion: string;
+  whyItMatters: string;
+  activePathTitles: string[];
+}): { system: string; user: string } {
+  const locale = input.lang.startsWith("zh") ? "zh" : "en";
+  const system = buildDeepSystemPrompt(input.lang);
+
+  if (locale === "zh") {
+    return {
+      system,
+      user: `请为话题「${input.topic}」写 V-Formation 分支正文。
+
+地图标题：${input.mapTitle}
+地图摘要：${input.mapSummary}
+当前分支：${input.branchTitle}
+核心问题：${input.branchQuestion}
+为什么值得：${input.whyItMatters}
+当前路径：${input.activePathTitles.join(" → ") || "根节点"}
+
+要求：
+- 用二级标题开头
+- 这一支要像独立探险，但和总地图保持一致
+- 用场景、机制、例子把这个分支讲透
+- 结尾自然打开下一层深入空间
+- 不输出 JSON`,
+    };
+  }
+
+  return {
+    system,
+    user: `Write the body for a V-Formation branch about "${input.topic}".
+
+Map title: ${input.mapTitle}
+Map summary: ${input.mapSummary}
+Current branch: ${input.branchTitle}
+Core question: ${input.branchQuestion}
+Why it matters: ${input.whyItMatters}
+Current path: ${input.activePathTitles.join(" -> ") || "Root"}
+
+Requirements:
+- Start with an H2 heading
+- Make this branch feel like a self-contained expedition while staying consistent with the overall map
+- Use scenes, mechanisms, and examples to really unpack the branch
+- End by naturally opening room for another deeper split
+- Do not output JSON`,
+  };
+}
+
+export function buildVFormationChildrenPrompt(input: {
+  topic: string;
+  lang: StoryLanguageCode;
+  branchTitle: string;
+  branchQuestion: string;
+  branchContent: string;
+}): string {
+  const locale = input.lang.startsWith("zh") ? "zh" : "en";
+
+  if (locale === "zh") {
+    return `${buildDeepSystemPrompt(input.lang)}
+
+基于话题「${input.topic}」的 V-Formation 分支内容，请生成 2-3 个下一层子分支。
+
+当前分支：${input.branchTitle}
+当前问题：${input.branchQuestion}
+当前内容摘要：
+${input.branchContent.slice(0, 1600)}
+
+要求：
+- 子分支要真正往下分叉，而不是重复父分支
+- 每个子分支包含 title、question、whyItMatters
+- 标题要简洁，问题要具体
+
+请严格返回以下 JSON：
+{"branches":[{"title":"子分支标题","question":"子分支问题","whyItMatters":"继续深入的价值"}]}`;
+  }
+
+  return `${buildDeepSystemPrompt(input.lang)}
+
+Based on this V-Formation branch, generate 2-3 next-level child branches.
+
+Current topic: ${input.topic}
+Current branch: ${input.branchTitle}
+Current question: ${input.branchQuestion}
+Current content summary:
+${input.branchContent.slice(0, 1600)}
+
+Requirements:
+- Child branches should genuinely branch downward, not repeat the parent
+- Each child branch must include title, question, and whyItMatters
+- Keep titles concise and questions concrete
+
+Return ONLY this JSON:
+{"branches":[{"title":"Child branch title","question":"Child branch question","whyItMatters":"Why this split is worth exploring"}]}`;
+}

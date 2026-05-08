@@ -5,3 +5,4 @@ export * from "./tokenUsage";
 export * from "./prompts";
 export * from "./dailyCuriosity";
 export * from "./knowledgeGraph";
+export * from "./deepExploration";

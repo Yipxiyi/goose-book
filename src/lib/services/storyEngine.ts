@@ -1,5 +1,6 @@
 import { v4 as uuid } from "uuid";
 import type {
+  GaggleChapter,
   Story,
   StoryLayer,
   CuriosityLink,
@@ -15,8 +16,21 @@ import {
   buildStoryPrompt,
   buildComplexityAssessmentPrompt,
   buildCuriosityLinksPrompt,
+  buildGaggleOutlinePrompt,
+  buildGaggleChapterPrompt,
+  buildVFormationMapPrompt,
+  buildVFormationBranchPrompt,
+  buildVFormationChildrenPrompt,
 } from "./prompts";
 import type { LLMConfig } from "@/types";
+import {
+  createGaggleLayer,
+  createVFormationLayer,
+  getVisibleVFormationBranches,
+  getVFormationBranch,
+  updateGaggleChapter,
+  updateVFormationBranch,
+} from "./deepExploration";
 
 interface ComplexityResult {
   suggestedLayer: number;
@@ -28,6 +42,33 @@ interface CuriosityLinksResult {
     topic: string;
     linkText: string;
     relationType: string;
+  }>;
+}
+
+interface GaggleOutlineResult {
+  title?: string;
+  summary?: string;
+  chapters?: Array<{
+    title?: string;
+    goal?: string;
+  }>;
+}
+
+interface VFormationMapResult {
+  title?: string;
+  summary?: string;
+  branches?: Array<{
+    title?: string;
+    question?: string;
+    whyItMatters?: string;
+  }>;
+}
+
+interface VFormationChildrenResult {
+  branches?: Array<{
+    title?: string;
+    question?: string;
+    whyItMatters?: string;
   }>;
 }
 
@@ -141,7 +182,8 @@ export class StoryEngine {
       sourceTitle?: string;
       sourceUrl?: string;
     },
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
+    maxTokens?: number
   ): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
     const { system, user } = buildStoryPrompt(
       topic,
@@ -156,7 +198,7 @@ export class StoryEngine {
       return new Promise((resolve, reject) => {
         this.llmService.stream(
           user,
-          undefined,
+          maxTokens,
           {
             onToken,
             onComplete: (response) => {
@@ -174,7 +216,7 @@ export class StoryEngine {
       });
     }
 
-    const response = await this.llmService.generate(user, undefined, system);
+    const response = await this.llmService.generate(user, maxTokens, system);
     return {
       content: response.content,
       inputTokens: response.inputTokens,
@@ -240,6 +282,233 @@ export class StoryEngine {
     return {
       storyContent,
       takeaway: takeawayMatch?.[1],
+    };
+  }
+
+  async generateGaggleLayer(
+    story: Story,
+    deepPreferences: {
+      autoContinue: boolean;
+      dailyTokenWarning: number;
+      lowCostMode: boolean;
+      maxTokensPerRequest: number;
+    }
+  ): Promise<{
+    layer: StoryLayer;
+    inputTokens: number;
+    outputTokens: number;
+  }> {
+    const prompt = buildGaggleOutlinePrompt(story.topic, story.language);
+    try {
+      const { data, response } =
+        await this.llmService.parseWithMetadata<GaggleOutlineResult>(prompt);
+      return {
+        layer: createGaggleLayer(story, deepPreferences, data),
+        inputTokens: response.inputTokens,
+        outputTokens: response.outputTokens,
+      };
+    } catch {
+      return {
+        layer: createGaggleLayer(story, deepPreferences),
+        inputTokens: 0,
+        outputTokens: 0,
+      };
+    }
+  }
+
+  async generateGaggleChapter(
+    story: Story,
+    layer: StoryLayer,
+    chapter: GaggleChapter,
+    maxTokens: number,
+    onToken?: (token: string) => void
+  ): Promise<{
+    layer: StoryLayer;
+    inputTokens: number;
+    outputTokens: number;
+  }> {
+    const deep = layer.deepExploration;
+    if (deep?.mode !== "gaggle") {
+      throw new Error("Gaggle chapter requested from a non-gaggle layer.");
+    }
+
+    const previousChapterTitles = deep.chapters
+      .filter((candidate) => candidate.order < chapter.order)
+      .filter((candidate) => candidate.status === "complete")
+      .map((candidate) => candidate.title);
+    const { system, user } = buildGaggleChapterPrompt({
+      topic: story.topic,
+      lang: story.language,
+      outlineTitle: deep.outlineTitle,
+      outlineSummary: deep.outlineSummary,
+      chapterTitle: chapter.title,
+      chapterGoal: chapter.goal,
+      chapterOrder: chapter.order,
+      previousChapterTitles,
+    });
+
+    const response = onToken
+      ? await new Promise<LLMResponse>((resolve, reject) => {
+          this.llmService.stream(
+            user,
+            maxTokens,
+            {
+              onToken,
+              onComplete: resolve,
+              onError: reject,
+            },
+            system
+          );
+        })
+      : await this.llmService.generate(user, maxTokens, system);
+
+    return {
+      layer: updateGaggleChapter(layer, chapter.id, response.content),
+      inputTokens: response.inputTokens,
+      outputTokens: response.outputTokens,
+    };
+  }
+
+  async generateVFormationLayer(
+    story: Story,
+    deepPreferences: {
+      autoContinue: boolean;
+      dailyTokenWarning: number;
+      lowCostMode: boolean;
+      maxTokensPerRequest: number;
+    }
+  ): Promise<{
+    layer: StoryLayer;
+    inputTokens: number;
+    outputTokens: number;
+  }> {
+    const prompt = buildVFormationMapPrompt(story.topic, story.language);
+    try {
+      const { data, response } =
+        await this.llmService.parseWithMetadata<VFormationMapResult>(prompt);
+      return {
+        layer: createVFormationLayer(story, deepPreferences, data),
+        inputTokens: response.inputTokens,
+        outputTokens: response.outputTokens,
+      };
+    } catch {
+      return {
+        layer: createVFormationLayer(story, deepPreferences),
+        inputTokens: 0,
+        outputTokens: 0,
+      };
+    }
+  }
+
+  private async generateVFormationChildren(
+    story: Story,
+    layer: StoryLayer,
+    branchId: string,
+    content: string
+  ): Promise<
+    Array<{
+      title: string;
+      question: string;
+      whyItMatters: string;
+    }>
+  > {
+    const branch = getVFormationBranch(layer, branchId);
+    if (!branch) {
+      return [];
+    }
+
+    const prompt = buildVFormationChildrenPrompt({
+      topic: story.topic,
+      lang: story.language,
+      branchTitle: branch.title,
+      branchQuestion: branch.question,
+      branchContent: content,
+    });
+
+    try {
+      const { data } =
+        await this.llmService.parseWithMetadata<VFormationChildrenResult>(prompt);
+      return (
+        data.branches
+          ?.filter(
+            (candidate) =>
+              Boolean(candidate.title?.trim()) &&
+              Boolean(candidate.question?.trim()) &&
+              Boolean(candidate.whyItMatters?.trim())
+          )
+          .map((candidate) => ({
+            title: candidate.title!.trim(),
+            question: candidate.question!.trim(),
+            whyItMatters: candidate.whyItMatters!.trim(),
+          })) ?? []
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  async generateVFormationBranch(
+    story: Story,
+    layer: StoryLayer,
+    branchId: string,
+    maxTokens: number,
+    onToken?: (token: string) => void
+  ): Promise<{
+    layer: StoryLayer;
+    inputTokens: number;
+    outputTokens: number;
+  }> {
+    const deep = layer.deepExploration;
+    const branch = getVFormationBranch(layer, branchId);
+    if (deep?.mode !== "v-formation" || !branch) {
+      throw new Error("V-Formation branch requested from an invalid layer.");
+    }
+
+    const activePathTitles = deep.activePath
+      .map((id) => getVFormationBranch(layer, id)?.title)
+      .filter((title): title is string => Boolean(title));
+    const { system, user } = buildVFormationBranchPrompt({
+      topic: story.topic,
+      lang: story.language,
+      mapTitle: deep.mapTitle,
+      mapSummary: deep.mapSummary,
+      branchTitle: branch.title,
+      branchQuestion: branch.question,
+      whyItMatters: branch.whyItMatters,
+      activePathTitles,
+    });
+
+    const response = onToken
+      ? await new Promise<LLMResponse>((resolve, reject) => {
+          this.llmService.stream(
+            user,
+            maxTokens,
+            {
+              onToken,
+              onComplete: resolve,
+              onError: reject,
+            },
+            system
+          );
+        })
+      : await this.llmService.generate(user, maxTokens, system);
+
+    const childBranches = await this.generateVFormationChildren(
+      story,
+      layer,
+      branchId,
+      response.content
+    );
+
+    return {
+      layer: updateVFormationBranch(
+        layer,
+        branchId,
+        response.content,
+        childBranches
+      ),
+      inputTokens: response.inputTokens,
+      outputTokens: response.outputTokens,
     };
   }
 
@@ -371,13 +640,38 @@ export class StoryEngine {
   async generateAdditionalLayer(
     story: Story,
     targetLevel: number,
-    onToken?: (token: string) => void
+    onToken?: (token: string) => void,
+    options?: {
+      deepPreferences?: {
+        autoContinue: boolean;
+        dailyTokenWarning: number;
+        lowCostMode: boolean;
+        maxTokensPerRequest: number;
+      };
+      maxTokens?: number;
+    }
   ): Promise<{
     layer: StoryLayer;
     inputTokens: number;
     outputTokens: number;
   }> {
     const layerConfig = LAYERS.find((l) => l.level === targetLevel) ?? LAYERS[0];
+    if (layerConfig.code === "Gaggle") {
+      if (!options?.deepPreferences) {
+        throw new Error("Deep exploration preferences are required for Gaggle.");
+      }
+      return this.generateGaggleLayer(story, options.deepPreferences);
+    }
+
+    if (layerConfig.code === "V-Formation") {
+      if (!options?.deepPreferences) {
+        throw new Error(
+          "Deep exploration preferences are required for V-Formation."
+        );
+      }
+      return this.generateVFormationLayer(story, options.deepPreferences);
+    }
+
     const style = story.narrativeStyle;
 
     const { content, inputTokens, outputTokens } = await this.generateLayer(
@@ -395,7 +689,8 @@ export class StoryEngine {
         sourceTitle: story.sourceTitle,
         sourceUrl: story.sourceUrl,
       },
-      onToken
+      onToken,
+      options?.maxTokens
     );
 
     const { storyContent, takeaway } = this.parseStoryContent(content);

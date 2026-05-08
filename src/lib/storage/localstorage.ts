@@ -1,6 +1,7 @@
 import { v4 as uuid } from "uuid";
 import type {
   ApiProfile,
+  DeepExplorationPreferences,
   Language,
   LLMConfig,
   NarrativeStyle,
@@ -17,6 +18,13 @@ const KEYS = {
   ENCRYPTION_KEY: "goose-book-enc-key",
 } as const;
 
+const DEFAULT_DEEP_EXPLORATION_PREFERENCES: DeepExplorationPreferences = {
+  lowCostMode: true,
+  autoContinue: false,
+  maxTokensPerRequest: 2200,
+  dailyTokenWarning: 12000,
+};
+
 const DEFAULT_PREFERENCES: UserPreferences = {
   id: "default",
   uiLanguage: "zh",
@@ -28,6 +36,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   theme: "system",
   totalStoriesRead: 0,
   totalTimeSpent: 0,
+  deepExploration: DEFAULT_DEEP_EXPLORATION_PREFERENCES,
 };
 
 interface EncryptedData {
@@ -58,6 +67,36 @@ function normalizeStoryLanguagePreference(
   return uiLanguage === "zh" ? "zh-CN" : "en";
 }
 
+function normalizeDeepExplorationPreferences(
+  value: unknown
+): DeepExplorationPreferences {
+  if (!value || typeof value !== "object") {
+    return DEFAULT_DEEP_EXPLORATION_PREFERENCES;
+  }
+
+  const parsed = value as Partial<DeepExplorationPreferences>;
+  return {
+    lowCostMode:
+      typeof parsed.lowCostMode === "boolean"
+        ? parsed.lowCostMode
+        : DEFAULT_DEEP_EXPLORATION_PREFERENCES.lowCostMode,
+    autoContinue:
+      typeof parsed.autoContinue === "boolean"
+        ? parsed.autoContinue
+        : DEFAULT_DEEP_EXPLORATION_PREFERENCES.autoContinue,
+    maxTokensPerRequest:
+      typeof parsed.maxTokensPerRequest === "number" &&
+      Number.isFinite(parsed.maxTokensPerRequest)
+        ? parsed.maxTokensPerRequest
+        : DEFAULT_DEEP_EXPLORATION_PREFERENCES.maxTokensPerRequest,
+    dailyTokenWarning:
+      typeof parsed.dailyTokenWarning === "number" &&
+      Number.isFinite(parsed.dailyTokenWarning)
+        ? parsed.dailyTokenWarning
+        : DEFAULT_DEEP_EXPLORATION_PREFERENCES.dailyTokenWarning,
+  };
+}
+
 function normalizePreferences(raw: unknown): UserPreferences {
   if (!raw || typeof raw !== "object") {
     return DEFAULT_PREFERENCES;
@@ -72,6 +111,9 @@ function normalizePreferences(raw: unknown): UserPreferences {
     ...DEFAULT_PREFERENCES,
     ...parsed,
     uiLanguage,
+    deepExploration: normalizeDeepExplorationPreferences(
+      parsed.deepExploration
+    ),
     storyLanguagePreference: normalizeStoryLanguagePreference(
       parsed.storyLanguagePreference ?? parsed.storyLanguage,
       uiLanguage

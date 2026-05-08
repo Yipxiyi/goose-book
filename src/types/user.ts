@@ -10,6 +10,13 @@ export type Theme = "light" | "dark" | "system";
 export type StorageMode = "indexeddb" | "localstorage" | "memory";
 export type ApiTestStatus = "success" | "failed";
 
+export interface DeepExplorationPreferences {
+  lowCostMode: boolean;
+  autoContinue: boolean;
+  maxTokensPerRequest: number;
+  dailyTokenWarning: number;
+}
+
 export interface UserPreferences {
   id: string;
   uiLanguage: Language;
@@ -22,6 +29,7 @@ export interface UserPreferences {
   theme: Theme;
   totalStoriesRead: number;
   totalTimeSpent: number;
+  deepExploration: DeepExplorationPreferences;
 }
 
 export interface LLMConfig {

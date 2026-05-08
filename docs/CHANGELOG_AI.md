@@ -388,3 +388,47 @@
 #### Remaining Work
 
 - 暂停在 `v0.4.0`，不继续推进 `v0.5.0`
+
+---
+
+### 2026-05-08 - v0.5.0 Deep Exploration
+
+#### Summary
+
+完成 Goose Book `v0.5.0` 的深度探索重构：将 `Gaggle` 从单篇长文升级为“先大纲、再逐章展开”的结构化深潜，将 `V-Formation` 从一次性超长生成改为“先探索地图、再按分支深入”的兔子洞模式；同时补齐深度模式的 token 成本提示、暂停/继续控制、Reader 交互面板、设置页偏好项，以及把已访问的 `V-Formation` 分支接入知识图谱。
+
+#### Changed Files
+
+- `package.json` / `package-lock.json` — 版本升级到 `0.5.0`
+- `src/types/story.ts` — 新增深度探索数据结构、章节/分支模型与深度生成 mode
+- `src/types/user.ts` — 新增深度探索偏好配置
+- `src/lib/storage/localstorage.ts` — 为深度探索偏好增加默认值与旧设置迁移
+- `src/lib/stores/preferencesStore.ts` — 新增深度探索偏好状态与更新 action
+- `src/lib/services/prompts.ts` — 新增 Gaggle 大纲、章节、V-Formation 地图、分支、子分支 Prompt
+- `src/lib/services/deepExploration.ts` — 新增深度探索纯逻辑服务，负责结构创建、章节/分支推进、路径切换与图谱提取
+- `src/lib/services/storyEngine.ts` — 新增深度模式生成流程，支持 outline-first / branch-map-first
+- `src/lib/services/tokenUsage.ts` — 新增 deep-mode Token 汇总视图
+- `src/lib/services/knowledgeGraph.ts` — 将已访问的 V-Formation 分支写入知识图谱节点/边
+- `src/lib/services/index.ts` — 导出深度探索服务
+- `src/app/reader/page.tsx` — 新增深度模式面板、章节继续/重生成、分支进入/返回、预算提醒与暂停控制
+- `src/app/settings/page.tsx` — 新增深度探索偏好设置与深度模式 Token 汇总卡片
+- `tests/unit/deepExploration.test.ts` — 新增深度探索纯逻辑测试
+
+#### Key Decisions
+
+- 不把 `Gaggle` / `V-Formation` 继续做成“更长的正文”，而是统一改为结构优先、按需展开的深度阅读模型
+- 深度模式状态直接附着在 `StoryLayer` 上，而不是另起平行存储体系，保证 Reader、导出、Journey 和图谱读的是同一份源数据
+- `Gaggle` 采用固定 8 章框架 + LLM 自定义章标题/目标的混合方案，既符合 spec，也避免 outline 漂散
+- `V-Formation` 先生成一级地图，再由单支正文反推 2-3 个子分支，避免初次进入时一次性消耗大量 token
+- 深度模式 token 控制以“Reader 前置提醒 + Settings 全局偏好 + 记录级统计”三层收口，而不是把成本感知藏进实现细节
+- 已访问的 `V-Formation` 分支会回流进知识图谱，保持 0.4.0 Journey 与 0.5.0 Deep Exploration 的状态连续性
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`
+
+#### Remaining Work
+
+- 进入 `v0.6.0` 前，先完成计划中的导出能力架构检查点，确认标准 EPUB / 增强 PDF 的实现路径与依赖边界

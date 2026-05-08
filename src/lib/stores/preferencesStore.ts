@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type {
   ApiProfile,
+  DeepExplorationPreferences,
   Language,
   LLMConfig,
   NarrativeStyle,
@@ -57,6 +58,9 @@ interface PreferencesState {
   setNarrativeStylePreference: (style?: NarrativeStyle) => void;
   setPreferredDepth: (depth: number) => void;
   setTheme: (theme: Theme) => void;
+  setDeepExplorationPreferences: (
+    preferences: Partial<DeepExplorationPreferences>
+  ) => void;
   saveLLMConfigAction: (config: LLMConfig) => Promise<void>;
   upsertApiProfileAction: (
     profile: Omit<ApiProfile, "createdAt" | "updatedAt">
@@ -88,6 +92,12 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   theme: "system",
   totalStoriesRead: 0,
   totalTimeSpent: 0,
+  deepExploration: {
+    lowCostMode: true,
+    autoContinue: false,
+    maxTokensPerRequest: 2200,
+    dailyTokenWarning: 12000,
+  },
 };
 
 function syncRuntimeState(
@@ -201,6 +211,20 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       preferences: { ...state.preferences, theme },
     }));
     applyTheme(theme);
+  },
+
+  setDeepExplorationPreferences: (deepExploration) => {
+    const next = {
+      ...get().preferences.deepExploration,
+      ...deepExploration,
+    };
+    savePreferences({ deepExploration: next });
+    set((state) => ({
+      preferences: {
+        ...state.preferences,
+        deepExploration: next,
+      },
+    }));
   },
 
   saveLLMConfigAction: async (config) => {

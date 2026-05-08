@@ -44,6 +44,69 @@ export type StoryFeedbackKind =
   | "style-mismatch";
 
 export type LayerCode = "Egg" | "Gosling" | "Goose" | "Gaggle" | "V-Formation";
+export type DeepGenerationMode = "story" | "layer" | "deep-outline" | "deep-chapter" | "deep-branch";
+export type DeepExplorationMode = "gaggle" | "v-formation";
+export type DeepExplorationStatus = "idle" | "ready" | "complete";
+
+export interface DeepExplorationEstimate {
+  outlineTokens: number;
+  nextStepTokens: number;
+  projectedTotalTokens: number;
+  dailyWarningThreshold: number;
+}
+
+export interface GaggleChapter {
+  id: string;
+  title: string;
+  goal: string;
+  order: number;
+  status: "pending" | "complete";
+  content?: string;
+  generatedAt?: string;
+}
+
+export interface GaggleDeepExploration {
+  mode: "gaggle";
+  status: DeepExplorationStatus;
+  outlineTitle: string;
+  outlineSummary: string;
+  chapters: GaggleChapter[];
+  currentChapterId?: string;
+  autoContinue: boolean;
+  paused: boolean;
+  estimate: DeepExplorationEstimate;
+  updatedAt: string;
+}
+
+export interface VFormationBranch {
+  id: string;
+  parentId?: string;
+  title: string;
+  question: string;
+  whyItMatters: string;
+  depth: number;
+  status: "map" | "complete";
+  content?: string;
+  childBranchIds: string[];
+  generatedAt?: string;
+}
+
+export interface VFormationDeepExploration {
+  mode: "v-formation";
+  status: DeepExplorationStatus;
+  mapTitle: string;
+  mapSummary: string;
+  branches: VFormationBranch[];
+  activePath: string[];
+  visitedBranchIds: string[];
+  paused: boolean;
+  estimate: DeepExplorationEstimate;
+  updatedAt: string;
+}
+
+export type DeepExplorationData =
+  | GaggleDeepExploration
+  | VFormationDeepExploration;
 
 export interface Story {
   id: string;
@@ -83,6 +146,7 @@ export interface StoryLayer {
   content: string;
   readTime: number;
   keyTakeaway?: string;
+  deepExploration?: DeepExplorationData;
 }
 
 export interface CuriosityLink {
@@ -242,7 +306,7 @@ export interface TokenUsageRecord extends TokenUsage {
   id?: number;
   storyId?: string;
   layerLevel?: number;
-  mode: "story" | "layer";
+  mode: DeepGenerationMode;
 }
 
 export interface TokenUsageSummary {

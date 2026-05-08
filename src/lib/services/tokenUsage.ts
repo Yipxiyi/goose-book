@@ -1,10 +1,10 @@
-import type { LLMConfig, TokenUsageRecord } from "@/types";
+import type { DeepGenerationMode, LLMConfig, TokenUsageRecord } from "@/types";
 
 interface CreateTokenUsageRecordInput {
   config: LLMConfig;
   storyId?: string;
   layerLevel?: number;
-  mode: "story" | "layer";
+  mode: DeepGenerationMode;
   inputTokens?: number;
   outputTokens?: number;
   inputText?: string;
@@ -16,6 +16,7 @@ export interface TokenUsageSummaryView {
   today: TokenUsageSummaryBucket;
   month: TokenUsageSummaryBucket;
   total: TokenUsageSummaryBucket;
+  deepMode: TokenUsageSummaryBucket;
 }
 
 export interface TokenUsageSummaryBucket {
@@ -111,11 +112,15 @@ export function summarizeTokenUsage(
   const month = sorted.filter(
     (record) => new Date(record.createdAt).getTime() >= monthStart.getTime()
   );
+  const deepMode = sorted.filter((record) =>
+    ["deep-outline", "deep-chapter", "deep-branch"].includes(record.mode)
+  );
 
   return {
     currentRequest: sorted.at(-1) ?? null,
     today: makeBucket(today),
     month: makeBucket(month),
     total: makeBucket(sorted),
+    deepMode: makeBucket(deepMode),
   };
 }

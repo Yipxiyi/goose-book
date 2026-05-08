@@ -1,6 +1,7 @@
 import { v4 as uuid } from "uuid";
 import { CURATED_TOPIC_SEEDS } from "@/constants";
 import { inferTopicTags } from "@/lib/services/dailyCuriosity";
+import { collectVFormationGraphTopics } from "@/lib/services/deepExploration";
 import type {
   CuriosityJournalEntry,
   KnowledgeEdge,
@@ -267,6 +268,26 @@ export function buildKnowledgeGraph(
         summary: link.linkText,
       });
       upsertEdge(edgeMap, storyId, targetId, "curiosity-link", createdAt);
+    }
+
+    const deepTopics = collectVFormationGraphTopics(story);
+    for (const topic of deepTopics) {
+      upsertNode(nodeMap, {
+        id: topic.id,
+        type: "topic",
+        label: topic.label,
+        weight: 1,
+        storyIds: [story.id],
+        createdAt,
+        updatedAt,
+      });
+      upsertEdge(
+        edgeMap,
+        topic.parentId ?? storyId,
+        topic.id,
+        "manual-related",
+        createdAt
+      );
     }
   }
 
