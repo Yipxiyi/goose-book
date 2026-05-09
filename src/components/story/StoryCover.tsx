@@ -11,6 +11,12 @@ interface StoryCoverProps {
 export function StoryCover({ story, compact = false }: StoryCoverProps) {
   const cover = story.cover ?? generateStoryCover(story);
   const [primary, secondary, accent] = cover.palette;
+  const surfaceGradient = [
+    `linear-gradient(158deg, ${primary} 0%, ${secondary} 48%, ${accent} 100%)`,
+    "linear-gradient(22deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0) 42%)",
+    "radial-gradient(ellipse at 18% 8%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0) 46%)",
+    "radial-gradient(ellipse at 82% 92%, rgba(47,43,40,0.22) 0%, rgba(47,43,40,0) 52%)",
+  ].join(", ");
   const title =
     story.title.length > 42 ? `${story.title.slice(0, 39)}...` : story.title;
 
@@ -20,10 +26,10 @@ export function StoryCover({ story, compact = false }: StoryCoverProps) {
         compact ? "aspect-[3/4]" : "aspect-[4/5]"
       }`}
       style={{
-        background: `linear-gradient(145deg, ${primary} 0%, ${secondary} 58%, ${accent} 130%)`,
+        background: surfaceGradient,
       }}
     >
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.24),rgba(255,255,255,0)_38%,rgba(47,43,40,0.18))]" />
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.18),rgba(255,255,255,0)_34%,rgba(47,43,40,0.24))]" />
       <div
         className={`absolute inset-x-4 ${
           cover.titleLayout === "center"
@@ -33,7 +39,7 @@ export function StoryCover({ story, compact = false }: StoryCoverProps) {
             : "bottom-5"
         }`}
       >
-        <div className="text-balance text-center font-sans text-sm font-black leading-tight text-white drop-shadow-[0_2px_8px_rgba(47,43,40,0.32)]">
+        <div className="mx-auto max-w-[82%] text-balance text-center font-sans text-sm font-black leading-[1.05] text-white drop-shadow-[0_3px_10px_rgba(47,43,40,0.38)]">
           {title}
         </div>
       </div>

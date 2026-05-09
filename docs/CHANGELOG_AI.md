@@ -613,3 +613,29 @@
 - `npm run lint`
 - `npm run build`
 - 本地浏览器逐项验收（待完成）
+
+---
+
+### 2026-05-09 - Official Supabase Sync Follow-up
+
+#### Summary
+
+继续完善 Goose Book 官方可选云同步：补齐 Supabase RLS 迁移与环境说明，新增右上角个人中心入口，修复设置页默认 Tab、Token 统计读取、主题设置位置和故事语言选择控件一致性，并进一步优化书封面渐变风格。
+
+#### Changed Files
+
+- `.env.example` / `docs/SUPABASE_SYNC.md` — 记录官方 Supabase URL / publishable key、Auth redirect、RLS 与隐私边界
+- `supabase/goose_book_sync.sql` / `supabase/migrations/202605090001_goose_book_official_sync.sql` — 创建 `public.user_snapshots`，启用 RLS，授权 authenticated 用户读写自己的快照
+- `src/lib/storage/indexeddb.ts` — 升级 IndexedDB migration，补建旧库缺失索引，修复设置页 Token 聚合长期显示 0 的根因
+- `src/components/layout/Navigation.tsx` — 移除主题切换按钮，加入个人中心入口并显示本地 / 云同步状态
+- `src/app/settings/page.tsx` — 默认打开通用 Tab，将主题设置放入通用页，统一故事语言下拉样式，支持通过个人中心入口直达同步区，修正 Magic Link 回调参数
+- `src/components/layout/ClientLayout.tsx` / `public/sw.js` — 开发环境注销旧 service worker，线上缓存升级到 v0.8.0，并让 Next 静态资源优先走网络，避免旧前端 chunk 覆盖新版本
+- `src/components/story/StoryCover.tsx` — 使用更柔和的多层渐变封面，不再依赖图案或标题背景框
+- `docs/PRD.md` / `docs/SPEC.md` / `docs/ARCHITECTURE.md` — 同步可选官方云同步的产品与架构约束
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`
+- 本地浏览器逐项验收：桌面与移动宽度下确认右上角个人中心入口、设置页默认通用 Tab、通用页主题入口、故事语言下拉样式、同步区官方云同步文案与无自填 Supabase 配置项

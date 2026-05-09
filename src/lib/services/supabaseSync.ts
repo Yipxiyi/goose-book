@@ -9,6 +9,7 @@ import type {
   NarrativeStylePreset,
   SyncProviderConfig,
   SyncedApiProfileMetadata,
+  TokenUsageRecord,
   UserPreferences,
 } from "@/types";
 import { exportAppData, importAppData } from "@/lib/storage";
@@ -115,6 +116,17 @@ function mergeSettingsProfiles(
   }
 
   return merged.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+}
+
+function getTokenUsageMergeKey(record: TokenUsageRecord): string {
+  return [
+    record.storyId ?? "global",
+    record.layerLevel ?? "none",
+    record.mode,
+    record.model,
+    record.createdAt,
+    record.totalTokens,
+  ].join(":");
 }
 
 export function createSupabaseSyncClient(config: SyncProviderConfig): SupabaseClient {
@@ -273,9 +285,12 @@ export async function mergeRemoteSnapshotIntoLocal(
       (entry) => entry.storyId,
       (entry) => entry.visitedAt
     ),
-    tokenUsage: [...localAppData.tokenUsage, ...snapshot.appData.tokenUsage].sort(
-      (left, right) => left.createdAt.localeCompare(right.createdAt)
-    ),
+    tokenUsage: mergeByKey(
+      localAppData.tokenUsage,
+      snapshot.appData.tokenUsage,
+      getTokenUsageMergeKey,
+      (entry) => entry.createdAt
+    ).sort((left, right) => left.createdAt.localeCompare(right.createdAt)),
     journal: mergeByKey(
       localAppData.journal,
       snapshot.appData.journal,

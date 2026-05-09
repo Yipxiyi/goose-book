@@ -175,6 +175,7 @@ interface TokenUsageEntry {
 | 用户偏好 | LocalStorage `goose-book-preferences` | JSON |
 | LLM配置 | LocalStorage `goose-book-llm-config` | AES-GCM 加密 |
 | 加密密钥 | LocalStorage `goose-book-enc-key` | Base64 |
+| 云同步快照 | Supabase `public.user_snapshots` | 可选登录后启用，RLS 限制为用户自己的行 |
 
 ## Edge Cases
 
@@ -184,6 +185,7 @@ interface TokenUsageEntry {
 4. **层级已存在**: 直接切换，不重新生成
 5. **LocalStorage 不可用**: SSR 时返回默认值
 6. **IndexedDB 不可用**: TBD — 当前未处理降级
+7. **云同步未登录**: 保持本地模式，不阻塞阅读、生成或设置
 
 ## Implementation Rules
 

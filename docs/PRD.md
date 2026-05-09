@@ -40,6 +40,7 @@ Goose Book 是一款基于 LLM 的知识故事化 Web 应用。核心理念：�
 - [x] Token 用量追踪
 - [x] 导出 (EPUB/PDF/Markdown)
 - [x] 键盘快捷键 (1-5 切换层级, S 收藏, E 导出)
+- [x] 可选官方云同步 (Supabase Auth + Database)
 
 ### Out of Scope (后续阶段)
 
@@ -49,7 +50,6 @@ Goose Book 是一款基于 LLM 的知识故事化 Web 应用。核心理念：�
 - [ ] 好奇日记 + 知识图谱可视化 (D3.js)
 - [ ] 分享链接 (带 Open Graph 预览)
 - [ ] PWA 支持 (Service Worker 离线缓存)
-- [ ] 云端数据同步 (Supabase)
 - [ ] Gaggle / V-Formation 深度层级生成
 
 ## Acceptance Criteria
@@ -64,6 +64,6 @@ Goose Book 是一款基于 LLM 的知识故事化 Web 应用。核心理念：�
 ## Non-Goals
 
 - 不做内容审核 (内容责任由用户和 LLM 提供商承担)
-- 不做后端服务 (纯前端应用)
-- 不做用户账号系统 (本地存储)
+- 不做自建后端服务 (Web 端仍为静态前端应用)
+- 不强制用户账号系统 (本地存储仍为默认模式)
 - 不做移动端原生应用 (仅 Web)

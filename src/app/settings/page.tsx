@@ -116,6 +116,17 @@ const SETTINGS_TABS: Array<{
   { id: "about", label: { zh: "关于", en: "About" } },
 ];
 
+function getSettingsTabFromLocation(): SettingsTab | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  const queryTab = new URLSearchParams(window.location.search).get("tab");
+  const hashTab = window.location.hash.replace("#", "");
+  const requested = (queryTab || hashTab) as SettingsTab;
+  return SETTINGS_TABS.some((tab) => tab.id === requested) ? requested : null;
+}
+
 export default function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const exportServiceRef = useRef(new ExportService());
@@ -135,6 +146,7 @@ export default function SettingsPage() {
     setReaderSettings,
     setSyncMode,
     setStoryLanguagePreference,
+    setTheme,
     setUILanguage,
     storageMode,
     t,
@@ -195,7 +207,9 @@ export default function SettingsPage() {
     useState<BeforeInstallPromptEvent | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
-  const [activeTab, setActiveTab] = useState<SettingsTab>("api");
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
+    () => getSettingsTabFromLocation() ?? "general"
+  );
   const [clearTokensAlongsideHistory, setClearTokensAlongsideHistory] =
     useState(false);
   const [styleEditorId, setStyleEditorId] = useState<NarrativeStyle | "new-style">(
@@ -320,7 +334,9 @@ export default function SettingsPage() {
     loadLearningPaths();
     loadStories();
     refreshStorageMode();
-    getAllTokenUsage().then(setTokenRecords);
+    getAllTokenUsage()
+      .then(setTokenRecords)
+      .catch(() => setTokenRecords([]));
   }, [
     loadFavorites,
     loadHistory,
@@ -336,7 +352,9 @@ export default function SettingsPage() {
     }
 
     const refreshTokenRecords = () => {
-      void getAllTokenUsage().then(setTokenRecords);
+      void getAllTokenUsage()
+        .then(setTokenRecords)
+        .catch(() => setTokenRecords([]));
     };
 
     window.addEventListener(TOKEN_USAGE_UPDATED_EVENT, refreshTokenRecords);
@@ -379,23 +397,25 @@ export default function SettingsPage() {
       return;
     }
 
-    const fromQuery = new URLSearchParams(window.location.search).get("tab");
-    const fromHash = window.location.hash.replace("#", "");
-    const requested = (fromQuery || fromHash) as SettingsTab;
-    if (SETTINGS_TABS.some((tab) => tab.id === requested)) {
-      setActiveTab(requested);
-    }
+    const syncTabFromLocation = () => {
+      const requested = getSettingsTabFromLocation();
+      if (requested) {
+        setActiveTab(requested);
+      }
+    };
+
+    syncTabFromLocation();
+    window.addEventListener("hashchange", syncTabFromLocation);
+    window.addEventListener("popstate", syncTabFromLocation);
+    return () => {
+      window.removeEventListener("hashchange", syncTabFromLocation);
+      window.removeEventListener("popstate", syncTabFromLocation);
+    };
   }, []);
 
-  useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", activeTab);
-    window.history.replaceState(null, "", url.toString());
-  }, [activeTab]);
+  const handleTabChange = (tab: SettingsTab) => {
+    setActiveTab(tab);
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -1058,7 +1078,7 @@ export default function SettingsPage() {
           tableName: syncConfigForm.tableName,
         },
         syncConfigForm.email,
-        `${window.location.origin}/settings?sync=callback`
+        `${window.location.origin}/settings?tab=sync&sync=callback`
       );
     } catch (error) {
       const failedRuntime = saveSyncRuntimeSnapshot({
@@ -1233,7 +1253,7 @@ export default function SettingsPage() {
           <button
             key={tab.id}
             type="button"
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => handleTabChange(tab.id)}
             className={`min-w-max rounded-xl px-4 py-2 font-sans text-sm font-semibold transition-colors ${
               activeTab === tab.id
                 ? "bg-goose-500 text-white"
@@ -1485,7 +1505,7 @@ export default function SettingsPage() {
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.language")}
         </h2>
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-3">
           <div>
             <label className="mb-2 block text-sm font-sans text-gray-600 dark:text-gray-300">
               {t("settings.uiLanguage")}
@@ -1509,28 +1529,36 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-sans text-gray-600 dark:text-gray-300">
-              {t("settings.storyLanguage")}
-            </label>
-            <select
+            <SelectField
+              label={t("settings.storyLanguage")}
               value={preferences.storyLanguagePreference}
-              onChange={(event) =>
+              onChange={(value) =>
                 setStoryLanguagePreference(
-                  event.target.value as StoryLanguagePreference
+                  value as StoryLanguagePreference
                 )
               }
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
-            >
-              {STORY_LANGUAGE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.labels[preferences.uiLanguage]}
-                </option>
-              ))}
-            </select>
+              options={STORY_LANGUAGE_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.labels[preferences.uiLanguage],
+              }))}
+            />
             <p className="mt-2 text-xs font-sans text-gray-500 dark:text-gray-400">
               {t("settings.storyLanguageHint")}
             </p>
           </div>
+
+          <SelectField
+            label={t("settings.theme")}
+            value={preferences.theme}
+            onChange={(value) =>
+              setTheme(value as typeof preferences.theme)
+            }
+            options={[
+              { value: "system", label: t("settings.themeSystem") },
+              { value: "light", label: t("settings.themeLight") },
+              { value: "dark", label: t("settings.themeDark") },
+            ]}
+          />
         </div>
       </section>
 
@@ -2932,17 +2960,23 @@ function SelectField({
       <span className="mb-1 block text-sm font-sans text-gray-600 dark:text-gray-300">
         {label}
       </span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <span className="relative block">
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="w-full appearance-none rounded-full border border-[#E8DED8] bg-[#FBF8F4] py-2.5 pl-4 pr-10 text-sm font-sans font-semibold text-[#2F2B28] shadow-[0_10px_24px_rgba(47,43,40,0.05)] outline-none transition-colors focus:border-[#FBB929] focus:bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus:border-goose-500"
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-4 top-1/2 h-2 w-2 -translate-y-2/3 rotate-45 border-b-2 border-r-2 border-[#7D746D] dark:border-gray-400"
+        />
+      </span>
     </label>
   );
 }

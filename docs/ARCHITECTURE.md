@@ -51,6 +51,7 @@ goose-book/
 
 - **IndexedDB** (通过 `idb` 库): 故事、历史、Token用量 — 大容量结构化数据
 - **LocalStorage**: 用户偏好、LLM配置 — 小量键值数据
+- **Supabase**: 可选官方云同步快照 — 登录用户的数据云端同步权威，本地仍保留缓存
 
 ### 4. State Management (`src/lib/stores/`)
 
@@ -174,10 +175,11 @@ SettingsPage
 
 ## Known Constraints
 
-1. **无后端**: 纯前端应用，所有数据存储在浏览器本地
+1. **静态前端**: 应用部署为静态前端；官方云同步通过 Supabase Auth + Database 提供
 2. **BYOK 模式**: 用户必须自带 API Key 才能生成故事
 3. **浏览器限制**: IndexedDB 有存储上限 (通常 50MB+)，LocalStorage 约 5MB
 4. **CORS**: 直接从浏览器调用 LLM API，需要 LLM 提供商支持 CORS
 5. **Claude 浏览器访问**: 需要 `anthropic-dangerous-direct-browser-access` header
 6. **EPUB 导出**: 当前为简化版 XHTML，非标准 EPUB 格式
 7. **PDF 导出**: 当前为 HTML 格式，需要浏览器打印功能转 PDF
+8. **云同步可选**: Supabase 仅在用户主动登录后启用；API Key 不进入云端快照

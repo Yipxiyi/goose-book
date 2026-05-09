@@ -1,5 +1,5 @@
-const SHELL_CACHE = "goose-book-shell-v0.7.0";
-const RUNTIME_CACHE = "goose-book-runtime-v0.7.0";
+const SHELL_CACHE = "goose-book-shell-v0.8.0";
+const RUNTIME_CACHE = "goose-book-runtime-v0.8.0";
 const SHELL_ROUTES = [
   "/",
   "/explore",
@@ -54,8 +54,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  if (url.pathname.startsWith("/_next/")) {
+    event.respondWith(networkFirst(request));
+    return;
+  }
+
   if (
-    url.pathname.startsWith("/_next/") ||
     url.pathname.startsWith("/icon") ||
     url.pathname.startsWith("/apple-icon") ||
     url.pathname.endsWith(".css") ||

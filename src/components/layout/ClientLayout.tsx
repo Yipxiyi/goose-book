@@ -43,6 +43,18 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    if (process.env.NODE_ENV !== "production") {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) =>
+          registrations.forEach((registration) => {
+            void registration.unregister();
+          })
+        )
+        .catch(() => undefined);
+      return;
+    }
+
     void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
   }, []);
 

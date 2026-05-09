@@ -14,7 +14,7 @@ import type {
 } from "@/types";
 
 const DB_NAME = "goose-book";
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 const LOCAL_STORAGE_KEY = "goose-book-app-data";
 
 interface PersistedAppData {
@@ -70,27 +70,39 @@ async function getDB(): Promise<GooseBookDatabase> {
   }
 
   dbInstance = await openDB(DB_NAME, DB_VERSION, {
-    upgrade(db) {
-      if (!db.objectStoreNames.contains("stories")) {
-        const storyStore = db.createObjectStore("stories", { keyPath: "id" });
+    upgrade(db, _oldVersion, _newVersion, transaction) {
+      const storyStore = db.objectStoreNames.contains("stories")
+        ? transaction.objectStore("stories")
+        : db.createObjectStore("stories", { keyPath: "id" });
+      if (!storyStore.indexNames.contains("by-createdAt")) {
         storyStore.createIndex("by-createdAt", "createdAt");
+      }
+      if (!storyStore.indexNames.contains("by-language")) {
         storyStore.createIndex("by-language", "language");
+      }
+      if (!storyStore.indexNames.contains("by-favorited")) {
         storyStore.createIndex("by-favorited", "isFavorited");
       }
 
-      if (!db.objectStoreNames.contains("history")) {
-        const historyStore = db.createObjectStore("history", {
-          keyPath: "storyId",
-        });
+      const historyStore = db.objectStoreNames.contains("history")
+        ? transaction.objectStore("history")
+        : db.createObjectStore("history", {
+            keyPath: "storyId",
+          });
+      if (!historyStore.indexNames.contains("by-visitedAt")) {
         historyStore.createIndex("by-visitedAt", "visitedAt");
       }
 
-      if (!db.objectStoreNames.contains("tokenUsage")) {
-        const tokenStore = db.createObjectStore("tokenUsage", {
-          keyPath: "id",
-          autoIncrement: true,
-        });
+      const tokenStore = db.objectStoreNames.contains("tokenUsage")
+        ? transaction.objectStore("tokenUsage")
+        : db.createObjectStore("tokenUsage", {
+            keyPath: "id",
+            autoIncrement: true,
+          });
+      if (!tokenStore.indexNames.contains("by-createdAt")) {
         tokenStore.createIndex("by-createdAt", "createdAt");
+      }
+      if (!tokenStore.indexNames.contains("by-storyId")) {
         tokenStore.createIndex("by-storyId", "storyId");
       }
 
@@ -98,52 +110,70 @@ async function getDB(): Promise<GooseBookDatabase> {
         db.createObjectStore("curiosityPaths", { keyPath: "id" });
       }
 
-      if (!db.objectStoreNames.contains("journal")) {
-        const journalStore = db.createObjectStore("journal", { keyPath: "storyId" });
+      const journalStore = db.objectStoreNames.contains("journal")
+        ? transaction.objectStore("journal")
+        : db.createObjectStore("journal", { keyPath: "storyId" });
+      if (!journalStore.indexNames.contains("by-createdAt")) {
         journalStore.createIndex("by-createdAt", "createdAt");
       }
 
-      if (!db.objectStoreNames.contains("dailyCuriosities")) {
-        const dailyStore = db.createObjectStore("dailyCuriosities", {
-          keyPath: "id",
-        });
+      const dailyStore = db.objectStoreNames.contains("dailyCuriosities")
+        ? transaction.objectStore("dailyCuriosities")
+        : db.createObjectStore("dailyCuriosities", {
+            keyPath: "id",
+          });
+      if (!dailyStore.indexNames.contains("by-date")) {
         dailyStore.createIndex("by-date", "date");
       }
 
-      if (!db.objectStoreNames.contains("topicSubmissions")) {
-        const submissionStore = db.createObjectStore("topicSubmissions", {
-          keyPath: "id",
-        });
+      const submissionStore = db.objectStoreNames.contains("topicSubmissions")
+        ? transaction.objectStore("topicSubmissions")
+        : db.createObjectStore("topicSubmissions", {
+            keyPath: "id",
+          });
+      if (!submissionStore.indexNames.contains("by-createdAt")) {
         submissionStore.createIndex("by-createdAt", "createdAt");
       }
 
-      if (!db.objectStoreNames.contains("knowledgeGraphs")) {
-        const graphStore = db.createObjectStore("knowledgeGraphs", {
-          keyPath: "id",
-        });
+      const graphStore = db.objectStoreNames.contains("knowledgeGraphs")
+        ? transaction.objectStore("knowledgeGraphs")
+        : db.createObjectStore("knowledgeGraphs", {
+            keyPath: "id",
+          });
+      if (!graphStore.indexNames.contains("by-updatedAt")) {
         graphStore.createIndex("by-updatedAt", "updatedAt");
       }
 
-      if (!db.objectStoreNames.contains("learningPaths")) {
-        const pathStore = db.createObjectStore("learningPaths", {
-          keyPath: "id",
-        });
+      const pathStore = db.objectStoreNames.contains("learningPaths")
+        ? transaction.objectStore("learningPaths")
+        : db.createObjectStore("learningPaths", {
+            keyPath: "id",
+          });
+      if (!pathStore.indexNames.contains("by-updatedAt")) {
         pathStore.createIndex("by-updatedAt", "updatedAt");
       }
 
-      if (!db.objectStoreNames.contains("bookmarks")) {
-        const bookmarkStore = db.createObjectStore("bookmarks", {
-          keyPath: "id",
-        });
+      const bookmarkStore = db.objectStoreNames.contains("bookmarks")
+        ? transaction.objectStore("bookmarks")
+        : db.createObjectStore("bookmarks", {
+            keyPath: "id",
+          });
+      if (!bookmarkStore.indexNames.contains("by-storyId")) {
         bookmarkStore.createIndex("by-storyId", "storyId");
+      }
+      if (!bookmarkStore.indexNames.contains("by-createdAt")) {
         bookmarkStore.createIndex("by-createdAt", "createdAt");
       }
 
-      if (!db.objectStoreNames.contains("readingProgress")) {
-        const progressStore = db.createObjectStore("readingProgress", {
-          keyPath: ["storyId", "layerLevel"],
-        });
+      const progressStore = db.objectStoreNames.contains("readingProgress")
+        ? transaction.objectStore("readingProgress")
+        : db.createObjectStore("readingProgress", {
+            keyPath: ["storyId", "layerLevel"],
+          });
+      if (!progressStore.indexNames.contains("by-storyId")) {
         progressStore.createIndex("by-storyId", "storyId");
+      }
+      if (!progressStore.indexNames.contains("by-updatedAt")) {
         progressStore.createIndex("by-updatedAt", "updatedAt");
       }
     },

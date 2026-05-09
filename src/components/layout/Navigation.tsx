@@ -5,12 +5,12 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Compass,
+  CloudCheck,
   GearSix,
+  HardDrives,
   Graph,
   House,
-  Moon,
-  Sun,
-  Desktop,
+  UserCircle,
 } from "@phosphor-icons/react";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 
@@ -23,20 +23,17 @@ const navItems = [
 
 export function Navigation() {
   const pathname = usePathname();
-  const { preferences, setTheme, t } = usePreferencesStore();
-
-  const ThemeIcon =
-    preferences.theme === "light"
-      ? Sun
-      : preferences.theme === "dark"
-      ? Moon
-      : Desktop;
-  const nextTheme =
-    preferences.theme === "light"
-      ? "dark"
-      : preferences.theme === "dark"
-      ? "system"
-      : "light";
+  const { preferences, t } = usePreferencesStore();
+  const isCloudSync = preferences.syncMode === "cloud";
+  const syncLabel =
+    preferences.uiLanguage === "zh"
+      ? isCloudSync
+        ? "云同步"
+        : "本地"
+      : isCloudSync
+      ? "Cloud"
+      : "Local";
+  const SyncIcon = isCloudSync ? CloudCheck : HardDrives;
 
   return (
     <nav className="sticky top-0 z-40 border-b border-[#E8DED8]/80 bg-[#F6F1EE]/86 backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/82">
@@ -79,25 +76,26 @@ export function Navigation() {
             );
           })}
 
-          <button
-            type="button"
-            onClick={() => setTheme(nextTheme)}
-            className="ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white/90 text-[#7D746D] shadow-sm transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
-            title={t(
-              `settings.theme${
-                preferences.theme.charAt(0).toUpperCase() +
-                preferences.theme.slice(1)
-              }`
-            )}
-            aria-label={t(
-              `settings.theme${
-                preferences.theme.charAt(0).toUpperCase() +
-                preferences.theme.slice(1)
-              }`
-            )}
+          <a
+            href="/settings#sync"
+            className="ml-1 inline-flex h-10 items-center gap-2 rounded-full border border-[#E8DED8] bg-white/90 px-2.5 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300"
+            title={
+              preferences.uiLanguage === "zh"
+                ? "进入个人中心"
+                : "Open personal center"
+            }
+            aria-label={
+              preferences.uiLanguage === "zh"
+                ? "进入个人中心"
+                : "Open personal center"
+            }
           >
-            <ThemeIcon size={18} weight="bold" />
-          </button>
+            <UserCircle size={19} weight="bold" />
+            <span className="hidden items-center gap-1 sm:inline-flex">
+              <SyncIcon size={15} weight="bold" />
+              {syncLabel}
+            </span>
+          </a>
         </div>
       </div>
     </nav>

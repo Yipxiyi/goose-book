@@ -1,36 +1,47 @@
-create table if not exists public.goose_book_snapshots (
+-- Goose Book official optional cloud sync.
+-- Apply this SQL to the Supabase project that backs the public web app.
+
+create table if not exists public.user_snapshots (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  snapshot jsonb not null,
+  snapshot jsonb not null default '{}'::jsonb,
   snapshot_version integer not null default 1,
+  created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now())
 );
 
-create index if not exists goose_book_snapshots_updated_at_idx
-  on public.goose_book_snapshots (updated_at desc);
+create index if not exists user_snapshots_updated_at_idx
+  on public.user_snapshots (updated_at desc);
 
-alter table public.goose_book_snapshots enable row level security;
+alter table public.user_snapshots enable row level security;
 
-drop policy if exists "Users can read their own Goose Book snapshot"
-  on public.goose_book_snapshots;
-create policy "Users can read their own Goose Book snapshot"
-  on public.goose_book_snapshots
+revoke all on table public.user_snapshots from anon;
+grant select, insert, update, delete on table public.user_snapshots
+  to authenticated;
+
+drop policy if exists "Goose Book users can read their own snapshot"
+  on public.user_snapshots;
+create policy "Goose Book users can read their own snapshot"
+  on public.user_snapshots
   for select
-  using (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id);
 
-drop policy if exists "Users can insert their own Goose Book snapshot"
-  on public.goose_book_snapshots;
-create policy "Users can insert their own Goose Book snapshot"
-  on public.goose_book_snapshots
+drop policy if exists "Goose Book users can insert their own snapshot"
+  on public.user_snapshots;
+create policy "Goose Book users can insert their own snapshot"
+  on public.user_snapshots
   for insert
-  with check (auth.uid() = user_id);
+  to authenticated
+  with check ((select auth.uid()) = user_id);
 
-drop policy if exists "Users can update their own Goose Book snapshot"
-  on public.goose_book_snapshots;
-create policy "Users can update their own Goose Book snapshot"
-  on public.goose_book_snapshots
+drop policy if exists "Goose Book users can update their own snapshot"
+  on public.user_snapshots;
+create policy "Goose Book users can update their own snapshot"
+  on public.user_snapshots
   for update
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 do $$
 begin
@@ -39,9 +50,9 @@ begin
     from pg_publication_tables
     where pubname = 'supabase_realtime'
       and schemaname = 'public'
-      and tablename = 'goose_book_snapshots'
+      and tablename = 'user_snapshots'
   ) then
-    alter publication supabase_realtime add table public.goose_book_snapshots;
+    alter publication supabase_realtime add table public.user_snapshots;
   end if;
 end
 $$;
