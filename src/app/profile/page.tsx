@@ -16,8 +16,8 @@ export default function ProfilePage() {
           </p>
           <h1 className="mt-2 font-sans text-3xl font-black text-[#2F2B28] dark:text-gray-100 sm:text-4xl">
             {preferences.uiLanguage === "zh"
-              ? "你的故事书柜"
-              : "Your story shelf"}
+              ? "个人中心"
+              : "Personal center"}
           </h1>
           <p className="mt-3 max-w-2xl font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
             {preferences.uiLanguage === "zh"

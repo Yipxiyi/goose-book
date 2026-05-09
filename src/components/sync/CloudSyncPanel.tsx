@@ -5,7 +5,7 @@ import {
   getSyncSession,
   mergeAndUploadSnapshot,
   mergeRemoteSnapshotIntoLocal,
-  signInWithSyncOAuth,
+  requestMagicLink,
   signOutFromSync,
   subscribeToSnapshotChanges,
   uploadLocalSnapshot,
@@ -28,23 +28,11 @@ interface BeforeInstallPromptEvent extends Event {
   }>;
 }
 
-type HostedAuthProvider = "google" | "apple";
-
 const HOSTED_SYNC_CONFIG: SyncProviderConfig = {
   projectUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
   publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
   tableName: "user_snapshots",
 };
-
-const HOSTED_AUTH_PROVIDER_VALUES: HostedAuthProvider[] = ["google", "apple"];
-const HOSTED_AUTH_PROVIDERS = new Set<HostedAuthProvider>(
-  (process.env.NEXT_PUBLIC_SUPABASE_AUTH_PROVIDERS ?? "google,apple")
-    .split(",")
-    .map((provider) => provider.trim().toLowerCase())
-    .filter((provider): provider is HostedAuthProvider =>
-      HOSTED_AUTH_PROVIDER_VALUES.includes(provider as HostedAuthProvider)
-    )
-);
 
 export function CloudSyncPanel() {
   const {
@@ -68,14 +56,13 @@ export function CloudSyncPanel() {
     useState<BeforeInstallPromptEvent | null>(null);
   const [isOffline, setIsOffline] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [syncEmail, setSyncEmail] = useState("");
+  const [magicLinkSentTo, setMagicLinkSentTo] = useState("");
 
   const hasSyncConfig = Boolean(
     HOSTED_SYNC_CONFIG.projectUrl.trim() &&
       HOSTED_SYNC_CONFIG.publishableKey.trim()
   );
-  const hasGoogleSyncAuth = HOSTED_AUTH_PROVIDERS.has("google");
-  const hasAppleSyncAuth = HOSTED_AUTH_PROVIDERS.has("apple");
-  const hasAnySyncAuthProvider = hasGoogleSyncAuth || hasAppleSyncAuth;
   const canRunCloudSync =
     hasSyncConfig &&
     preferences.syncMode === "cloud" &&
@@ -257,8 +244,21 @@ export function CloudSyncPanel() {
     };
   }, [canRunCloudSync, refreshAfterSync]);
 
-  const handleOAuthSyncSignIn = async (provider: HostedAuthProvider) => {
+  const handleEmailSyncSignIn = async () => {
     if (!hasSyncConfig) {
+      return;
+    }
+
+    const email = syncEmail.trim();
+    if (!email) {
+      const failedRuntime = saveSyncRuntimeSnapshot({
+        status: "error",
+        lastError:
+          preferences.uiLanguage === "zh"
+            ? "请输入邮箱地址。"
+            : "Enter an email address.",
+      });
+      setSyncRuntime(failedRuntime);
       return;
     }
 
@@ -271,17 +271,17 @@ export function CloudSyncPanel() {
     setSyncRuntime(nextRuntime);
 
     try {
-      const signInUrl = await signInWithSyncOAuth(
+      await requestMagicLink(
         HOSTED_SYNC_CONFIG,
-        provider,
+        email,
         `${window.location.origin}/profile?sync=callback`
       );
-      window.location.href = signInUrl;
+      setMagicLinkSentTo(email);
     } catch (error) {
       const failedRuntime = saveSyncRuntimeSnapshot({
         status: "error",
         lastError:
-          error instanceof Error ? error.message : "OAuth sign-in failed",
+          error instanceof Error ? error.message : "Email sign-in failed",
       });
       setSyncRuntime(failedRuntime);
     } finally {
@@ -530,14 +530,6 @@ export function CloudSyncPanel() {
             </div>
           )}
 
-          {hasSyncConfig && !hasAnySyncAuthProvider && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-sans text-amber-800 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
-              {preferences.uiLanguage === "zh"
-                ? "云同步服务已配置，但尚未声明 Google 或 Apple 登录。"
-                : "Cloud sync is configured, but Google or Apple sign-in has not been declared yet."}
-            </div>
-          )}
-
           <div className="grid gap-3 sm:grid-cols-2">
             <InfoCard
               label={preferences.uiLanguage === "zh" ? "当前用户" : "Current user"}
@@ -557,35 +549,61 @@ export function CloudSyncPanel() {
             />
           </div>
 
+          <div className="rounded-[20px] border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-800">
+            <label
+              htmlFor="sync-email"
+              className="text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100"
+            >
+              {preferences.uiLanguage === "zh"
+                ? "邮箱登录云同步"
+                : "Email sign-in for cloud sync"}
+            </label>
+            <p className="mt-1 text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-400">
+              {preferences.uiLanguage === "zh"
+                ? "输入邮箱后会收到一封登录邮件。点开邮件即可完成注册或登录，不需要密码。"
+                : "Enter your email and Goose Book will send a sign-in link. No password is required."}
+            </p>
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+              <input
+                id="sync-email"
+                type="email"
+                value={syncEmail}
+                onChange={(event) => setSyncEmail(event.target.value)}
+                placeholder={
+                  preferences.uiLanguage === "zh"
+                    ? "you@example.com"
+                    : "you@example.com"
+                }
+                disabled={preferences.syncMode !== "cloud" || isSyncBusy}
+                className="min-w-0 flex-1 rounded-full border border-[#E8DED8] bg-white px-4 py-2.5 text-sm font-sans text-[#2F2B28] outline-none transition-colors placeholder:text-[#B4AAA2] focus:border-[#FBB929] disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+              />
+              <button
+                type="button"
+                onClick={() => void handleEmailSyncSignIn()}
+                disabled={
+                  preferences.syncMode !== "cloud" || !hasSyncConfig || isSyncBusy
+                }
+                className="rounded-full bg-[#FBB929] px-4 py-2.5 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
+              >
+                {isSyncBusy
+                  ? preferences.uiLanguage === "zh"
+                    ? "发送中..."
+                    : "Sending..."
+                  : preferences.uiLanguage === "zh"
+                    ? "发送登录邮件"
+                    : "Send sign-in link"}
+              </button>
+            </div>
+            {magicLinkSentTo && (
+              <div className="mt-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-sans text-green-800 dark:border-green-800/30 dark:bg-green-900/20 dark:text-green-200">
+                {preferences.uiLanguage === "zh"
+                  ? `登录邮件已发送到 ${magicLinkSentTo}。请在邮件中点开链接回到 Goose Book。`
+                  : `A sign-in link was sent to ${magicLinkSentTo}. Open it from your email to return to Goose Book.`}
+              </div>
+            )}
+          </div>
+
           <div className="flex flex-wrap gap-3">
-            {hasGoogleSyncAuth && (
-              <button
-                type="button"
-                onClick={() => void handleOAuthSyncSignIn("google")}
-                disabled={
-                  preferences.syncMode !== "cloud" || !hasSyncConfig || isSyncBusy
-                }
-                className="rounded-full bg-[#FBB929] px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
-              >
-                {preferences.uiLanguage === "zh"
-                  ? "使用 Google 登录"
-                  : "Sign in with Google"}
-              </button>
-            )}
-            {hasAppleSyncAuth && (
-              <button
-                type="button"
-                onClick={() => void handleOAuthSyncSignIn("apple")}
-                disabled={
-                  preferences.syncMode !== "cloud" || !hasSyncConfig || isSyncBusy
-                }
-                className="rounded-full border border-[#E8DED8] bg-white px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-              >
-                {preferences.uiLanguage === "zh"
-                  ? "使用 Apple 登录"
-                  : "Sign in with Apple"}
-              </button>
-            )}
             <button
               type="button"
               onClick={() => void handleSyncSignOut()}

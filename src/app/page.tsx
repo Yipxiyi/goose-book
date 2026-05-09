@@ -274,6 +274,11 @@ export default function HomePage() {
             <h2 className="mt-1 font-sans text-xl font-black text-[#2F2B28] dark:text-gray-100">
               {preferences.uiLanguage === "zh" ? "安静的编辑部书架" : "A quiet editorial shelf"}
             </h2>
+            <p className="mt-2 max-w-2xl text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-400">
+              {preferences.uiLanguage === "zh"
+                ? "这里会根据你已生成、已阅读的故事和故事里的延伸问题，整理出下一批可能值得探索的主题。数据只来自当前 Goose Book 里的本地书柜与阅读记录。"
+                : "This shelf suggests nearby topics from your generated stories, reading history, and curiosity links. The data comes from your Goose Book library and reading records on this device."}
+            </p>
           </div>
           <Link
             href="/library"

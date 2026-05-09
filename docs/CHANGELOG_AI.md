@@ -25,6 +25,38 @@
 
 ---
 
+### 2026-05-09 - Email Magic Link Cloud Sync
+
+#### Summary
+
+将官方云同步登录从 Google / Apple OAuth 收敛为 Email Magic Link：用户只需输入邮箱即可注册或登录云同步，本地运行仍是默认模式；同时移除首页 Daily Drift 中解释成本高的“故事明信片”文案，并为“安静的编辑部书架”补充用途与数据来源说明。
+
+#### Changed Files
+
+- `.env.example` / `docs/SUPABASE_SYNC.md` — 移除 OAuth provider allowlist，改为 Email provider 与 Magic Link redirect 配置说明
+- `src/components/sync/CloudSyncPanel.tsx` / `src/lib/services/supabaseSync.ts` — 云同步入口改为邮箱登录邮件，移除未使用的 OAuth helper
+- `src/app/profile/page.tsx` — 个人中心标题回归“个人中心”
+- `src/components/home/DailyDrift.tsx` / `src/lib/services/dailyDrift.ts` / `src/app/page.tsx` — 移除故事明信片注释，补充编辑部书架说明
+
+#### Key Decisions
+
+- Email Magic Link 是当前最简洁的官方云同步登录方案，不需要用户理解或配置第三方 OAuth。
+- 首页避免使用需要额外解释的内部概念，保留能直接帮助用户理解数据来源的说明。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- 本地浏览器验证：个人中心只显示邮箱登录云同步，不再显示 Google / Apple；切换到云同步后邮箱输入与发送按钮启用；空邮箱显示校验提示；首页编辑部书架说明显示，故事明信片文案不存在
+
+#### Remaining Work
+
+- 无。
+
+---
+
 ### 2026-05-09 - Brand Icon Asset Wiring
 
 #### Summary

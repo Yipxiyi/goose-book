@@ -173,31 +173,6 @@ export async function requestMagicLink(
   }
 }
 
-export async function signInWithSyncOAuth(
-  config: SyncProviderConfig,
-  provider: "google" | "apple",
-  redirectTo: string
-): Promise<string> {
-  const client = createSupabaseSyncClient(config);
-  const { data, error } = await client.auth.signInWithOAuth({
-    provider,
-    options: {
-      redirectTo,
-      skipBrowserRedirect: true,
-    },
-  });
-
-  if (error) {
-    throw error;
-  }
-
-  if (!data.url) {
-    throw new Error("OAuth sign-in URL was not returned");
-  }
-
-  return data.url;
-}
-
 export async function getSyncSession(
   config: SyncProviderConfig
 ): Promise<Session | null> {

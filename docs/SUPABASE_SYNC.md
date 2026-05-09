@@ -10,13 +10,9 @@ Set these variables in local development and in Cloudflare Pages:
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-NEXT_PUBLIC_SUPABASE_AUTH_PROVIDERS=google,apple
 ```
 
 Only the publishable key is used in the browser. Never expose a service role key.
-`NEXT_PUBLIC_SUPABASE_AUTH_PROVIDERS` is a comma-separated allow list for the
-Google / Apple sign-in methods that are enabled in Supabase Auth. Goose Book no
-longer exposes email Magic Link in the product UI.
 
 ## Database
 
@@ -31,20 +27,17 @@ and uploaded as the authority.
 
 ## Auth
 
-Enable the Auth providers you want to offer:
-
-- Google OAuth
-- Apple OAuth
-
-Only expose a provider in the app after the corresponding Supabase Auth provider
-is enabled in the Supabase Dashboard. Supabase returns `Unsupported provider`
-when the app starts an OAuth flow for a disabled provider.
+Enable the Email provider in Supabase Auth. Goose Book uses passwordless Email
+Magic Link sign-in for the official cloud sync service, so users do not need to
+create or remember a password.
 
 Allowed redirect URLs should include:
 
 ```text
-http://localhost:3000/profile?sync=callback
 https://goose-book.pages.dev/profile?sync=callback
+https://goose-book.pages.dev/profile**
+http://localhost:3000/**
+http://127.0.0.1:3000/**
 ```
 
 ## Privacy Boundary

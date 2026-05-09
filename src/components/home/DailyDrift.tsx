@@ -2,7 +2,6 @@
 
 import type { DailyCuriosity } from "@/types";
 import { getDailyDriftCopy } from "@/lib/services";
-import { GooseMessage } from "@/components/goose/GooseMessage";
 
 interface DailyDriftProps {
   daily: DailyCuriosity;
@@ -63,25 +62,22 @@ export function DailyDrift({
         </div>
       </button>
 
-      <div className="mb-6">
-        <GooseMessage>{copy.note}</GooseMessage>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {alternatives.map((topic) => (
-            <button
-              key={topic.id}
-              type="button"
-              onClick={() => onSelect(topic.id)}
-              className="rounded-xl border border-[#E8DED8] bg-white p-4 text-left transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800"
-            >
-              <div className="font-sans font-black text-[#2F2B28] dark:text-gray-100">
-                {topic.topic}
-              </div>
-              <div className="mt-2 text-xs font-sans text-[#7D746D] dark:text-gray-400">
-                {topic.tags.join(" · ")}
-              </div>
-            </button>
-          ))}
-        </div>
+      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        {alternatives.map((topic) => (
+          <button
+            key={topic.id}
+            type="button"
+            onClick={() => onSelect(topic.id)}
+            className="rounded-xl border border-[#E8DED8] bg-white p-4 text-left transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800"
+          >
+            <div className="font-sans font-black text-[#2F2B28] dark:text-gray-100">
+              {topic.topic}
+            </div>
+            <div className="mt-2 text-xs font-sans text-[#7D746D] dark:text-gray-400">
+              {topic.tags.join(" · ")}
+            </div>
+          </button>
+        ))}
       </div>
     </section>
   );
