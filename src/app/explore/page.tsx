@@ -8,12 +8,13 @@ import { resolveStoryLanguage } from "@/constants";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
 import {
+  LLMUsageTracker,
   StoryEngine,
-  createTokenUsageRecord,
   inferTopicTags,
 } from "@/lib/services";
-import { saveTokenUsage } from "@/lib/storage";
 import { LAYERS } from "@/constants";
+
+type LayerSelection = "auto" | number;
 
 const INSPIRATION_ZH = [
   "为什么天是蓝的？",
@@ -70,7 +71,7 @@ export default function ExplorePage() {
   const [suggestedLayer, setSuggestedLayer] = useState<number | null>(null);
   const [suggestionReason, setSuggestionReason] = useState("");
   const [isAssessing, setIsAssessing] = useState(false);
-  const [selectedLayer, setSelectedLayer] = useState<number | null>(null);
+  const [selectedLayer, setSelectedLayer] = useState<LayerSelection>("auto");
   const [selectedSectionId, setSelectedSectionId] = useState("new-story");
   const [isOffline, setIsOffline] = useState(false);
 
@@ -87,7 +88,6 @@ export default function ExplorePage() {
   useEffect(() => {
     inputRef.current?.focus();
     void loadStories();
-    setSelectedLayer(preferences.preferredDepth);
     return () => {
       // Clean up generating state on unmount
       setGenerating(false, "");
@@ -177,10 +177,11 @@ export default function ExplorePage() {
       );
       setSuggestedLayer(result.layer);
       setSuggestionReason(result.reason);
-      setSelectedLayer(result.layer);
+      return result.layer;
     } catch {
       setSuggestedLayer(2);
-      setSelectedLayer(2);
+      setSuggestionReason("");
+      return 2;
     } finally {
       setIsAssessing(false);
     }
@@ -194,6 +195,8 @@ export default function ExplorePage() {
 
     try {
       const engine = new StoryEngine(llmConfig);
+      const preferredLayer =
+        selectedLayer === "auto" ? await handleAssessComplexity() : selectedLayer;
       const storyLanguage = resolveStoryLanguage(
         preferences.storyLanguagePreference,
         preferences.uiLanguage
@@ -249,7 +252,7 @@ export default function ExplorePage() {
             [additionalInstructions.trim(), feedbackContext]
               .filter(Boolean)
               .join("\n") || undefined,
-          preferredLayer: selectedLayer ?? undefined,
+          preferredLayer,
           sourceType,
           parentStoryId,
           seedTags: inferredTags,
@@ -260,18 +263,16 @@ export default function ExplorePage() {
 
       await addStory(story);
       if (story.tokenUsage) {
-        await saveTokenUsage(
-          createTokenUsageRecord({
-            config: llmConfig,
-            storyId: story.id,
-            layerLevel: story.currentLayer,
-            mode: "story",
-            inputTokens: story.tokenUsage.inputTokens,
-            outputTokens: story.tokenUsage.outputTokens,
-            inputText: topic.trim(),
-            outputText: story.layers[0]?.content,
-          })
-        );
+        await LLMUsageTracker.record({
+          config: llmConfig,
+          storyId: story.id,
+          layerLevel: story.currentLayer,
+          mode: "story",
+          inputTokens: story.tokenUsage.inputTokens,
+          outputTokens: story.tokenUsage.outputTokens,
+          inputText: topic.trim(),
+          outputText: story.layers[0]?.content,
+        });
       }
       setCurrentStory(story);
       await recordVisit(story);
@@ -294,23 +295,23 @@ export default function ExplorePage() {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (suggestedLayer === null) {
-        handleAssessComplexity();
-      } else {
-        handleSubmit();
+        void handleSubmit();
+        return;
       }
+      void handleSubmit();
     }
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">
+      <div className="mb-8">
+        <h1 className="max-w-3xl text-4xl font-black leading-tight text-[#2F2B28] dark:text-warm-50 md:text-5xl">
           {t("explore.title")}
         </h1>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="grid gap-7 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="mb-3 flex gap-2 overflow-x-auto pb-1 lg:block lg:space-y-2 lg:overflow-visible">
             <button
@@ -334,17 +335,23 @@ export default function ExplorePage() {
             )}
           </div>
 
-          <div className="hidden text-xs font-sans uppercase tracking-wider text-gray-400 lg:mb-3 lg:block">
+          <div className="hidden text-xs font-sans font-bold uppercase tracking-wider text-[#7D746D] lg:mb-3 lg:block">
             {lang === "zh" ? "最近生成" : "Recent Stories"}
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-1">
+          <div className="grid gap-3">
             {recentStories.map((story) => (
               <StoryBookCard
                 key={story.id}
                 story={story}
+                variant="row"
                 selected={selectedSectionId === story.id}
                 onClick={() => setSelectedSectionId(story.id)}
-                meta={`${story.readProgress ? Math.round(story.readProgress * 100) : 0}%`}
+                meta={`${new Date(story.createdAt).toLocaleDateString(
+                  lang === "zh" ? "zh-CN" : "en-US",
+                  { month: "short", day: "numeric" }
+                )} · ${
+                  story.readProgress ? Math.round(story.readProgress * 100) : 0
+                }%`}
               />
             ))}
           </div>
@@ -352,28 +359,29 @@ export default function ExplorePage() {
 
         <main className="min-w-0">
           {selectedStory && selectedSectionId !== "new-story" && (
-            <section className="mb-6 rounded-3xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-              <div className="grid gap-5 sm:grid-cols-[9rem_minmax(0,1fr)]">
-                <StoryBookCard story={selectedStory} selected />
+            <section className="mb-6 rounded-[2rem] border border-[#E8DED8] bg-white p-6 shadow-[0_20px_44px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-800">
+              <div className="grid gap-5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                <StoryBookCard story={selectedStory} selected compactOnly />
                 <div>
-                  <div className="mb-2 text-sm font-sans text-gray-500 dark:text-gray-400">
-                    {lang === "zh" ? "故事预览" : "Story Preview"}
+                  <div className="mb-2 text-sm font-sans font-semibold text-[#7D746D] dark:text-gray-400">
+                    {lang === "zh" ? "故事信息" : "Story info"}
                   </div>
-                  <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100">
+                  <h2 className="text-2xl font-black text-[#2F2B28] dark:text-gray-100">
                     {selectedStory.title}
                   </h2>
-                  <StreamingMarkdownRenderer
-                    markdown={
-                      selectedStory.layers.find(
-                        (layer) => layer.level === selectedStory.currentLayer
-                      )?.content ?? ""
-                    }
-                    className="story-content mt-4 line-clamp-[10] text-gray-700 dark:text-gray-200"
-                  />
+                  <div className="mt-3 flex flex-wrap gap-2 text-sm font-sans text-[#7D746D] dark:text-gray-300">
+                    <span>{selectedStory.topic}</span>
+                    <span>·</span>
+                    <span>{LAYERS[selectedStory.currentLayer - 1]?.code}</span>
+                    <span>·</span>
+                    <span>
+                      {Math.round((selectedStory.readProgress ?? 0) * 100)}%
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => router.push(`/reader?id=${selectedStory.id}`)}
-                    className="mt-4 rounded-xl bg-goose-500 px-4 py-2 font-sans text-sm font-semibold text-white transition-colors hover:bg-goose-600"
+                    className="mt-5 rounded-2xl bg-[#FBB929] px-5 py-3 font-sans text-sm font-black text-[#2F2B28] shadow-[0_10px_22px_rgba(232,155,0,0.2)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00] active:translate-y-0"
                   >
                     {lang === "zh" ? "进入阅读器" : "Open Reader"}
                   </button>
@@ -396,7 +404,7 @@ export default function ExplorePage() {
           }}
           onKeyDown={handleKeyDown}
           placeholder={t("explore.inputPlaceholder")}
-          className="w-full px-5 py-4 text-lg bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 rounded-2xl focus:border-goose-400 focus:outline-none transition-colors font-sans text-gray-800 dark:text-gray-100"
+            className="w-full rounded-[1.75rem] border-2 border-[#E8DED8] bg-white px-5 py-4 font-sans text-lg text-[#2F2B28] shadow-[0_14px_34px_rgba(47,43,40,0.06)] transition-colors focus:border-[#FBB929] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
           disabled={isGenerating}
         />
       </div>
@@ -459,7 +467,7 @@ export default function ExplorePage() {
       </div>
 
       {/* Layer suggestion */}
-      {suggestedLayer && !isGenerating && (
+      {suggestedLayer && !isGenerating && selectedLayer === "auto" && (
         <div className="mb-6 p-4 bg-goose-50 dark:bg-goose-900/20 rounded-xl border border-goose-200 dark:border-goose-800/30 fade-in">
           <div className="flex items-center justify-between mb-3">
             <div>
@@ -478,69 +486,51 @@ export default function ExplorePage() {
             </span>
           </div>
 
-          {/* Layer selector */}
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
-            {LAYERS.map((layer) => (
-              <button
-                key={layer.level}
-                onClick={() => setSelectedLayer(layer.level)}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-sm font-sans transition-colors ${
-                  selectedLayer === layer.level
-                    ? "bg-goose-500 text-white"
-                    : "bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600 hover:border-goose-300 dark:hover:border-goose-600"
-                }`}
-              >
-                {layer.code}
-                <span className="ml-1 text-xs opacity-75">
-                  {layer.readTimeLabel[lang]}
-                </span>
-              </button>
-            ))}
-          </div>
         </div>
       )}
 
       {/* Action buttons */}
       <div className="flex flex-col gap-3 mb-6 sm:flex-row">
-        {!suggestedLayer ? (
-          <button
-            onClick={handleAssessComplexity}
-            disabled={!topic.trim() || !llmConfig || isAssessing || isOffline}
-            className="flex-1 py-3 px-6 bg-goose-500 text-white rounded-xl font-sans font-medium hover:bg-goose-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isAssessing
-              || isImporting
-              ? lang === "zh"
-                ? isImporting
-                  ? "导入中..."
-                  : "评估中..."
-                : isImporting
-                ? "Importing..."
-                : "Assessing..."
-              : t("explore.submitButton")}
-          </button>
-        ) : (
-          <button
-            onClick={handleSubmit}
-            disabled={!topic.trim() || !llmConfig || isGenerating || isOffline}
-            className="flex-1 py-3 px-6 bg-goose-500 text-white rounded-xl font-sans font-medium hover:bg-goose-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isGenerating
-              ? t("explore.generating")
-              : lang === "zh"
-              ? `生成 ${LAYERS[(selectedLayer ?? 2) - 1].code} 故事`
-              : `Generate ${LAYERS[(selectedLayer ?? 2) - 1].code} Story`}
-          </button>
-        )}
-        <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 font-sans text-sm dark:border-gray-700 dark:bg-gray-800">
+        <button
+          type="button"
+          onClick={() => void handleSubmit()}
+          disabled={!topic.trim() || !llmConfig || isGenerating || isAssessing || isOffline}
+          className="flex-1 rounded-2xl bg-[#FBB929] px-6 py-3 font-sans font-black text-[#2F2B28] shadow-[0_12px_24px_rgba(232,155,0,0.24)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isGenerating
+            ? t("explore.generating")
+            : isAssessing || isImporting
+            ? lang === "zh"
+              ? isImporting
+                ? "导入中..."
+                : "评估中..."
+              : isImporting
+              ? "Importing..."
+              : "Assessing..."
+            : selectedLayer === "auto"
+            ? lang === "zh"
+              ? "自动评估并生成故事"
+              : "Auto-pick and generate"
+            : lang === "zh"
+            ? `生成 ${LAYERS[selectedLayer - 1].code} 故事`
+            : `Generate ${LAYERS[selectedLayer - 1].code} Story`}
+        </button>
+        <div className="flex items-center gap-2 rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm dark:border-gray-700 dark:bg-gray-800">
           <span className="text-gray-500 dark:text-gray-400">
             {lang === "zh" ? "层级" : "Layer"}
           </span>
           <select
-            value={selectedLayer ?? preferences.preferredDepth}
-            onChange={(event) => setSelectedLayer(Number(event.target.value))}
+            value={selectedLayer}
+            onChange={(event) =>
+              setSelectedLayer(
+                event.target.value === "auto" ? "auto" : Number(event.target.value)
+              )
+            }
             className="bg-transparent font-semibold text-gray-800 outline-none dark:text-gray-100"
           >
+            <option value="auto">
+              {lang === "zh" ? "Auto 自动" : "Auto"}
+            </option>
             {LAYERS.map((layer) => (
               <option key={layer.level} value={layer.level}>
                 {layer.code}
@@ -550,11 +540,11 @@ export default function ExplorePage() {
           <button
             type="button"
             onClick={() =>
-              usePreferencesStore
-                .getState()
-                .setPreferredDepth(selectedLayer ?? preferences.preferredDepth)
+              selectedLayer !== "auto" &&
+              usePreferencesStore.getState().setPreferredDepth(selectedLayer)
             }
-            className="text-xs text-goose-700 dark:text-goose-300"
+            disabled={selectedLayer === "auto"}
+            className="text-xs text-goose-700 disabled:opacity-40 dark:text-goose-300"
           >
             {lang === "zh" ? "设为默认" : "Default"}
           </button>

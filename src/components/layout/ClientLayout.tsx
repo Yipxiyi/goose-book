@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Navigation } from "./Navigation";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
@@ -49,7 +50,13 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-warm-50 dark:bg-gray-900">
         <div className="text-center">
-          <div className="text-4xl mb-4">🪿</div>
+          <Image
+            src="/brand/logo.png"
+            alt="Goose Book"
+            width={56}
+            height={56}
+            className="mx-auto mb-4 h-14 w-14 rounded-2xl"
+          />
           <div className="text-gray-500 dark:text-gray-400 font-sans">
             {t("general.loading")}
           </div>

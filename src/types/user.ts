@@ -9,6 +9,7 @@ import type {
 
 export type Theme = "light" | "dark" | "system";
 export type StorageMode = "indexeddb" | "localstorage" | "memory";
+export type SyncMode = "local" | "cloud";
 export type ApiTestStatus = "success" | "failed";
 export type SyncStatus =
   | "unconfigured"
@@ -28,6 +29,7 @@ export interface DeepExplorationPreferences {
 export interface UserPreferences {
   id: string;
   uiLanguage: Language;
+  syncMode: SyncMode;
   storyLanguagePreference: StoryLanguagePreference;
   preferredDepth: number;
   favoriteTopics: string[];

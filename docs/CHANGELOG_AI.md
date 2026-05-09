@@ -587,3 +587,29 @@
 #### Remaining Work
 
 - 进入 `v0.6.0` 前，先完成计划中的导出能力架构检查点，确认标准 EPUB / 增强 PDF 的实现路径与依赖边界
+
+---
+
+### 2026-05-09 - v0.8.0 Bugfix Redesign
+
+#### Summary
+
+修复 v0.8.0 反馈中的核心交互问题：将 Supabase 收敛为 Goose Book 官方云同步服务，重做探索页生成入口与最近生成列表，阅读页改为分页阅读并修复收藏、目录跳转、阅读设置与反馈卡片位置，同时按 `DESIGN.md` / `BRAND.md` / `docs/Assets` 建立更统一的温暖书柜视觉系统。
+
+#### Changed Files
+
+- `package.json` / `package-lock.json` — 新增 Phosphor 图标与 Nunito 字体依赖
+- `public/brand/` — 从 `docs/Assets` 接入运行时品牌 Logo、favicon 与阅读插画
+- `src/app/explore/page.tsx` — 拆分生成按钮与层级选择，新增 `Auto` 流程，重做最近生成详情与紧凑列表
+- `src/app/reader/page.tsx` — 移除顶部封面卡片，新增阅读设置弹层、分页阅读、目录页跳转、底部反馈卡片与可靠收藏按钮
+- `src/app/settings/page.tsx` — 云同步 UI 改为“本地 / 云同步”模式选择，不再暴露 Supabase 后端配置
+- `src/components/story/StoryCover.tsx` / `StoryBookCard.tsx` — 封面改为纯渐变设计，故事卡支持横向紧凑列表
+- `src/lib/services/usageTracker.ts` — Token 写入后广播刷新事件，避免设置页统计 stale
+- `src/lib/stores/storyStore.ts` — 收藏切换支持从当前故事兜底更新，避免列表未加载时点击无效
+- `src/types/user.ts` / `src/types/story.ts` — 新增同步模式与阅读分页进度字段
+
+#### Verification
+
+- `npm run lint`
+- `npm run build`
+- 本地浏览器逐项验收（待完成）

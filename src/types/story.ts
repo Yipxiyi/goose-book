@@ -115,6 +115,7 @@ export interface StoryReadingProgress {
   chapterId?: string;
   progress: number;
   scrollTop?: number;
+  pageIndex?: number;
   updatedAt: string;
 }
 

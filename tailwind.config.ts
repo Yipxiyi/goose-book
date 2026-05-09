@@ -7,16 +7,16 @@ const config: Config = {
     extend: {
       colors: {
         goose: {
-          50: "#FFF8F0",
-          100: "#FFF0DB",
-          200: "#FFE0B8",
-          300: "#FFD094",
-          400: "#FFC071",
-          500: "#FF9F43",
-          600: "#E8872B",
-          700: "#C66E1A",
-          800: "#A45510",
-          900: "#823C08",
+          50: "#FFF8E6",
+          100: "#FFF1CC",
+          200: "#FFE39A",
+          300: "#FFD468",
+          400: "#FFC546",
+          500: "#FBB929",
+          600: "#E89B00",
+          700: "#B97800",
+          800: "#895900",
+          900: "#5D3C00",
         },
         warm: {
           50: "#FEFCF9",
@@ -27,7 +27,7 @@ const config: Config = {
       },
       fontFamily: {
         serif: ["Georgia", "Cambria", "Times New Roman", "serif"],
-        sans: ["Inter", "system-ui", "sans-serif"],
+        sans: ["Nunito", "PingFang SC", "Hiragino Sans GB", "system-ui", "sans-serif"],
       },
     },
   },

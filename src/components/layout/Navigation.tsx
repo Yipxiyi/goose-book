@@ -1,26 +1,36 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
+import {
+  Compass,
+  GearSix,
+  Graph,
+  House,
+  Moon,
+  Sun,
+  Desktop,
+} from "@phosphor-icons/react";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 
 const navItems = [
-  { href: "/", labelKey: "nav.home", icon: "🏠" },
-  { href: "/explore", labelKey: "nav.explore", icon: "🔍" },
-  { href: "/journey", labelKey: "nav.journey", icon: "🗂️" },
-  { href: "/settings", labelKey: "nav.settings", icon: "⚙️" },
+  { href: "/", labelKey: "nav.home", icon: House },
+  { href: "/explore", labelKey: "nav.explore", icon: Compass },
+  { href: "/journey", labelKey: "nav.journey", icon: Graph },
+  { href: "/settings", labelKey: "nav.settings", icon: GearSix },
 ];
 
 export function Navigation() {
   const pathname = usePathname();
   const { preferences, setTheme, t } = usePreferencesStore();
 
-  const themeIcon =
+  const ThemeIcon =
     preferences.theme === "light"
-      ? "☀️"
+      ? Sun
       : preferences.theme === "dark"
-      ? "🌙"
-      : "🖥️";
+      ? Moon
+      : Desktop;
   const nextTheme =
     preferences.theme === "light"
       ? "dark"
@@ -29,11 +39,19 @@ export function Navigation() {
       : "light";
 
   return (
-    <nav className="sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-100 dark:border-gray-800">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+    <nav className="sticky top-0 z-40 border-b border-[#E8DED8]/80 bg-[#F6F1EE]/86 backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/82">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2 font-sans">
-          <span className="text-xl">🪿</span>
-          <span className="font-bold text-lg text-gray-800 dark:text-gray-100">Goose Book</span>
+          <Image
+            src="/brand/logo.png"
+            alt="Goose Book"
+            width={36}
+            height={36}
+            className="rounded-xl"
+          />
+          <span className="font-sans text-lg font-black text-[#2F2B28] dark:text-gray-100">
+            Goose Book
+          </span>
         </Link>
 
         <div className="flex items-center gap-1">
@@ -43,17 +61,19 @@ export function Navigation() {
                 ? pathname === "/"
                 : pathname.startsWith(item.href);
 
+            const Icon = item.icon;
+
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`px-3 py-1.5 rounded-full text-sm font-sans transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-sans font-bold transition-colors ${
                   isActive
-                    ? "bg-goose-100 text-goose-700 dark:bg-goose-900/30 dark:text-goose-400"
-                    : "text-gray-500 hover:text-gray-700 hover:bg-gray-50 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-800"
+                    ? "bg-white text-[#E89B00] shadow-[0_8px_22px_rgba(47,43,40,0.08)] dark:bg-gray-900 dark:text-goose-300"
+                    : "text-[#7D746D] hover:bg-white/70 hover:text-[#2F2B28] dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-100"
                 }`}
               >
-                <span className="mr-1">{item.icon}</span>
+                <Icon size={18} weight={isActive ? "fill" : "bold"} />
                 <span className="hidden sm:inline">{t(item.labelKey)}</span>
               </Link>
             );
@@ -62,7 +82,7 @@ export function Navigation() {
           <button
             type="button"
             onClick={() => setTheme(nextTheme)}
-            className="ml-2 h-9 w-9 rounded-full border border-gray-200 bg-white/90 text-base shadow-sm transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700"
+            className="ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white/90 text-[#7D746D] shadow-sm transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
             title={t(
               `settings.theme${
                 preferences.theme.charAt(0).toUpperCase() +
@@ -76,7 +96,7 @@ export function Navigation() {
               }`
             )}
           >
-            <span aria-hidden="true">{themeIcon}</span>
+            <ThemeIcon size={18} weight="bold" />
           </button>
         </div>
       </div>

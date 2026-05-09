@@ -7,6 +7,7 @@ import type {
   NarrativeStyle,
   NarrativeStylePreset,
   ReaderSettings,
+  SyncMode,
   SyncProviderConfig,
   SyncRuntimeSnapshot,
   StoryLanguagePreference,
@@ -39,6 +40,7 @@ const DEFAULT_READER_SETTINGS: ReaderSettings = {
 const DEFAULT_PREFERENCES: UserPreferences = {
   id: "default",
   uiLanguage: "zh",
+  syncMode: "local",
   storyLanguagePreference: "follow-ui",
   preferredDepth: 2,
   favoriteTopics: [],
@@ -163,6 +165,7 @@ function normalizePreferences(raw: unknown): UserPreferences {
     ...DEFAULT_PREFERENCES,
     ...parsed,
     uiLanguage,
+    syncMode: parsed.syncMode === "cloud" ? "cloud" : "local",
     deepExploration: normalizeDeepExplorationPreferences(
       parsed.deepExploration
     ),
@@ -232,6 +235,10 @@ export function setFontSize(size: number): void {
 
 export function setNarrativeStylePreference(style?: NarrativeStyle): void {
   savePreferences({ narrativeStylePreference: style });
+}
+
+export function setSyncMode(syncMode: SyncMode): void {
+  savePreferences({ syncMode });
 }
 
 function normalizeProfiles(profiles: ApiProfile[]): ApiProfile[] {

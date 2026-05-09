@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Heart, Sparkle } from "@phosphor-icons/react";
 import {
   buildDailyCuriosity,
   summarizeInterestProfile,
@@ -114,17 +116,34 @@ export default function HomePage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-12 text-center">
-        <h1 className="mb-3 text-4xl font-bold text-gray-800 dark:text-gray-100">
-          {t("home.title")}
-        </h1>
-        <p className="mb-8 text-lg text-gray-500 dark:text-gray-400">
-          {t("home.subtitle")}
-        </p>
+    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mb-12 grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(22rem,0.95fr)]">
+        <div>
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-bold text-[#7D746D] shadow-[0_12px_28px_rgba(47,43,40,0.06)]">
+            <Sparkle size={16} weight="fill" />
+            {preferences.uiLanguage === "zh" ? "故思书" : "Goose Book"}
+          </div>
+          <h1 className="mb-4 max-w-3xl text-5xl font-black leading-[0.95] text-[#2F2B28] dark:text-gray-100 md:text-6xl">
+            {t("home.title")}
+          </h1>
+          <p className="mb-8 max-w-2xl text-lg font-semibold leading-relaxed text-[#7D746D] dark:text-gray-400">
+            {t("home.subtitle")}
+          </p>
+        </div>
+        <div className="relative hidden min-h-[24rem] lg:block">
+          <div className="absolute inset-6 rounded-[3rem] bg-[#FBB929]/25" />
+          <Image
+            src="/brand/illustrations/reading-pose.png"
+            alt="Goose Book reading illustration"
+            fill
+            sizes="520px"
+            className="object-contain drop-shadow-[0_26px_38px_rgba(47,43,40,0.18)]"
+            priority
+          />
+        </div>
 
         {activeDailyTopic && (
-          <section className="mx-auto max-w-3xl text-left">
+          <section className="text-left lg:col-span-2">
             <div className="mb-3 flex items-center justify-between">
               <div className="text-xs font-sans uppercase tracking-[0.18em] text-goose-600 dark:text-goose-400">
                 {t("home.dailyCuriosity")}
@@ -141,7 +160,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => handleDailyCuriosity(activeDailyTopic)}
-              className="mb-4 block w-full rounded-2xl border border-goose-200 bg-gradient-to-br from-goose-50 to-warm-100 p-6 text-left transition-all hover:shadow-lg dark:border-goose-800/30 dark:from-goose-900/20 dark:to-gray-800"
+              className="mb-4 block w-full rounded-[2rem] border border-[#E8DED8] bg-gradient-to-br from-white to-[#FFF1CC] p-6 text-left shadow-[0_18px_38px_rgba(47,43,40,0.08)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_46px_rgba(47,43,40,0.12)] dark:border-goose-800/30 dark:from-goose-900/20 dark:to-gray-800"
             >
               <div className="mb-2 text-sm font-sans text-goose-700 dark:text-goose-300">
                 {t("home.dailyPrimary")}
@@ -190,7 +209,7 @@ export default function HomePage() {
       <section className="mb-8 grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
         <Link
           href="/explore"
-          className="block rounded-2xl bg-goose-500 px-6 py-4 text-center font-sans font-medium text-white transition-colors hover:bg-goose-600"
+        className="block rounded-[1.5rem] bg-[#FBB929] px-6 py-4 text-center font-sans font-black text-[#2F2B28] shadow-[0_14px_28px_rgba(232,155,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00]"
         >
           {t("home.startExploring")}
         </Link>
@@ -297,7 +316,9 @@ export default function HomePage() {
                         <span>
                           {layer.code} · {layer.readTimeLabel[preferences.uiLanguage]}
                         </span>
-                        {story.isFavorited && <span>❤️</span>}
+                        {story.isFavorited && (
+                          <Heart size={16} weight="fill" className="text-[#E89B00]" />
+                        )}
                       </div>
                     </div>
                     <div className="text-xs font-sans text-gray-400 dark:text-gray-500">
@@ -313,7 +334,13 @@ export default function HomePage() {
 
       {recentStories.length === 0 && recentHistory.length === 0 && (
         <div className="py-12 text-center text-gray-400 dark:text-gray-500">
-          <div className="mb-4 text-5xl">🪿</div>
+          <Image
+            src="/brand/logo.png"
+            alt="Goose Book"
+            width={72}
+            height={72}
+            className="mx-auto mb-4 rounded-[1.5rem]"
+          />
           <p>{t("home.noStories")}</p>
         </div>
       )}

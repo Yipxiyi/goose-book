@@ -5,7 +5,7 @@ import type { ReaderSettings } from "@/types";
 interface ReaderToolbarProps {
   settings: ReaderSettings;
   onChange: (settings: Partial<ReaderSettings>) => void;
-  onAddBookmark: () => void;
+  onAddBookmark?: () => void;
 }
 
 export function ReaderToolbar({
@@ -64,13 +64,15 @@ export function ReaderToolbar({
         <option value="0.04em">0.04em</option>
         <option value="0.06em">0.06em</option>
       </select>
-      <button
-        type="button"
-        onClick={onAddBookmark}
-        className="rounded-xl bg-goose-500 px-3 py-2 text-white transition-colors hover:bg-goose-600"
-      >
-        Bookmark
-      </button>
+      {onAddBookmark && (
+        <button
+          type="button"
+          onClick={onAddBookmark}
+          className="rounded-xl bg-[#FBB929] px-3 py-2 font-semibold text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+        >
+          Bookmark
+        </button>
+      )}
     </div>
   );
 }

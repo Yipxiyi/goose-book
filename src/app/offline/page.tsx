@@ -1,8 +1,16 @@
+import Image from "next/image";
+
 export default function OfflinePage() {
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-2xl flex-col justify-center px-6 py-16">
       <div className="rounded-[28px] border border-gray-200 bg-white p-8 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-        <div className="mb-4 text-5xl">🪿</div>
+        <Image
+          src="/brand/logo.png"
+          alt="Goose Book"
+          width={64}
+          height={64}
+          className="mb-4 h-16 w-16 rounded-2xl"
+        />
         <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
           你现在处于离线状态
         </h1>

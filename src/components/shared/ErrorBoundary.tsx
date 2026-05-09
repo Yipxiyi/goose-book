@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, type ReactNode } from "react";
+import Image from "next/image";
 
 interface Props {
   children: ReactNode;
@@ -33,7 +34,13 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-[40vh] flex items-center justify-center">
           <div className="text-center max-w-md mx-auto px-4">
-            <div className="text-4xl mb-4">🪿</div>
+            <Image
+              src="/brand/logo.png"
+              alt="Goose Book"
+              width={56}
+              height={56}
+              className="mx-auto mb-4 h-14 w-14 rounded-2xl"
+            />
             <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2">
               Something went wrong
             </h2>

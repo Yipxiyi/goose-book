@@ -2,17 +2,26 @@
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import {
+  BookmarkSimple,
+  CaretLeft,
+  CaretRight,
+  Export,
+  GearSix,
+  Heart,
+  ShareNetwork,
+} from "@phosphor-icons/react";
 import { BookmarkPanel } from "@/components/reader/BookmarkPanel";
 import { ReaderToc } from "@/components/reader/ReaderToc";
 import { ReaderToolbar } from "@/components/reader/ReaderToolbar";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
-import { StoryCover } from "@/components/story/StoryCover";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
 import {
+  LLMUsageTracker,
   StoryEngine,
+  TOKEN_USAGE_UPDATED_EVENT,
   buildStoryExplorationPath,
-  createTokenUsageRecord,
   exportExplorationPathToMarkdown,
   getNextPendingGaggleChapter,
   getVFormationBranch,
@@ -24,7 +33,9 @@ import {
 import { ExportService } from "@/lib/services/exportService";
 import { LAYERS, getLayerByLevel, getNarrativeStyleName } from "@/constants";
 import type { Story, StoryBookmark, StoryChapter, StoryLayer } from "@/types";
-import { getTokenUsageByPeriod, saveTokenUsage } from "@/lib/storage";
+import { getTokenUsageByPeriod } from "@/lib/storage";
+
+const READER_PAGE_CHAR_LIMIT = 1200;
 
 const FEEDBACK_KEYS = [
   "upvote",
@@ -54,11 +65,84 @@ function replaceStoryLayer(story: Story, layer: StoryLayer): Story {
   };
 }
 
+interface ReaderPageChunk {
+  id: string;
+  chapterId?: string;
+  chapterTitle?: string;
+  content: string;
+  pageNumberInChapter: number;
+}
+
+function splitMarkdownIntoPages(
+  markdown: string,
+  pageCharLimit = READER_PAGE_CHAR_LIMIT
+): string[] {
+  const blocks = markdown
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+  const pages: string[] = [];
+  let current = "";
+
+  for (const block of blocks.length > 0 ? blocks : [markdown.trim()]) {
+    const candidate = current ? `${current}\n\n${block}` : block;
+    if (candidate.length <= pageCharLimit) {
+      current = candidate;
+      continue;
+    }
+
+    if (current) {
+      pages.push(current);
+    }
+
+    if (block.length <= pageCharLimit) {
+      current = block;
+      continue;
+    }
+
+    for (let index = 0; index < block.length; index += pageCharLimit) {
+      const slice = block.slice(index, index + pageCharLimit).trim();
+      if (slice) {
+        pages.push(slice);
+      }
+    }
+    current = "";
+  }
+
+  if (current.trim()) {
+    pages.push(current.trim());
+  }
+
+  return pages.length > 0 ? pages : [""];
+}
+
+function buildReaderPages(
+  chapters: StoryChapter[],
+  fallbackMarkdown: string
+): ReaderPageChunk[] {
+  if (chapters.length === 0) {
+    return splitMarkdownIntoPages(fallbackMarkdown).map((content, index) => ({
+      id: `fallback-${index}`,
+      content,
+      pageNumberInChapter: index + 1,
+    }));
+  }
+
+  return chapters.flatMap((chapter) =>
+    splitMarkdownIntoPages(chapter.content ?? "").map((content, index) => ({
+      id: `${chapter.id}-${index}`,
+      chapterId: chapter.id,
+      chapterTitle: chapter.title,
+      content,
+      pageNumberInChapter: index + 1,
+    }))
+  );
+}
+
 export default function ReaderPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const storyId = searchParams.get("id");
-  const contentRef = useRef<HTMLDivElement>(null);
 
   const { narrativeStylePresets, preferences, setReaderSettings, t, llmConfig } =
     usePreferencesStore();
@@ -84,6 +168,7 @@ export default function ReaderPage() {
   const [deepModeNotice, setDeepModeNotice] = useState("");
   const [todayTokenTotal, setTodayTokenTotal] = useState(0);
   const [showExport, setShowExport] = useState(false);
+  const [showReaderSettings, setShowReaderSettings] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [shareState, setShareState] = useState<{
@@ -96,9 +181,10 @@ export default function ReaderPage() {
     sharedLayer: 1,
   });
   const [activeChapterId, setActiveChapterId] = useState<string | undefined>();
+  const [readerPageIndex, setReaderPageIndex] = useState(0);
   const [bookmarkNote, setBookmarkNote] = useState("");
   const visitedRef = useRef<string | null>(null);
-  const progressSaveRef = useRef(0);
+  const savedPageRef = useRef<string>("");
   const pauseAfterCurrentStepRef = useRef(false);
 
   const lang = preferences.uiLanguage;
@@ -148,59 +234,113 @@ export default function ReaderPage() {
     };
   }, [setCurrentStory]);
 
-  // Track scroll progress
-  useEffect(() => {
-    const handleScroll = () => {
-      if (!currentStory || !contentRef.current) return;
-      const el = contentRef.current;
-      const progress = el.scrollTop / (el.scrollHeight - el.clientHeight || 1);
-      const now = Date.now();
-      if (now - progressSaveRef.current < 700) {
-        return;
-      }
-      progressSaveRef.current = now;
-      const activeChapter =
-        activeChaptersForHooks.find((chapter) => {
-          const target = document.getElementById(chapter.anchor);
-          if (!target) {
-            return false;
-          }
-          return target.offsetTop <= el.scrollTop + 120;
-        }) ?? activeChaptersForHooks[0];
-      setActiveChapterId(activeChapter?.id);
-      updateLayerProgress(currentStory.id, {
-        layerLevel: currentStory.currentLayer,
-        chapterId: activeChapter?.id,
-        progress: Math.min(1, progress),
-        scrollTop: el.scrollTop,
-      });
-    };
-
-    const el = contentRef.current;
-    el?.addEventListener("scroll", handleScroll);
-    return () => el?.removeEventListener("scroll", handleScroll);
-  }, [activeChaptersForHooks, currentStory, updateLayerProgress]);
+  const currentStoryId = currentStory?.id;
+  const currentLayer = currentStory?.currentLayer;
+  const currentLayerProgress = currentLayer
+    ? currentStory?.readingProgressByLayer?.[String(currentLayer)]
+    : undefined;
 
   useEffect(() => {
-    if (!currentStory || !contentRef.current) {
+    if (!currentStoryId || !currentLayer) {
       return;
     }
 
-    const saved =
-      currentStory.readingProgressByLayer?.[String(currentStory.currentLayer)];
-    setActiveChapterId(saved?.chapterId ?? activeChaptersForHooks[0]?.id);
-    contentRef.current.scrollTop = saved?.scrollTop ?? 0;
-  }, [activeChaptersForHooks, currentStory]);
+    setReaderPageIndex(currentLayerProgress?.pageIndex ?? 0);
+    setActiveChapterId(
+      currentLayerProgress?.chapterId ?? activeChaptersForHooks[0]?.id
+    );
+  }, [
+    activeChaptersForHooks,
+    currentLayer,
+    currentLayerProgress?.chapterId,
+    currentLayerProgress?.pageIndex,
+    currentStoryId,
+  ]);
 
   useEffect(() => {
-    getTokenUsageByPeriod("day")
-      .then((entries) =>
+    const refreshTodayTokens = () => {
+      getTokenUsageByPeriod("day")
+        .then((entries) =>
         setTodayTokenTotal(
           entries.reduce((total, entry) => total + entry.totalTokens, 0)
         )
       )
-      .catch(() => setTodayTokenTotal(0));
+        .catch(() => setTodayTokenTotal(0));
+    };
+
+    refreshTodayTokens();
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    window.addEventListener(TOKEN_USAGE_UPDATED_EVENT, refreshTodayTokens);
+    return () =>
+      window.removeEventListener(TOKEN_USAGE_UPDATED_EVENT, refreshTodayTokens);
   }, [currentStory?.id]);
+
+  const activeLayer = useMemo(
+    () =>
+      currentStory
+        ? currentStory.layers.find((l) => l.level === currentStory.currentLayer) ??
+          currentStory.layers[0]
+        : undefined,
+    [currentStory]
+  );
+  const activeDeepExploration = activeLayer?.deepExploration;
+  const activeChapters = useMemo(
+    () =>
+      currentStory?.chapters?.filter(
+        (chapter) => chapter.layerLevel === currentStory.currentLayer
+      ) ?? [],
+    [currentStory?.chapters, currentStory?.currentLayer]
+  );
+  const isStreaming =
+    (loadingLayer !== null || loadingDeepStepId !== null) &&
+    Boolean(streamingContent);
+  const displayedMarkdown = isStreaming
+    ? streamingContent
+    : activeLayer?.content ?? "";
+  const readerPages = useMemo(
+    () => buildReaderPages(activeChapters, displayedMarkdown),
+    [activeChapters, displayedMarkdown]
+  );
+  const clampedReaderPageIndex = Math.min(
+    readerPageIndex,
+    Math.max(0, readerPages.length - 1)
+  );
+  const currentReaderPage = readerPages[clampedReaderPageIndex] ?? readerPages[0];
+
+  useEffect(() => {
+    if (!currentStory || isStreaming || readerPages.length === 0) {
+      return;
+    }
+
+    const page = readerPages[clampedReaderPageIndex];
+    const progress =
+      readerPages.length <= 1
+        ? 1
+        : clampedReaderPageIndex / Math.max(1, readerPages.length - 1);
+    const saveKey = `${currentStory.id}:${currentStory.currentLayer}:${clampedReaderPageIndex}:${page?.chapterId ?? ""}`;
+    if (savedPageRef.current === saveKey) {
+      return;
+    }
+    savedPageRef.current = saveKey;
+
+    setActiveChapterId(page?.chapterId ?? activeChapters[0]?.id);
+    void updateLayerProgress(currentStory.id, {
+      layerLevel: currentStory.currentLayer,
+      chapterId: page?.chapterId ?? activeChapters[0]?.id,
+      progress,
+      pageIndex: clampedReaderPageIndex,
+    });
+  }, [
+    activeChapters,
+    clampedReaderPageIndex,
+    currentStory,
+    isStreaming,
+    readerPages,
+    updateLayerProgress,
+  ]);
 
   const handleSwitchLayer = useCallback(
     async (level: number) => {
@@ -237,18 +377,16 @@ export default function ReaderPage() {
 
         await addLayerToStory(currentStory.id, layer);
 
-        await saveTokenUsage(
-          createTokenUsageRecord({
-            config: llmConfig,
-            storyId: currentStory.id,
-            layerLevel: level,
-            mode: isDeepLayer ? "deep-outline" : "layer",
-            inputTokens,
-            outputTokens,
-            inputText: currentStory.topic,
-            outputText: layer.content,
-          })
-        );
+        await LLMUsageTracker.record({
+          config: llmConfig,
+          storyId: currentStory.id,
+          layerLevel: level,
+          mode: isDeepLayer ? "deep-outline" : "layer",
+          inputTokens,
+          outputTokens,
+          inputText: currentStory.topic,
+          outputText: layer.content,
+        });
         if (isDeepLayer) {
           setDeepModeNotice(
             lang === "zh"
@@ -340,18 +478,16 @@ export default function ReaderPage() {
     ) => {
       await addLayerToStory(story.id, layer);
       if (usage) {
-        await saveTokenUsage(
-          createTokenUsageRecord({
-            config: llmConfig!,
-            storyId: story.id,
-            layerLevel: layer.level,
-            mode: usage.mode,
-            inputTokens: usage.inputTokens,
-            outputTokens: usage.outputTokens,
-            inputText: story.topic,
-            outputText: layer.content,
-          })
-        );
+        await LLMUsageTracker.record({
+          config: llmConfig!,
+          storyId: story.id,
+          layerLevel: layer.level,
+          mode: usage.mode,
+          inputTokens: usage.inputTokens,
+          outputTokens: usage.outputTokens,
+          inputText: story.topic,
+          outputText: layer.content,
+        });
       }
 
       const nextStory = replaceStoryLayer(story, layer);
@@ -622,11 +758,18 @@ export default function ReaderPage() {
     });
   }, [shareState.shareId, shareState.sharedLayer]);
 
-  const handleSelectChapter = useCallback((chapter: StoryChapter) => {
-    setActiveChapterId(chapter.id);
-    const target = document.getElementById(chapter.anchor);
-    target?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
+  const handleSelectChapter = useCallback(
+    (chapter: StoryChapter) => {
+      setActiveChapterId(chapter.id);
+      setReaderPageIndex((current) => {
+        const targetIndex = readerPages.findIndex(
+          (page) => page.chapterId === chapter.id
+        );
+        return targetIndex >= 0 ? targetIndex : current;
+      });
+    },
+    [readerPages]
+  );
 
   const handleAddBookmark = useCallback(async () => {
     if (!currentStory) {
@@ -710,18 +853,25 @@ export default function ReaderPage() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center">
-          <div className="text-4xl mb-4">🪿</div>
-          <div className="text-gray-500 dark:text-gray-400 font-sans">{t("reader.loading")}</div>
+          <div className="text-gray-500 dark:text-gray-400 font-sans">
+            {t("reader.loading")}
+          </div>
         </div>
       </div>
     );
   }
 
-  const activeLayer =
-    currentStory.layers.find((l) => l.level === currentStory.currentLayer) ??
-    currentStory.layers[0];
+  if (!activeLayer) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <div className="text-center font-sans text-gray-500 dark:text-gray-400">
+          {t("reader.loading")}
+        </div>
+      </div>
+    );
+  }
+
   const explorationPath = buildStoryExplorationPath(currentStory.id, stories);
-  const activeDeepExploration = activeLayer?.deepExploration;
   const projectedDeepTotal = activeDeepExploration?.estimate
     ? todayTokenTotal + activeDeepExploration.estimate.projectedTotalTokens
     : 0;
@@ -733,14 +883,9 @@ export default function ReaderPage() {
     activeDeepExploration?.mode === "v-formation"
       ? getVisibleVFormationBranches(activeDeepExploration)
       : [];
-  const activeChapters = currentStory.chapters?.filter(
-    (chapter) => chapter.layerLevel === currentStory.currentLayer
-  ) ?? [];
-  const isStreaming = (loadingLayer !== null || loadingDeepStepId !== null) && Boolean(streamingContent);
-  const displayedMarkdown = isStreaming ? streamingContent : activeLayer?.content ?? "";
   const readerFontFamily =
     preferences.readerSettings.font === "system-sans"
-      ? "Inter, ui-sans-serif, system-ui, sans-serif"
+      ? '"PingFang SC", "Nunito", ui-sans-serif, system-ui, sans-serif'
       : preferences.readerSettings.font === "noto-serif-sc"
       ? '"Noto Serif SC", ui-serif, Georgia, serif'
       : preferences.readerSettings.font === "lxgw-wenkai"
@@ -748,20 +893,23 @@ export default function ReaderPage() {
       : preferences.readerSettings.font === "custom" &&
         preferences.readerSettings.customFontFamily?.trim()
       ? preferences.readerSettings.customFontFamily
-      : 'Georgia, "Times New Roman", "Songti SC", serif';
+      : '"PingFang SC", "Songti SC", "Kaiti SC", serif';
 
   return (
-    <div className="max-w-3xl lg:max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <button
+          type="button"
           onClick={() => router.back()}
-          className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 font-sans text-sm"
+          className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-semibold text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
         >
-          ← {t("reader.back")}
+          <CaretLeft size={16} weight="bold" />
+          {t("reader.back")}
         </button>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-full border border-gray-200 px-3 py-1 text-xs font-sans text-gray-500 dark:border-gray-700 dark:text-gray-300">
+          <div className="flex items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-3 py-1 text-xs font-sans text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+            <ShareNetwork size={15} weight="bold" />
             <label>{t("reader.share")}</label>
             <select
               value={shareState.sharedLayer}
@@ -783,7 +931,7 @@ export default function ReaderPage() {
               <button
                 type="button"
                 onClick={handleCreateShare}
-                className="text-goose-600"
+                className="font-semibold text-[#E89B00]"
               >
                 {shareState.loading ? "..." : t("general.confirm")}
               </button>
@@ -794,23 +942,32 @@ export default function ReaderPage() {
             )}
           </div>
           <button
-            onClick={() => toggleFavorite(currentStory.id)}
-            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            type="button"
+            onClick={() => void toggleFavorite(currentStory.id)}
+            className={`rounded-full border p-2 transition-colors ${
+              currentStory.isFavorited
+                ? "border-[#FBB929] bg-[#FBB929]/20 text-[#E89B00]"
+                : "border-[#E8DED8] bg-white text-[#7D746D] hover:text-[#E89B00] dark:border-gray-700 dark:bg-gray-900"
+            }`}
             title={
               currentStory.isFavorited
                 ? t("reader.unfavorite")
                 : t("reader.favorite")
             }
           >
-            {currentStory.isFavorited ? "❤️" : "🤍"}
+            <Heart
+              size={19}
+              weight={currentStory.isFavorited ? "fill" : "bold"}
+            />
           </button>
           <div className="relative">
             <button
+              type="button"
               onClick={() => setShowExport(!showExport)}
-              className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              className="rounded-full border border-[#E8DED8] bg-white p-2 text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900"
               title={t("reader.export")}
             >
-              📤
+              <Export size={19} weight="bold" />
             </button>
             {showExport && (
               <div className="absolute right-0 top-full mt-2 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-2 z-10 min-w-[180px]">
@@ -845,10 +1002,10 @@ export default function ReaderPage() {
       </div>
 
       {/* Title */}
-      <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">
+      <h1 className="max-w-4xl text-4xl font-black leading-tight text-[#2F2B28] dark:text-gray-100">
         {currentStory.title}
       </h1>
-      <div className="flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400 font-sans mb-6">
+      <div className="mb-6 mt-3 flex flex-wrap items-center gap-3 text-sm font-sans text-[#7D746D] dark:text-gray-400">
         <span>
           {getNarrativeStyleName(
             currentStory.narrativeStyle,
@@ -867,74 +1024,67 @@ export default function ReaderPage() {
         )}
       </div>
 
-      <section className="mb-6 grid gap-5 rounded-3xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-[10rem_minmax(0,1fr)]">
-        <StoryCover story={currentStory} compact />
-        <div className="space-y-4">
-          <ReaderToolbar
-            settings={preferences.readerSettings}
-            onChange={setReaderSettings}
-            onAddBookmark={() => void handleAddBookmark()}
-          />
-          <input
-            value={bookmarkNote}
-            onChange={(event) => setBookmarkNote(event.target.value)}
-            placeholder={lang === "zh" ? "书签备注（可选）" : "Bookmark note (optional)"}
-            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 font-sans text-sm dark:border-gray-700 dark:bg-gray-900"
-          />
-          <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
-            <div
-              className="h-full bg-goose-500"
-              style={{
-                width: `${Math.round(
-                  (currentStory.readingProgressByLayer?.[
-                    String(currentStory.currentLayer)
-                  ]?.progress ?? currentStory.readProgress) * 100
-                )}%`,
-              }}
+      <section className="mb-6 rounded-[1.75rem] border border-[#E8DED8] bg-white p-4 shadow-[0_18px_34px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="mb-2 flex items-center justify-between text-xs font-sans font-semibold text-[#7D746D] dark:text-gray-400">
+              <span>
+                {lang === "zh"
+                  ? `第 ${clampedReaderPageIndex + 1} / ${readerPages.length} 页`
+                  : `Page ${clampedReaderPageIndex + 1} / ${readerPages.length}`}
+              </span>
+              <span>{Math.round((currentStory.readingProgressByLayer?.[
+                String(currentStory.currentLayer)
+              ]?.progress ?? currentStory.readProgress) * 100)}%</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-[#F6F1EE] dark:bg-gray-800">
+              <div
+                className="h-full rounded-full bg-[#FBB929]"
+                style={{
+                  width: `${Math.round(
+                    (currentStory.readingProgressByLayer?.[
+                      String(currentStory.currentLayer)
+                    ]?.progress ?? currentStory.readProgress) * 100
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+          <div className="relative flex flex-wrap items-center gap-2">
+            <input
+              value={bookmarkNote}
+              onChange={(event) => setBookmarkNote(event.target.value)}
+              placeholder={
+                lang === "zh" ? "书签备注（可选）" : "Bookmark note (optional)"
+              }
+              className="min-w-0 flex-1 rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 sm:w-56"
             />
+            <button
+              type="button"
+              onClick={() => void handleAddBookmark()}
+              className="inline-flex items-center gap-2 rounded-2xl border border-[#E8DED8] px-4 py-2 font-sans text-sm font-semibold text-[#7D746D] transition-colors hover:text-[#E89B00] dark:border-gray-700 dark:text-gray-300"
+            >
+              <BookmarkSimple size={17} weight="bold" />
+              {lang === "zh" ? "加书签" : "Bookmark"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowReaderSettings((value) => !value)}
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+            >
+              <GearSix size={17} weight="bold" />
+              {lang === "zh" ? "阅读设置" : "Reading"}
+            </button>
+            {showReaderSettings && (
+              <div className="absolute right-0 top-full z-20 mt-3 w-[min(92vw,34rem)] rounded-[1.5rem] border border-[#E8DED8] bg-white p-3 shadow-[0_22px_46px_rgba(47,43,40,0.16)] dark:border-gray-700 dark:bg-gray-900">
+                <ReaderToolbar
+                  settings={preferences.readerSettings}
+                  onChange={setReaderSettings}
+                />
+              </div>
+            )}
           </div>
         </div>
-      </section>
-
-      <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-        <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
-          {t("reader.feedback")}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <FeedbackButton
-            label={t("reader.feedbackUpvote")}
-            onClick={() => void handleFeedback("upvote")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackDownvote")}
-            onClick={() => void handleFeedback("downvote")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackTooShallow")}
-            onClick={() => void handleFeedback("too-shallow")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackTooDeep")}
-            onClick={() => void handleFeedback("too-deep")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackNotInteresting")}
-            onClick={() => void handleFeedback("not-interesting")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackFactQuestionable")}
-            onClick={() => void handleFeedback("fact-questionable")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackStyleMismatch")}
-            onClick={() => void handleFeedback("style-mismatch")}
-          />
-        </div>
-        {feedbackMessage && (
-          <div className="mt-3 text-sm font-sans text-goose-700 dark:text-goose-300">
-            {feedbackMessage}
-          </div>
-        )}
       </section>
 
       {/* Layer tabs */}
@@ -1001,7 +1151,7 @@ export default function ReaderPage() {
         currentStory.suggestedLayer !== currentStory.currentLayer && (
           <div className="mb-6 p-3 bg-goose-50 dark:bg-goose-900/20 rounded-xl border border-goose-200 dark:border-goose-800/30 flex items-center justify-between">
             <div className="text-sm font-sans">
-              💡 {t("reader.recommended")}：
+              {t("reader.recommended")}：
               <span className="font-bold">
                 {getLayerByLevel(currentStory.suggestedLayer).code}
               </span>
@@ -1307,7 +1457,7 @@ export default function ReaderPage() {
         </section>
       )}
 
-      <div className="mb-8 grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)_14rem]">
+      <div className="mb-8 grid gap-6 xl:grid-cols-[14rem_minmax(0,76ch)_14rem] xl:justify-center">
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
             {lang === "zh" ? "目录" : "Contents"}
@@ -1319,10 +1469,22 @@ export default function ReaderPage() {
           />
         </aside>
 
-        <div
-          ref={contentRef}
-          className="max-h-[72vh] overflow-y-auto rounded-3xl border border-gray-100 bg-white px-5 py-6 dark:border-gray-800 dark:bg-gray-900 sm:px-8"
-        >
+        <article className="rounded-[2rem] border border-[#E8DED8] bg-white px-5 py-7 shadow-[0_22px_48px_rgba(47,43,40,0.07)] dark:border-gray-800 dark:bg-gray-900 sm:px-10">
+          {currentReaderPage?.chapterTitle && (
+            <div className="mb-6 border-b border-[#E8DED8] pb-4 font-sans dark:border-gray-800">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#7D746D]">
+                {lang === "zh" ? "当前章节" : "Current chapter"}
+              </div>
+              <h2 className="mt-1 text-lg font-black text-[#2F2B28] dark:text-gray-100">
+                {currentReaderPage.chapterTitle}
+              </h2>
+              <div className="mt-1 text-xs font-semibold text-[#7D746D]">
+                {lang === "zh"
+                  ? `章节内第 ${currentReaderPage.pageNumberInChapter} 页`
+                  : `Chapter page ${currentReaderPage.pageNumberInChapter}`}
+              </div>
+            </div>
+          )}
           <div
             className="story-content"
             style={{
@@ -1332,20 +1494,49 @@ export default function ReaderPage() {
               letterSpacing: preferences.readerSettings.letterSpacing,
             }}
           >
-            {isStreaming || activeChapters.length === 0 ? (
+            {isStreaming ? (
               <StreamingMarkdownRenderer
                 markdown={displayedMarkdown}
                 streaming={isStreaming}
               />
             ) : (
-              activeChapters.map((chapter) => (
-                <section key={chapter.id} id={chapter.anchor} className="scroll-mt-6">
-                  <StreamingMarkdownRenderer markdown={chapter.content ?? ""} />
-                </section>
-              ))
+              <StreamingMarkdownRenderer
+                markdown={currentReaderPage?.content ?? ""}
+              />
             )}
           </div>
-        </div>
+          <div className="mt-8 flex flex-col gap-3 border-t border-[#E8DED8] pt-5 font-sans sm:flex-row sm:items-center sm:justify-between dark:border-gray-800">
+            <button
+              type="button"
+              onClick={() =>
+                setReaderPageIndex((value) => Math.max(0, value - 1))
+              }
+              disabled={clampedReaderPageIndex === 0 || isStreaming}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E8DED8] px-4 py-2 text-sm font-bold text-[#7D746D] transition-colors hover:text-[#2F2B28] disabled:opacity-40 dark:border-gray-700 dark:text-gray-300"
+            >
+              <CaretLeft size={16} weight="bold" />
+              {lang === "zh" ? "上一页" : "Previous page"}
+            </button>
+            <div className="text-center text-xs font-bold uppercase tracking-wider text-[#7D746D]">
+              {clampedReaderPageIndex + 1} / {readerPages.length}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setReaderPageIndex((value) =>
+                  Math.min(readerPages.length - 1, value + 1)
+                )
+              }
+              disabled={
+                clampedReaderPageIndex >= readerPages.length - 1 || isStreaming
+              }
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#FBB929] px-4 py-2 text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-40"
+            >
+              {lang === "zh" ? "下一页" : "Next page"}
+              <CaretRight size={16} weight="bold" />
+            </button>
+          </div>
+        </article>
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
@@ -1480,29 +1671,53 @@ export default function ReaderPage() {
         </section>
       )}
 
+      <section className="mt-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_34px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+        <div className="mb-3 text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
+          {t("reader.feedback")}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <FeedbackButton
+            label={t("reader.feedbackUpvote")}
+            onClick={() => void handleFeedback("upvote")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackDownvote")}
+            onClick={() => void handleFeedback("downvote")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackTooShallow")}
+            onClick={() => void handleFeedback("too-shallow")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackTooDeep")}
+            onClick={() => void handleFeedback("too-deep")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackNotInteresting")}
+            onClick={() => void handleFeedback("not-interesting")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackFactQuestionable")}
+            onClick={() => void handleFeedback("fact-questionable")}
+          />
+          <FeedbackButton
+            label={t("reader.feedbackStyleMismatch")}
+            onClick={() => void handleFeedback("style-mismatch")}
+          />
+        </div>
+        {feedbackMessage && (
+          <div className="mt-3 text-sm font-sans font-semibold text-[#E89B00]">
+            {feedbackMessage}
+          </div>
+        )}
+      </section>
+
       {/* Bottom toolbar */}
       <div className="mt-8 pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-sm text-gray-400 dark:text-gray-500 font-sans">
         <div className="flex items-center gap-4">
-          {/* Font size */}
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() =>
-                usePreferencesStore.getState().setFontSize(Math.max(12, fontSize - 1))
-              }
-              className="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-800"
-            >
-              A-
-            </button>
-            <span className="text-xs">{fontSize}</span>
-            <button
-              onClick={() =>
-                usePreferencesStore.getState().setFontSize(Math.min(24, fontSize + 1))
-              }
-              className="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-100 dark:hover:bg-gray-800"
-            >
-              A+
-            </button>
-          </div>
+          <span>
+            {lang === "zh" ? `字号 ${fontSize}px` : `Font ${fontSize}px`}
+          </span>
         </div>
         <div className="text-xs">
           {currentStory.layers.length} / 5 {lang === "zh" ? "层" : "layers"}

@@ -25,6 +25,16 @@ Goose Book 是一款基于 LLM 的知识故事化 Web 应用。用户输入好�
 5. `docs/ARCHITECTURE.md` — 架构说明
 6. `docs/TASKS.md` — 任务池
 
+涉及 UI、品牌、插画、交互或素材生成的任务，还必须始终先阅读：
+
+1. `docs/DESIGN.md` — 视觉设计、界面结构与交互规则
+2. `docs/BRAND.md` — 品牌系统、插画方向与资产使用规则
+
+### 素材系统
+
+- 涉及 UI、品牌、插画、交互或素材生成时，必须使用并遵守 `docs/Assets/` 下定义的资产系统。
+- 除非用户明确要求，不要在 `docs/Assets/` 之外创建随机素材目录或平行资产结构。
+
 ### 工作流程
 
 1. **接到任务后**：先阅读 PRD、SPEC、CODE_STYLE、ARCHITECTURE，理解上下文

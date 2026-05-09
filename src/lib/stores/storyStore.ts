@@ -269,7 +269,10 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   },
 
   toggleFavorite: async (storyId) => {
-    const story = get().stories.find((item) => item.id === storyId);
+    const state = get();
+    const story =
+      state.stories.find((item) => item.id === storyId) ??
+      (state.currentStory?.id === storyId ? state.currentStory : null);
     if (!story) {
       return;
     }
@@ -283,7 +286,9 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     const favorites = await getFavoriteStories();
 
     set((state) => ({
-      stories: state.stories.map((item) => (item.id === storyId ? updated : item)),
+      stories: state.stories.some((item) => item.id === storyId)
+        ? state.stories.map((item) => (item.id === storyId ? updated : item))
+        : [updated, ...state.stories],
       currentStory:
         state.currentStory?.id === storyId ? updated : state.currentStory,
       favorites,

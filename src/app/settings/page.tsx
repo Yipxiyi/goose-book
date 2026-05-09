@@ -11,6 +11,7 @@ import {
 } from "@/constants";
 import {
   ExportService,
+  TOKEN_USAGE_UPDATED_EVENT,
   type ExportCollection,
   formatFileSize,
   mergeRemoteSnapshotIntoLocal,
@@ -35,10 +36,8 @@ import {
   clearSyncProviderConfig,
   clearSyncRuntimeSnapshot,
   exportSettingsSnapshot,
-  getSyncProviderConfig,
   getSyncRuntimeSnapshot,
   importSettingsSnapshot,
-  saveSyncProviderConfig,
   saveSyncRuntimeSnapshot,
   testLLMConnection,
 } from "@/lib/storage/localstorage";
@@ -134,6 +133,7 @@ export default function SettingsPage() {
     setNarrativeStylePreference,
     setPreferredDepth,
     setReaderSettings,
+    setSyncMode,
     setStoryLanguagePreference,
     setUILanguage,
     storageMode,
@@ -291,7 +291,9 @@ export default function SettingsPage() {
     syncConfigForm.projectUrl.trim() && syncConfigForm.publishableKey.trim()
   );
   const canRunCloudSync =
-    hasSyncConfig && syncRuntime.status === "authenticated";
+    hasSyncConfig &&
+    preferences.syncMode === "cloud" &&
+    syncRuntime.status === "authenticated";
   const syncStatusLabel =
     preferences.uiLanguage === "zh"
       ? {
@@ -327,6 +329,20 @@ export default function SettingsPage() {
     loadStories,
     refreshStorageMode,
   ]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const refreshTokenRecords = () => {
+      void getAllTokenUsage().then(setTokenRecords);
+    };
+
+    window.addEventListener(TOKEN_USAGE_UPDATED_EVENT, refreshTokenRecords);
+    return () =>
+      window.removeEventListener(TOKEN_USAGE_UPDATED_EVENT, refreshTokenRecords);
+  }, []);
 
   useEffect(() => {
     const runtime = getSyncRuntimeSnapshot();
@@ -1027,6 +1043,7 @@ export default function SettingsPage() {
     }
 
     setIsSyncBusy(true);
+    setSyncMode("cloud");
     const nextRuntime = saveSyncRuntimeSnapshot({
       status: "authenticating",
       lastError: undefined,
@@ -1060,6 +1077,7 @@ export default function SettingsPage() {
     }
 
     setIsSyncBusy(true);
+    setSyncMode("cloud");
     const nextRuntime = saveSyncRuntimeSnapshot({
       status: "authenticating",
       lastError: undefined,
@@ -1163,6 +1181,7 @@ export default function SettingsPage() {
       });
       clearSyncRuntimeSnapshot();
       setSyncRuntime({ status: "ready" });
+      setSyncMode("local");
     } catch (error) {
       const failedRuntime = saveSyncRuntimeSnapshot({
         status: "error",
@@ -1177,6 +1196,7 @@ export default function SettingsPage() {
   const handleClearSyncConfig = () => {
     clearSyncProviderConfig();
     clearSyncRuntimeSnapshot();
+    setSyncMode("local");
     setSyncConfigForm({
       ...HOSTED_SYNC_CONFIG,
       email: "",
@@ -2188,8 +2208,8 @@ export default function SettingsPage() {
             </h2>
             <p className="mt-2 max-w-2xl text-sm font-sans text-gray-500 dark:text-gray-400">
               {preferences.uiLanguage === "zh"
-                ? "把 Goose Book 安装到桌面或主屏，离线时继续阅读本地历史；联网后再用 Supabase 把设置、历史、收藏、日记、知识图谱和自定义风格同步到云端。"
-                : "Install Goose Book on desktop or mobile, keep reading local history while offline, and sync settings, history, favorites, journal entries, knowledge graphs, and custom styles through Supabase when you are back online."}
+                ? "把 Goose Book 安装到桌面或主屏，离线时继续阅读本地历史；联网后可登录官方同步服务，在设备之间恢复设置、历史、收藏、日记、知识图谱和自定义风格。"
+                : "Install Goose Book on desktop or mobile, keep reading local history while offline, and sign in to the hosted sync service to restore settings, history, favorites, journal entries, knowledge graphs, and custom styles across devices."}
             </p>
           </div>
           <span className="rounded-full bg-goose-50 px-3 py-1 text-xs font-sans font-semibold text-goose-700 dark:bg-goose-900/20 dark:text-goose-300">
@@ -2281,13 +2301,13 @@ export default function SettingsPage() {
               <div>
                 <div className="text-base font-semibold text-gray-800 dark:text-gray-100">
                   {preferences.uiLanguage === "zh"
-                    ? "Supabase 云同步"
-                    : "Supabase cloud sync"}
+                    ? "Goose Book 云同步"
+                    : "Goose Book cloud sync"}
                 </div>
                 <div className="mt-1 text-sm font-sans text-gray-500 dark:text-gray-400">
                   {preferences.uiLanguage === "zh"
-                    ? "默认本地优先，不上传明文 API Key。登录后你可以选择先上传本地快照，或先把云端数据合并回来。"
-                    : "Local data stays the source of truth by default, and plaintext API keys never leave the device. After signing in, you can upload the local snapshot first or merge cloud data back into this device."}
+                    ? "你可以只把数据保留在本地，也可以登录 Goose Book 的同步服务，让故事、进度、收藏和设置在设备间恢复。无需填写后端配置。"
+                    : "Keep everything local, or sign in to the Goose Book sync service to restore stories, progress, favorites, and settings across devices. No backend configuration is required."}
                 </div>
               </div>
               <span className="rounded-full bg-white px-3 py-1 text-xs font-sans font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
@@ -2296,20 +2316,59 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid gap-4">
-              <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                {hasSyncConfig
-                  ? preferences.uiLanguage === "zh"
-                    ? "官方同步服务已由环境变量配置。"
-                    : "The hosted sync service is configured through environment variables."
-                  : preferences.uiLanguage === "zh"
-                  ? "官方同步服务尚未配置环境变量。"
-                  : "The hosted sync service is missing environment variables."}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setSyncMode("local")}
+                  className={`rounded-2xl border p-4 text-left transition-colors ${
+                    preferences.syncMode === "local"
+                      ? "border-goose-400 bg-goose-50 text-goose-800 dark:border-goose-500 dark:bg-goose-900/20 dark:text-goose-200"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-goose-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                  }`}
+                >
+                  <div className="font-semibold">
+                    {preferences.uiLanguage === "zh"
+                      ? "仅保留在本地"
+                      : "Local only"}
+                  </div>
+                  <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    {preferences.uiLanguage === "zh"
+                      ? "不登录，不上传，数据只留在当前浏览器。"
+                      : "No sign-in, no upload, data stays in this browser."}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSyncMode("cloud")}
+                  className={`rounded-2xl border p-4 text-left transition-colors ${
+                    preferences.syncMode === "cloud"
+                      ? "border-goose-400 bg-goose-50 text-goose-800 dark:border-goose-500 dark:bg-goose-900/20 dark:text-goose-200"
+                      : "border-gray-200 bg-white text-gray-700 hover:border-goose-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                  }`}
+                >
+                  <div className="font-semibold">
+                    {preferences.uiLanguage === "zh"
+                      ? "登录云同步"
+                      : "Cloud sync"}
+                  </div>
+                  <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    {preferences.uiLanguage === "zh"
+                      ? "登录后以云端为权威，本地保留缓存。"
+                      : "After sign-in, cloud becomes authoritative and this device keeps a local cache."}
+                  </div>
+                </button>
               </div>
+
+              {!hasSyncConfig && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-sans text-amber-800 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
+                  {preferences.uiLanguage === "zh"
+                    ? "云同步服务尚未在部署环境中配置。"
+                    : "Cloud sync is not configured in this deployment environment."}
+                </div>
+              )}
+
+              {preferences.syncMode === "cloud" && (
               <div className="grid gap-4 md:grid-cols-2">
-                <InfoCard
-                  label={preferences.uiLanguage === "zh" ? "同步表" : "Sync table"}
-                  value={syncConfigForm.tableName}
-                />
                 <Field
                   label={
                     preferences.uiLanguage === "zh"
@@ -2326,6 +2385,7 @@ export default function SettingsPage() {
                   type="email"
                 />
               </div>
+              )}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <InfoCard
@@ -2352,7 +2412,9 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => void handleOAuthSyncSignIn("google")}
-                  disabled={!hasSyncConfig || isSyncBusy}
+                  disabled={
+                    preferences.syncMode !== "cloud" || !hasSyncConfig || isSyncBusy
+                  }
                   className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600 disabled:opacity-50"
                 >
                   {preferences.uiLanguage === "zh" ? "使用 Google 登录" : "Sign in with Google"}
@@ -2360,7 +2422,9 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => void handleOAuthSyncSignIn("apple")}
-                  disabled={!hasSyncConfig || isSyncBusy}
+                  disabled={
+                    preferences.syncMode !== "cloud" || !hasSyncConfig || isSyncBusy
+                  }
                   className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 disabled:opacity-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
                 >
                   {preferences.uiLanguage === "zh" ? "使用 Apple 登录" : "Sign in with Apple"}
@@ -2369,7 +2433,10 @@ export default function SettingsPage() {
                   type="button"
                   onClick={() => void handleRequestMagicLink()}
                   disabled={
-                    !hasSyncConfig || !syncConfigForm.email.trim() || isSyncBusy
+                    preferences.syncMode !== "cloud" ||
+                    !hasSyncConfig ||
+                    !syncConfigForm.email.trim() ||
+                    isSyncBusy
                   }
                   className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 disabled:opacity-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
                 >
@@ -2397,23 +2464,23 @@ export default function SettingsPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={() => void handleUploadLocalSnapshot()}
-                  disabled={!canRunCloudSync || isSyncBusy}
-                  className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-                >
-                  {preferences.uiLanguage === "zh"
-                    ? "先上传本地快照"
-                    : "Upload local snapshot first"}
-                </button>
-                <button
-                  type="button"
                   onClick={() => void handleMergeSync()}
                   disabled={!canRunCloudSync || isSyncBusy}
                   className="rounded-xl bg-goose-500 px-4 py-3 text-sm font-sans text-white transition-colors hover:bg-goose-600 disabled:opacity-50"
                 >
                   {preferences.uiLanguage === "zh"
-                    ? "合并云端并回写"
-                    : "Merge cloud snapshot"}
+                    ? "立即同步"
+                    : "Sync now"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleUploadLocalSnapshot()}
+                  disabled={!canRunCloudSync || isSyncBusy}
+                  className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                >
+                  {preferences.uiLanguage === "zh"
+                    ? "用本机数据覆盖云端"
+                    : "Replace cloud with this device"}
                 </button>
               </div>
 

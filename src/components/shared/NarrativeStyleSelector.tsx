@@ -1,12 +1,24 @@
 "use client";
 
 import { NARRATIVE_STYLES } from "@/constants";
+import {
+  BookOpen,
+  ChatCircleText,
+  Detective,
+  Flask,
+  Hourglass,
+  MagicWand,
+  Notebook,
+  PenNib,
+  Sparkle,
+} from "@phosphor-icons/react";
 import type {
   Language,
   NarrativeStyle,
   NarrativeStylePreset,
   SystemNarrativeStyle,
 } from "@/types";
+import type { Icon } from "@phosphor-icons/react";
 
 interface Props {
   value?: NarrativeStyle;
@@ -16,15 +28,15 @@ interface Props {
   showAuto?: boolean;
 }
 
-const STYLE_ICONS: Record<SystemNarrativeStyle, string> = {
-  story: "📖",
-  detective: "🔍",
-  timeTravel: "⏳",
-  conversation: "💬",
-  experiment: "🧪",
-  poetic: "🌸",
-  dictionary: "📚",
-  casual: "😄",
+const STYLE_ICONS: Record<SystemNarrativeStyle, Icon> = {
+  story: BookOpen,
+  detective: Detective,
+  timeTravel: Hourglass,
+  conversation: ChatCircleText,
+  experiment: Flask,
+  poetic: PenNib,
+  dictionary: Notebook,
+  casual: MagicWand,
 };
 
 export function NarrativeStyleSelector({
@@ -45,7 +57,7 @@ export function NarrativeStyleSelector({
               : "bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 hover:border-goose-300 dark:hover:border-goose-600"
           }`}
         >
-          <div className="text-lg mb-1">✨</div>
+          <Sparkle className="mb-1" size={22} weight="fill" />
           <div
             className={`text-sm font-sans font-medium ${
               !value ? "text-white" : "text-gray-800 dark:text-gray-100"
@@ -57,6 +69,7 @@ export function NarrativeStyleSelector({
       )}
       {NARRATIVE_STYLES.map((style) => {
         const isSelected = value === style.id;
+        const Icon = STYLE_ICONS[style.id];
         return (
           <button
             key={style.id}
@@ -67,7 +80,7 @@ export function NarrativeStyleSelector({
                 : "bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 hover:border-goose-300 dark:hover:border-goose-600"
             }`}
           >
-            <div className="text-lg mb-1">{STYLE_ICONS[style.id]}</div>
+            <Icon className="mb-1" size={22} weight={isSelected ? "fill" : "bold"} />
             <div
               className={`text-sm font-sans font-medium ${
                 isSelected ? "text-white" : "text-gray-800 dark:text-gray-100"
@@ -99,7 +112,7 @@ export function NarrativeStyleSelector({
                 : "bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 hover:border-goose-300 dark:hover:border-goose-600"
             }`}
           >
-            <div className="text-lg mb-1">✍️</div>
+            <PenNib className="mb-1" size={22} weight={isSelected ? "fill" : "bold"} />
             <div
               className={`text-sm font-sans font-medium ${
                 isSelected ? "text-white" : "text-gray-800 dark:text-gray-100"

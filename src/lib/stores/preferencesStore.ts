@@ -7,6 +7,7 @@ import type {
   NarrativeStyle,
   NarrativeStylePreset,
   ReaderSettings,
+  SyncMode,
   StorageMode,
   StoryLanguagePreference,
   Theme,
@@ -22,6 +23,7 @@ import {
   getPreferences,
   saveLLMConfig,
   savePreferences,
+  setSyncMode as persistSyncMode,
   testLLMConnection,
   upsertNarrativeStylePreset,
   upsertApiProfile,
@@ -59,6 +61,7 @@ interface PreferencesState {
   setNarrativeStylePreference: (style?: NarrativeStyle) => void;
   setPreferredDepth: (depth: number) => void;
   setTheme: (theme: Theme) => void;
+  setSyncMode: (syncMode: SyncMode) => void;
   setDeepExplorationPreferences: (
     preferences: Partial<DeepExplorationPreferences>
   ) => void;
@@ -86,6 +89,7 @@ interface PreferencesState {
 const DEFAULT_PREFERENCES: UserPreferences = {
   id: "default",
   uiLanguage: "zh",
+  syncMode: "local",
   storyLanguagePreference: "follow-ui",
   preferredDepth: 2,
   favoriteTopics: [],
@@ -218,6 +222,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       preferences: { ...state.preferences, theme },
     }));
     applyTheme(theme);
+  },
+
+  setSyncMode: (syncMode) => {
+    persistSyncMode(syncMode);
+    set((state) => ({
+      preferences: { ...state.preferences, syncMode },
+    }));
   },
 
   setDeepExplorationPreferences: (deepExploration) => {

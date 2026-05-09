@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import "@fontsource/nunito/400.css";
+import "@fontsource/nunito/600.css";
+import "@fontsource/nunito/700.css";
+import "@fontsource/nunito/900.css";
 import "./globals.css";
 import { ClientLayout } from "@/components/layout/ClientLayout";
 import { APP_SITE_URL } from "@/constants";
