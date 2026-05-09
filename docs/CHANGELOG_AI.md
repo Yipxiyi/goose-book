@@ -954,3 +954,23 @@
 - `npm run test`
 - `npm run lint`
 - `npm run build`
+
+---
+
+### 2026-05-09 - Reader Flicker And Recommendation Dedupe
+
+#### Summary
+
+继续修复阅读器持续闪烁：将“本次阅读”计时从 `ReaderPage` 主组件状态中拆出，避免秒表每秒触发整页阅读器重渲染。同步梳理“兔子洞推荐”和“好奇链接”的定位：兔子洞推荐只展示书柜中已经存在、与当前故事相邻的故事；好奇链接保留为 AI 生成的新问题入口，避免两个区块重复显示同一批延伸话题。
+
+#### Changed Files
+
+- `src/app/reader/page.tsx` — 拆分阅读计时组件，补充兔子洞推荐/好奇链接的功能说明
+- `src/lib/services/rabbitHoleEngine.ts` — 移除基于 `curiosityLinks` 生成兔子洞推荐的重复来源
+- `tests/unit/storyUniverse.test.ts` — 更新兔子洞推荐测试，确认只推荐已存在的相邻故事
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`

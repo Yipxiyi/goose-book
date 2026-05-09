@@ -195,8 +195,6 @@ export default function ReaderPage() {
   const [focusMode, setFocusMode] = useState(false);
   const [readerPageCharLimit, setReaderPageCharLimit] =
     useState(READER_PAGE_CHAR_LIMIT);
-  const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
-  const [sessionSeconds, setSessionSeconds] = useState(0);
   const visitedRef = useRef<string | null>(null);
   const savedPageRef = useRef<string>("");
   const readerContextRef = useRef<string>("");
@@ -320,31 +318,6 @@ export default function ReaderPage() {
       window.removeEventListener(TOKEN_USAGE_UPDATED_EVENT, refreshTodayTokens);
   }, [currentStory?.id]);
 
-  useEffect(() => {
-    if (!currentStoryId) {
-      setSessionStartedAt(null);
-      setSessionSeconds(0);
-      return;
-    }
-
-    setSessionStartedAt(Date.now());
-    setSessionSeconds(0);
-  }, [currentStoryId]);
-
-  useEffect(() => {
-    if (!currentStoryId || sessionStartedAt === null) {
-      return;
-    }
-
-    const interval = window.setInterval(() => {
-      setSessionSeconds(
-        Math.max(0, Math.floor((Date.now() - sessionStartedAt) / 1000))
-      );
-    }, 1000);
-
-    return () => window.clearInterval(interval);
-  }, [currentStoryId, sessionStartedAt]);
-
   const activeLayer = useMemo(
     () =>
       currentStory
@@ -384,8 +357,6 @@ export default function ReaderPage() {
         : [],
     [currentStory, shelves, stories]
   );
-  const sessionLabel = formatSessionDuration(sessionSeconds);
-
   useEffect(() => {
     if (!currentStory || isStreaming || readerPages.length === 0) {
       return;
@@ -1133,7 +1104,8 @@ export default function ReaderPage() {
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-sans font-bold text-[#7D746D] dark:text-gray-400">
               <span>
-                {lang === "zh" ? "本次阅读" : "Session"} · {sessionLabel}
+                {lang === "zh" ? "本次阅读" : "Session"} ·{" "}
+                <ReaderSessionLabel storyId={currentStoryId} />
               </span>
               <span>·</span>
               <span>
@@ -1659,8 +1631,8 @@ export default function ReaderPage() {
           <div className="mb-4">
             <GooseMessage tone="quiet">
               {lang === "zh"
-                ? "这篇故事可能通往更深的地方。"
-                : "This story may lead somewhere deeper."}
+                ? "这里展示的是你书柜里已经存在、并且与当前故事相邻的内容。"
+                : "These are already-generated stories from your library that sit near this one."}
             </GooseMessage>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -1741,9 +1713,16 @@ export default function ReaderPage() {
       {/* Curiosity links */}
       {currentStory.curiosityLinks.length > 0 && (
         <section className="mt-8 pt-8 border-t border-gray-200">
-          <h2 className="text-lg font-bold text-gray-700 dark:text-gray-200 mb-4 font-sans">
-            {t("reader.curiosityLinks")}
-          </h2>
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-gray-700 dark:text-gray-200 font-sans">
+              {t("reader.curiosityLinks")}
+            </h2>
+            <p className="mt-1 font-sans text-sm text-gray-500 dark:text-gray-400">
+              {lang === "zh"
+                ? "这些是 AI 为当前故事生成的新问题，点击后会进入探索页生成新故事。"
+                : "These are new AI-suggested questions for this story. Open one to generate a fresh story in Explore."}
+            </p>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {currentStory.curiosityLinks.map((link) => (
               <button
@@ -1880,6 +1859,27 @@ function formatSessionDuration(seconds: number): string {
   return `${hours}:${remainingMinutes.toString().padStart(2, "0")}:${remainingSeconds
     .toString()
     .padStart(2, "0")}`;
+}
+
+function ReaderSessionLabel({ storyId }: { storyId?: string }) {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!storyId) {
+      setSeconds(0);
+      return;
+    }
+
+    const startedAt = Date.now();
+    setSeconds(0);
+    const interval = window.setInterval(() => {
+      setSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [storyId]);
+
+  return <>{formatSessionDuration(seconds)}</>;
 }
 
 function FeedbackButton({

@@ -22,17 +22,6 @@ export function buildRabbitHoleRecommendations(
 ): RabbitHoleRecommendation[] {
   const recommendations: RabbitHoleRecommendation[] = [];
 
-  for (const link of story.curiosityLinks) {
-    recommendations.push({
-      id: `link-${link.id}`,
-      title: link.toTopic,
-      description: link.linkText,
-      topic: link.toTopic,
-      storyId: link.toStoryId,
-      reason: link.relationType || "curiosity-link",
-    });
-  }
-
   const shelfStoryIds = shelves
     .filter((shelf) => shelf.storyIds.includes(story.id))
     .flatMap((shelf) => shelf.storyIds);

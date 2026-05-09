@@ -88,7 +88,7 @@ describe("story universe services", () => {
     expect(graph.edges).toHaveLength(1);
   });
 
-  it("recommends rabbit-hole paths from links and shelf neighbors", () => {
+  it("recommends rabbit-hole paths from existing shelf neighbors only", () => {
     const base = makeStory({
       id: "story-1",
       curiosityLinks: [
@@ -114,7 +114,7 @@ describe("story universe services", () => {
       4
     );
 
-    expect(recommendations.map((item) => item.title)).toContain(
+    expect(recommendations.map((item) => item.title)).not.toContain(
       "宇宙膨胀如何改变光"
     );
     expect(recommendations.map((item) => item.title)).toContain("光速为什么有限");
