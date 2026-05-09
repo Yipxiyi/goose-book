@@ -51,6 +51,7 @@ export type DeepGenerationMode =
   | "deep-chapter"
   | "deep-branch"
   | "complexity-assessment"
+  | "daily-curiosity"
   | "import-summary";
 export type DeepExplorationMode = "gaggle" | "v-formation";
 export type DeepExplorationStatus = "idle" | "ready" | "complete";

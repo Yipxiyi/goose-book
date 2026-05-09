@@ -12,6 +12,7 @@ import type {
   SyncRuntimeSnapshot,
   StoryLanguagePreference,
   UserPreferences,
+  UserProfile,
 } from "@/types";
 
 const KEYS = {
@@ -38,10 +39,15 @@ const DEFAULT_READER_SETTINGS: ReaderSettings = {
   textAlign: "left",
 };
 
+const DEFAULT_USER_PROFILE: UserProfile = {
+  displayName: "",
+};
+
 const DEFAULT_PREFERENCES: UserPreferences = {
   id: "default",
   uiLanguage: "zh",
   syncMode: "local",
+  profile: DEFAULT_USER_PROFILE,
   storyLanguagePreference: "follow-ui",
   preferredDepth: 2,
   favoriteTopics: [],
@@ -160,6 +166,25 @@ function normalizeReaderSettings(value: unknown): ReaderSettings {
   };
 }
 
+function normalizeUserProfile(value: unknown): UserProfile {
+  if (!value || typeof value !== "object") {
+    return DEFAULT_USER_PROFILE;
+  }
+
+  const parsed = value as Partial<UserProfile>;
+  return {
+    displayName:
+      typeof parsed.displayName === "string"
+        ? parsed.displayName.slice(0, 32)
+        : "",
+    avatarDataUrl:
+      typeof parsed.avatarDataUrl === "string" &&
+      parsed.avatarDataUrl.startsWith("data:image/")
+        ? parsed.avatarDataUrl
+        : undefined,
+  };
+}
+
 function normalizePreferences(raw: unknown): UserPreferences {
   if (!raw || typeof raw !== "object") {
     return DEFAULT_PREFERENCES;
@@ -175,6 +200,7 @@ function normalizePreferences(raw: unknown): UserPreferences {
     ...parsed,
     uiLanguage,
     syncMode: parsed.syncMode === "cloud" ? "cloud" : "local",
+    profile: normalizeUserProfile(parsed.profile),
     deepExploration: normalizeDeepExplorationPreferences(
       parsed.deepExploration
     ),

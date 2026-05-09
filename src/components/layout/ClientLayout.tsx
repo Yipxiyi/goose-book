@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Navigation } from "./Navigation";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
@@ -87,6 +88,50 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
           </div>
         </ErrorBoundary>
       </main>
+      <GlobalFooter />
     </div>
+  );
+}
+
+function GlobalFooter() {
+  const { preferences } = usePreferencesStore();
+  const year = new Date().getFullYear();
+
+  return (
+    <footer className="border-t border-[#E8DED8] px-4 py-8 font-sans text-sm text-[#7D746D] dark:border-gray-800 dark:text-gray-400 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="font-black text-[#2F2B28] dark:text-gray-100">
+            {preferences.uiLanguage === "zh" ? "故思书" : "Goose Book"}
+          </div>
+          <div className="mt-1">
+            {preferences.uiLanguage === "zh"
+              ? "把好奇心变成故事"
+              : "Turn curiosity into stories"}
+          </div>
+          <div className="mt-1 text-xs text-[#9B918A] dark:text-gray-500">
+            © {year} Goose Book. All rights reserved.
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {[
+            ["/explore", preferences.uiLanguage === "zh" ? "探索" : "Explore"],
+            ["/library", preferences.uiLanguage === "zh" ? "书柜" : "Library"],
+            ["/journey", preferences.uiLanguage === "zh" ? "旅程" : "Journey"],
+            ["/profile", preferences.uiLanguage === "zh" ? "个人中心" : "Profile"],
+            ["/privacy", preferences.uiLanguage === "zh" ? "隐私政策" : "Privacy"],
+            ["/terms", preferences.uiLanguage === "zh" ? "用户协议" : "Terms"],
+          ].map(([href, label]) => (
+            <Link
+              key={href}
+              href={href}
+              className="rounded-full border border-transparent px-3 py-1.5 transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:hover:text-gray-100"
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
+      </div>
+    </footer>
   );
 }

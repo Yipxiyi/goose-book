@@ -52,6 +52,27 @@ describe("daily curiosity", () => {
     expect(result.topics.some((topic) => topic.tags.includes("nature"))).toBe(true);
   });
 
+  it("uses salt to produce a different refresh trio", () => {
+    const first = buildDailyCuriosity({
+      date: new Date("2026-05-07T00:00:00.000Z"),
+      journal: JOURNAL,
+      language: "en",
+      salt: "refresh-a",
+      stories: STORIES,
+    });
+    const second = buildDailyCuriosity({
+      date: new Date("2026-05-07T00:00:00.000Z"),
+      journal: JOURNAL,
+      language: "en",
+      salt: "refresh-b",
+      stories: STORIES,
+    });
+
+    expect(first.topics.map((topic) => topic.id)).not.toEqual(
+      second.topics.map((topic) => topic.id)
+    );
+  });
+
   it("summarizes the interest profile from journal and stories", () => {
     const profile = summarizeInterestProfile(JOURNAL, STORIES);
 

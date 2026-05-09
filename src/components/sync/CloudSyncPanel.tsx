@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getSyncSession,
   mergeAndUploadSnapshot,
@@ -39,6 +39,7 @@ export function CloudSyncPanel() {
     loadPreferences,
     preferences,
     refreshStorageMode,
+    setUserProfile,
     setSyncMode,
   } = usePreferencesStore();
   const {
@@ -58,6 +59,13 @@ export function CloudSyncPanel() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [syncEmail, setSyncEmail] = useState("");
   const [magicLinkSentTo, setMagicLinkSentTo] = useState("");
+  const [displayNameDraft, setDisplayNameDraft] = useState("");
+  const [profileMessage, setProfileMessage] = useState("");
+  const autoSyncUserRef = useRef<string | null>(null);
+  const resolvedDisplayName =
+    preferences.profile.displayName.trim() ||
+    syncRuntime.userEmail ||
+    (preferences.uiLanguage === "zh" ? "本地读者" : "Local reader");
 
   const hasSyncConfig = Boolean(
     HOSTED_SYNC_CONFIG.projectUrl.trim() &&
@@ -67,6 +75,8 @@ export function CloudSyncPanel() {
     hasSyncConfig &&
     preferences.syncMode === "cloud" &&
     syncRuntime.status === "authenticated";
+  const isAuthenticated = syncRuntime.status === "authenticated";
+  const hasSignedInUser = isAuthenticated || Boolean(syncRuntime.userEmail);
   const syncStatusLabel =
     preferences.uiLanguage === "zh"
       ? {
@@ -85,6 +95,10 @@ export function CloudSyncPanel() {
           syncing: "Syncing",
           error: "Error",
         }[syncRuntime.status];
+
+  useEffect(() => {
+    setDisplayNameDraft(preferences.profile.displayName);
+  }, [preferences.profile.displayName]);
 
   const refreshAfterSync = useCallback(
     async (lastSyncedAt: string, userEmail?: string) => {
@@ -116,6 +130,38 @@ export function CloudSyncPanel() {
     ]
   );
 
+  const runMergeSync = useCallback(async () => {
+    if (!hasSyncConfig) {
+      return;
+    }
+
+    setIsSyncBusy(true);
+    const nextRuntime = saveSyncRuntimeSnapshot({
+      status: "syncing",
+      lastError: undefined,
+    });
+    setSyncRuntime(nextRuntime);
+
+    try {
+      const result = await mergeAndUploadSnapshot(HOSTED_SYNC_CONFIG);
+      const session = await getSyncSession(HOSTED_SYNC_CONFIG);
+      await refreshAfterSync(
+        result.uploadedAt,
+        session?.user.email ?? session?.user.id
+      );
+      setSyncMode("cloud");
+    } catch (error) {
+      const failedRuntime = saveSyncRuntimeSnapshot({
+        status: "error",
+        lastError:
+          error instanceof Error ? error.message : "Cloud sync failed",
+      });
+      setSyncRuntime(failedRuntime);
+    } finally {
+      setIsSyncBusy(false);
+    }
+  }, [hasSyncConfig, refreshAfterSync, setSyncMode]);
+
   useEffect(() => {
     const runtime = getSyncRuntimeSnapshot();
     const nextRuntime =
@@ -133,21 +179,38 @@ export function CloudSyncPanel() {
       return;
     }
 
+    let disposed = false;
+
     void getSyncSession(HOSTED_SYNC_CONFIG)
-      .then((session) => {
+      .then(async (session) => {
         if (!session?.user) {
           return;
         }
 
+        setSyncMode("cloud");
         const nextRuntime = saveSyncRuntimeSnapshot({
           status: "authenticated",
           userEmail: session.user.email ?? session.user.id,
           lastError: undefined,
         });
+        if (disposed) {
+          return;
+        }
         setSyncRuntime(nextRuntime);
+
+        if (autoSyncUserRef.current === session.user.id) {
+          return;
+        }
+
+        autoSyncUserRef.current = session.user.id;
+        await runMergeSync();
       })
       .catch(() => undefined);
-  }, [hasSyncConfig]);
+
+    return () => {
+      disposed = true;
+    };
+  }, [hasSyncConfig, runMergeSync, setSyncMode]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -317,30 +380,7 @@ export function CloudSyncPanel() {
   };
 
   const handleMergeSync = async () => {
-    setIsSyncBusy(true);
-    const nextRuntime = saveSyncRuntimeSnapshot({
-      status: "syncing",
-      lastError: undefined,
-    });
-    setSyncRuntime(nextRuntime);
-
-    try {
-      const result = await mergeAndUploadSnapshot(HOSTED_SYNC_CONFIG);
-      const session = await getSyncSession(HOSTED_SYNC_CONFIG);
-      await refreshAfterSync(
-        result.uploadedAt,
-        session?.user.email ?? session?.user.id
-      );
-    } catch (error) {
-      const failedRuntime = saveSyncRuntimeSnapshot({
-        status: "error",
-        lastError:
-          error instanceof Error ? error.message : "Cloud sync failed",
-      });
-      setSyncRuntime(failedRuntime);
-    } finally {
-      setIsSyncBusy(false);
-    }
+    await runMergeSync();
   };
 
   const handleSyncSignOut = async () => {
@@ -385,104 +425,181 @@ export function CloudSyncPanel() {
     setInstallPromptEvent(null);
   };
 
+  const handleSaveDisplayName = () => {
+    setUserProfile({ displayName: displayNameDraft.trim() });
+    setProfileMessage(
+      preferences.uiLanguage === "zh" ? "昵称已保存。" : "Name saved."
+    );
+  };
+
+  const handleAvatarChange = (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+      setProfileMessage(
+        preferences.uiLanguage === "zh"
+          ? "请选择图片文件。"
+          : "Choose an image file."
+      );
+      return;
+    }
+
+    if (file.size > 512 * 1024) {
+      setProfileMessage(
+        preferences.uiLanguage === "zh"
+          ? "头像图片需要小于 512KB。"
+          : "Avatar image must be smaller than 512KB."
+      );
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (!result.startsWith("data:image/")) {
+        setProfileMessage(
+          preferences.uiLanguage === "zh"
+            ? "无法读取这个头像文件。"
+            : "This avatar file could not be read."
+        );
+        return;
+      }
+
+      setUserProfile({ avatarDataUrl: result });
+      setProfileMessage(
+        preferences.uiLanguage === "zh" ? "头像已保存。" : "Avatar saved."
+      );
+    };
+    reader.onerror = () => {
+      setProfileMessage(
+        preferences.uiLanguage === "zh"
+          ? "无法读取这个头像文件。"
+          : "This avatar file could not be read."
+      );
+    };
+    reader.readAsDataURL(file);
+  };
+
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
-      <div className="rounded-[24px] border border-[#E8DED8] bg-white p-5 shadow-[0_16px_36px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-900">
-        <div className="mb-4 flex items-center justify-between gap-3">
+    <div className="grid gap-6">
+      <section className="rounded-[28px] border border-[#E8DED8] bg-white p-6 shadow-[0_18px_48px_rgba(47,43,40,0.08)] dark:border-gray-800 dark:bg-gray-900 sm:p-8">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div className="text-base font-black text-[#2F2B28] dark:text-gray-100">
+            <p className="font-sans text-sm font-black uppercase tracking-wide text-[#E89B00]">
+              {preferences.uiLanguage === "zh" ? "个人中心" : "Personal center"}
+            </p>
+            <h1 className="mt-2 font-sans text-3xl font-black text-[#2F2B28] dark:text-gray-100 sm:text-4xl">
               {preferences.uiLanguage === "zh"
-                ? "PWA 安装与离线"
-                : "PWA install & offline"}
-            </div>
-            <div className="mt-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
+                ? "Goose Book 数据管理"
+                : "Goose Book Data Management"}
+            </h1>
+            <p className="mt-3 max-w-2xl font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
               {preferences.uiLanguage === "zh"
-                ? "离线时继续打开已读故事，联网后再探索与同步。"
-                : "Keep read stories available offline, then explore and sync when the network returns."}
-            </div>
+                ? "默认保持本地运行。需要跨设备阅读时，可以在这里登录 Goose Book 官方云同步，故事、进度、收藏和设置会通过官方服务同步。"
+                : "Goose Book stays local by default. Sign in here when you want official cloud sync for stories, progress, favorites, and settings across devices."}
+            </p>
           </div>
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-sans font-black ${
-              isOffline
-                ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200"
-                : "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200"
-            }`}
-          >
-            {isOffline
-              ? preferences.uiLanguage === "zh"
-                ? "离线"
-                : "Offline"
-              : preferences.uiLanguage === "zh"
-                ? "在线"
-                : "Online"}
-          </span>
-        </div>
-
-        <div className="space-y-3 text-sm font-sans text-[#7D746D] dark:text-gray-300">
-          <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
-            {isStandalone
-              ? preferences.uiLanguage === "zh"
-                ? "已作为独立应用安装。"
-                : "Installed as a standalone app."
-              : installPromptEvent
-                ? preferences.uiLanguage === "zh"
-                  ? "当前浏览器已满足安装条件，可以直接安装。"
-                  : "This browser is installable right now."
-                : preferences.uiLanguage === "zh"
-                  ? "如果浏览器没有显示安装按钮，也可以通过浏览器菜单添加到主屏幕。"
-                  : "If the browser does not show an install button, use Add to Home Screen from the browser menu."}
-          </div>
-          <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
-            {preferences.uiLanguage === "zh"
-              ? "离线时不会发起新的故事生成。已缓存故事仍可阅读。"
-              : "New story generation is paused while offline. Cached stories remain readable."}
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => void handleInstallApp()}
-            disabled={!installPromptEvent || isStandalone}
-            className="rounded-full bg-[#FBB929] px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
-          >
-            {isStandalone
-              ? preferences.uiLanguage === "zh"
-                ? "已安装"
-                : "Installed"
-              : preferences.uiLanguage === "zh"
-                ? "安装 Goose Book"
-                : "Install Goose Book"}
-          </button>
-          <a
-            href="/offline"
-            className="rounded-full border border-[#E8DED8] bg-white px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-          >
-            {preferences.uiLanguage === "zh" ? "查看离线页" : "Open offline page"}
-          </a>
-        </div>
-      </div>
-
-      <div className="rounded-[24px] border border-[#E8DED8] bg-white p-5 shadow-[0_16px_36px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-900">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <div className="text-base font-black text-[#2F2B28] dark:text-gray-100">
-              {preferences.uiLanguage === "zh"
-                ? "Goose Book 云同步"
-                : "Goose Book cloud sync"}
-            </div>
-            <div className="mt-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
-              {preferences.uiLanguage === "zh"
-                ? "默认只保存在本地。登录后，故事、进度、收藏和设置会通过官方服务同步。"
-                : "Local is the default. After sign-in, stories, progress, favorites, and settings sync through the official service."}
-            </div>
-          </div>
-          <span className="rounded-full bg-[#F6F1EE] px-3 py-1 text-xs font-sans font-black text-[#2F2B28] dark:bg-gray-800 dark:text-gray-100">
+          <span className="w-fit rounded-full bg-[#F6F1EE] px-3 py-1 text-xs font-sans font-black text-[#2F2B28] dark:bg-gray-800 dark:text-gray-100">
             {syncStatusLabel}
           </span>
         </div>
 
         <div className="grid gap-4">
+          <div className="rounded-[22px] border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-800">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <div
+                  className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[#E8DED8] bg-white bg-cover bg-center text-xl font-black text-[#E89B00] shadow-sm dark:border-gray-700 dark:bg-gray-900"
+                  style={
+                    preferences.profile.avatarDataUrl
+                      ? {
+                          backgroundImage: `url(${preferences.profile.avatarDataUrl})`,
+                        }
+                      : undefined
+                  }
+                  aria-label={
+                    preferences.uiLanguage === "zh" ? "用户头像" : "User avatar"
+                  }
+                >
+                  {!preferences.profile.avatarDataUrl &&
+                    resolvedDisplayName.slice(0, 1).toUpperCase()}
+                </div>
+                <div>
+                  <div className="text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {resolvedDisplayName}
+                  </div>
+                  <div className="mt-1 text-sm leading-6 text-[#7D746D] dark:text-gray-400">
+                    {preferences.uiLanguage === "zh"
+                      ? "昵称和头像会保存在本地；登录云同步后，也会随数据快照同步。"
+                      : "Your name and avatar are saved locally and sync with your cloud snapshot after sign-in."}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:min-w-80">
+                <input
+                  type="text"
+                  value={displayNameDraft}
+                  onChange={(event) =>
+                    setDisplayNameDraft(event.target.value.slice(0, 32))
+                  }
+                  placeholder={
+                    preferences.uiLanguage === "zh"
+                      ? "输入昵称"
+                      : "Enter display name"
+                  }
+                  className="rounded-full border border-[#E8DED8] bg-white px-4 py-2.5 text-sm font-sans text-[#2F2B28] outline-none transition-colors placeholder:text-[#B4AAA2] focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSaveDisplayName}
+                    className="rounded-full bg-[#FBB929] px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+                  >
+                    {preferences.uiLanguage === "zh" ? "保存昵称" : "Save name"}
+                  </button>
+                  <label className="cursor-pointer rounded-full border border-[#E8DED8] bg-white px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+                    {preferences.uiLanguage === "zh" ? "更换头像" : "Change avatar"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(event) => {
+                        handleAvatarChange(event.target.files?.[0]);
+                        event.currentTarget.value = "";
+                      }}
+                    />
+                  </label>
+                  {preferences.profile.avatarDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserProfile({ avatarDataUrl: undefined });
+                        setProfileMessage(
+                          preferences.uiLanguage === "zh"
+                            ? "头像已移除。"
+                            : "Avatar removed."
+                        );
+                      }}
+                      className="rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-sans font-black text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:bg-gray-900 dark:text-red-300 dark:hover:bg-red-900/20"
+                    >
+                      {preferences.uiLanguage === "zh"
+                        ? "移除头像"
+                        : "Remove avatar"}
+                    </button>
+                  )}
+                </div>
+                {profileMessage && (
+                  <div className="text-xs font-sans font-bold text-[#7D746D] dark:text-gray-400">
+                    {profileMessage}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <button
               type="button"
@@ -549,65 +666,69 @@ export function CloudSyncPanel() {
             />
           </div>
 
-          <div className="rounded-[20px] border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-800">
-            <label
-              htmlFor="sync-email"
-              className="text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100"
-            >
-              {preferences.uiLanguage === "zh"
-                ? "邮箱登录云同步"
-                : "Email sign-in for cloud sync"}
-            </label>
-            <p className="mt-1 text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-400">
-              {preferences.uiLanguage === "zh"
-                ? "输入邮箱后会收到一封登录邮件。点开邮件即可完成注册或登录，不需要密码。"
-                : "Enter your email and Goose Book will send a sign-in link. No password is required."}
-            </p>
-            <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-              <input
-                id="sync-email"
-                type="email"
-                value={syncEmail}
-                onChange={(event) => setSyncEmail(event.target.value)}
-                placeholder={
-                  preferences.uiLanguage === "zh"
-                    ? "you@example.com"
-                    : "you@example.com"
-                }
-                disabled={preferences.syncMode !== "cloud" || isSyncBusy}
-                className="min-w-0 flex-1 rounded-full border border-[#E8DED8] bg-white px-4 py-2.5 text-sm font-sans text-[#2F2B28] outline-none transition-colors placeholder:text-[#B4AAA2] focus:border-[#FBB929] disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-              />
-              <button
-                type="button"
-                onClick={() => void handleEmailSyncSignIn()}
-                disabled={
-                  preferences.syncMode !== "cloud" || !hasSyncConfig || isSyncBusy
-                }
-                className="rounded-full bg-[#FBB929] px-4 py-2.5 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
+          {!hasSignedInUser && (
+            <div className="rounded-[20px] border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-800">
+              <label
+                htmlFor="sync-email"
+                className="text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100"
               >
-                {isSyncBusy
-                  ? preferences.uiLanguage === "zh"
-                    ? "发送中..."
-                    : "Sending..."
-                  : preferences.uiLanguage === "zh"
-                    ? "发送登录邮件"
-                    : "Send sign-in link"}
-              </button>
-            </div>
-            {magicLinkSentTo && (
-              <div className="mt-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-sans text-green-800 dark:border-green-800/30 dark:bg-green-900/20 dark:text-green-200">
                 {preferences.uiLanguage === "zh"
-                  ? `登录邮件已发送到 ${magicLinkSentTo}。请在邮件中点开链接回到 Goose Book。`
-                  : `A sign-in link was sent to ${magicLinkSentTo}. Open it from your email to return to Goose Book.`}
+                  ? "邮箱登录云同步"
+                  : "Email sign-in for cloud sync"}
+              </label>
+              <p className="mt-1 text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-400">
+                {preferences.uiLanguage === "zh"
+                  ? "输入邮箱后会收到一封登录邮件。点开邮件即可完成注册或登录，不需要密码。"
+                  : "Enter your email and Goose Book will send a sign-in link. No password is required."}
+              </p>
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+                <input
+                  id="sync-email"
+                  type="email"
+                  value={syncEmail}
+                  onChange={(event) => setSyncEmail(event.target.value)}
+                  placeholder={
+                    preferences.uiLanguage === "zh"
+                      ? "you@example.com"
+                      : "you@example.com"
+                  }
+                  disabled={preferences.syncMode !== "cloud" || isSyncBusy}
+                  className="min-w-0 flex-1 rounded-full border border-[#E8DED8] bg-white px-4 py-2.5 text-sm font-sans text-[#2F2B28] outline-none transition-colors placeholder:text-[#B4AAA2] focus:border-[#FBB929] disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleEmailSyncSignIn()}
+                  disabled={
+                    preferences.syncMode !== "cloud" ||
+                    !hasSyncConfig ||
+                    isSyncBusy
+                  }
+                  className="rounded-full bg-[#FBB929] px-4 py-2.5 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
+                >
+                  {isSyncBusy
+                    ? preferences.uiLanguage === "zh"
+                      ? "发送中..."
+                      : "Sending..."
+                    : preferences.uiLanguage === "zh"
+                      ? "发送登录邮件"
+                      : "Send sign-in link"}
+                </button>
               </div>
-            )}
-          </div>
+              {magicLinkSentTo && (
+                <div className="mt-3 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-sans text-green-800 dark:border-green-800/30 dark:bg-green-900/20 dark:text-green-200">
+                  {preferences.uiLanguage === "zh"
+                    ? `登录邮件已发送到 ${magicLinkSentTo}。请在邮件中点开链接回到 Goose Book。`
+                    : `A sign-in link was sent to ${magicLinkSentTo}. Open it from your email to return to Goose Book.`}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
               onClick={() => void handleSyncSignOut()}
-              disabled={!canRunCloudSync || isSyncBusy}
+              disabled={!hasSyncConfig || !hasSignedInUser || isSyncBusy}
               className="rounded-full border border-[#E8DED8] bg-white px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
             >
               {preferences.uiLanguage === "zh" ? "退出登录" : "Sign out"}
@@ -648,7 +769,89 @@ export function CloudSyncPanel() {
             </div>
           )}
         </div>
-      </div>
+      </section>
+
+      <section className="rounded-[24px] border border-[#E8DED8] bg-white p-5 shadow-[0_16px_36px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-900">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <div className="text-base font-black text-[#2F2B28] dark:text-gray-100">
+                  {preferences.uiLanguage === "zh"
+                    ? "PWA 安装与离线"
+                    : "PWA install & offline"}
+                </div>
+                <div className="mt-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
+                  {preferences.uiLanguage === "zh"
+                    ? "离线时继续打开已读故事，联网后再探索与同步。"
+                    : "Keep read stories available offline, then explore and sync when the network returns."}
+                </div>
+              </div>
+              <span
+                className={`w-fit rounded-full px-3 py-1 text-xs font-sans font-black ${
+                  isOffline
+                    ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200"
+                    : "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200"
+                }`}
+              >
+                {isOffline
+                  ? preferences.uiLanguage === "zh"
+                    ? "离线"
+                    : "Offline"
+                  : preferences.uiLanguage === "zh"
+                    ? "在线"
+                    : "Online"}
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-3 text-sm font-sans text-[#7D746D] dark:text-gray-300 md:grid-cols-2">
+              <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
+                {isStandalone
+                  ? preferences.uiLanguage === "zh"
+                    ? "已作为独立应用安装。"
+                    : "Installed as a standalone app."
+                  : installPromptEvent
+                    ? preferences.uiLanguage === "zh"
+                      ? "当前浏览器已满足安装条件，可以直接安装。"
+                      : "This browser is installable right now."
+                    : preferences.uiLanguage === "zh"
+                      ? "如果浏览器没有显示安装按钮，也可以通过浏览器菜单添加到主屏幕。"
+                      : "If the browser does not show an install button, use Add to Home Screen from the browser menu."}
+              </div>
+              <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
+                {preferences.uiLanguage === "zh"
+                  ? "离线时不会发起新的故事生成。已缓存故事仍可阅读。"
+                  : "New story generation is paused while offline. Cached stories remain readable."}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3 lg:justify-end">
+            <button
+              type="button"
+              onClick={() => void handleInstallApp()}
+              disabled={!installPromptEvent || isStandalone}
+              className="rounded-full bg-[#FBB929] px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
+            >
+              {isStandalone
+                ? preferences.uiLanguage === "zh"
+                  ? "已安装"
+                  : "Installed"
+                : preferences.uiLanguage === "zh"
+                  ? "安装 Goose Book"
+                  : "Install Goose Book"}
+            </button>
+            <a
+              href="/offline"
+              className="rounded-full border border-[#E8DED8] bg-white px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            >
+              {preferences.uiLanguage === "zh"
+                ? "查看离线页"
+                : "Open offline page"}
+            </a>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

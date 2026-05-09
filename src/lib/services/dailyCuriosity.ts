@@ -5,10 +5,13 @@ import type {
   DailyCuriosityTopic,
   InterestProfileSnapshot,
   Language,
+  LLMConfig,
   Story,
   StoryLanguageCode,
   TopicSubmission,
 } from "@/types";
+import { LLMService } from "./llm";
+import { LLMUsageTracker } from "./usageTracker";
 
 interface DailyCuriosityOptions {
   date?: Date;
@@ -53,7 +56,12 @@ function toUILanguage(language: StoryLanguageCode): Language {
 }
 
 function hashText(value: string): number {
-  return value.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
 }
 
 function buildTopicPool(
@@ -193,7 +201,10 @@ export function buildDailyCuriosity(options: DailyCuriosityOptions): DailyCurios
   const ranked = scored
     .sort((left, right) => {
       if (options.salt) {
-        return hashText(`${left.id}:${options.salt}`) - hashText(`${right.id}:${options.salt}`);
+        return (
+          hashText(`${left.id}:${left.topic}:${options.salt}`) -
+          hashText(`${right.id}:${right.topic}:${options.salt}`)
+        );
       }
       if (right.score !== left.score) {
         return right.score - left.score;
@@ -213,6 +224,140 @@ export function buildDailyCuriosity(options: DailyCuriosityOptions): DailyCurios
     date: dateKey,
     language: options.language,
     primaryTopicId,
+    topics,
+    seenTopicIds: [],
+    generatedAt: now.toISOString(),
+  };
+}
+
+interface GenerateDailyCuriosityOptions extends DailyCuriosityOptions {
+  config: LLMConfig;
+}
+
+interface GeneratedDailyTopic {
+  topic?: string;
+  tags?: string[];
+  difficulty?: number;
+}
+
+function buildDailyCuriosityPrompt(options: DailyCuriosityOptions): string {
+  const uiLanguage = toUILanguage(options.language);
+  const now = options.date ?? new Date();
+  const date = now.toISOString().slice(0, 10);
+  const season = getSeason(now.getMonth());
+  const recentTopics = [
+    ...options.stories.slice(0, 6).map((story) => story.topic),
+    ...options.journal.slice(0, 6).map((entry) => entry.topic),
+    ...(options.submissions ?? []).slice(0, 4).map((entry) => entry.topic),
+  ]
+    .filter(Boolean)
+    .slice(0, 10);
+
+  if (uiLanguage === "zh") {
+    return `今天是 ${date}，季节线索是 ${season}。
+
+请为 Goose Book 首页生成 3 条“今日好奇”故事题目。
+
+用户最近的兴趣线索：
+${recentTopics.length > 0 ? recentTopics.map((topic) => `- ${topic}`).join("\n") : "- 暂无明确历史兴趣"}
+
+要求：
+- 每条都是一个适合生成知识故事的问题
+- 结合日期、季节、日常生活或当下普遍关心的方向，但不要编造具体新闻事实
+- 三条题目要方向不同，适合小白用户
+- topic 使用中文
+- tags 使用 2-4 个简短英文标签
+- difficulty 是 1 到 5 的整数
+
+只返回 JSON：
+{"topics":[{"topic":"问题","tags":["tag"],"difficulty":2}]}`;
+  }
+
+  return `Today is ${date}; the seasonal cue is ${season}.
+
+Generate 3 "Daily Curiosity" story prompts for the Goose Book homepage.
+
+Recent interest signals:
+${recentTopics.length > 0 ? recentTopics.map((topic) => `- ${topic}`).join("\n") : "- No clear history yet"}
+
+Requirements:
+- Each item is a question suitable for a knowledge story
+- Use date, season, everyday life, or broadly relevant current themes, but do not invent specific news facts
+- The three questions should cover different directions and be friendly to beginners
+- topic must be in English
+- tags should be 2-4 short English tags
+- difficulty is an integer from 1 to 5
+
+Return JSON only:
+{"topics":[{"topic":"Question","tags":["tag"],"difficulty":2}]}`;
+}
+
+export async function generateDailyCuriosityWithAI(
+  options: GenerateDailyCuriosityOptions
+): Promise<DailyCuriosity> {
+  const now = options.date ?? new Date();
+  const dateKey = now.toISOString().slice(0, 10);
+  const response = await new LLMService(options.config).parseWithMetadata<{
+    topics?: GeneratedDailyTopic[];
+  }>(
+    buildDailyCuriosityPrompt(options),
+    "You are Goose Book's calm homepage editor. Return compact, valid JSON only."
+  );
+
+  await LLMUsageTracker.record({
+    config: options.config,
+    mode: "daily-curiosity",
+    inputTokens: response.response.inputTokens,
+    outputTokens: response.response.outputTokens,
+    inputText: "daily-curiosity",
+    outputText: JSON.stringify(response.data),
+  });
+
+  const topics = (response.data.topics ?? [])
+    .map((topic, index): DailyCuriosityTopic | null => {
+      const normalizedTopic = topic.topic?.trim();
+      if (!normalizedTopic) {
+        return null;
+      }
+
+      const tags = inferTopicTags(
+        normalizedTopic,
+        Array.isArray(topic.tags)
+          ? topic.tags.filter((tag) => typeof tag === "string")
+          : []
+      );
+
+      return {
+        id: `ai-daily-${dateKey}-${hashText(`${normalizedTopic}:${index}`)}`,
+        topic: normalizedTopic,
+        tags: tags.length > 0 ? tags : ["curiosity"],
+        difficulty:
+          topic.difficulty === 1 ||
+          topic.difficulty === 2 ||
+          topic.difficulty === 3 ||
+          topic.difficulty === 4 ||
+          topic.difficulty === 5
+            ? topic.difficulty
+            : 2,
+        source: "curated" as const,
+        language: options.language,
+      };
+    })
+    .filter((topic): topic is DailyCuriosityTopic => topic !== null)
+    .slice(0, 3);
+
+  if (topics.length < 3) {
+    return buildDailyCuriosity({
+      ...options,
+      salt: options.salt ?? `ai-fallback-${Date.now()}`,
+    });
+  }
+
+  return {
+    id: `${dateKey}:${options.language}:ai:${Date.now()}`,
+    date: dateKey,
+    language: options.language,
+    primaryTopicId: topics[0].id,
     topics,
     seenTopicIds: [],
     generatedAt: now.toISOString(),

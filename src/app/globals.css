@@ -49,15 +49,7 @@
 
   .story-content p {
     @apply mb-5 leading-relaxed;
-    animation: paragraphFadeIn 0.4s ease-out both;
   }
-
-  .story-content p:nth-child(1) { animation-delay: 0s; }
-  .story-content p:nth-child(2) { animation-delay: 0.05s; }
-  .story-content p:nth-child(3) { animation-delay: 0.1s; }
-  .story-content p:nth-child(4) { animation-delay: 0.15s; }
-  .story-content p:nth-child(5) { animation-delay: 0.2s; }
-  .story-content p:nth-child(n+6) { animation-delay: 0.25s; }
 
   .story-content strong {
     @apply font-bold;
@@ -131,17 +123,6 @@
     from {
       opacity: 0;
       transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes paragraphFadeIn {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
     }
     to {
       opacity: 1;

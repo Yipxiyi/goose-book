@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { NarrativeStyleSelector } from "@/components/shared/NarrativeStyleSelector";
 import {
   APP_ENVIRONMENT,
   APP_VERSION,
   LAYERS,
+  NARRATIVE_STYLES,
   STORY_LANGUAGE_OPTIONS,
   getStoryLanguageLabel,
 } from "@/constants";
@@ -35,6 +37,7 @@ import type {
   LLMConfig,
   NarrativeStyle,
   NarrativeStylePreset,
+  SystemNarrativeStyle,
   StoryLanguagePreference,
   TokenUsageRecord,
   VersionInfoSnapshot,
@@ -86,6 +89,52 @@ const SETTINGS_TABS: Array<{
   { id: "about", label: { zh: "关于", en: "About" } },
 ];
 
+const FONT_SIZE_OPTIONS = [
+  { value: 14, label: { zh: "小", en: "Small" } },
+  { value: 16, label: { zh: "标准", en: "Standard" } },
+  { value: 18, label: { zh: "舒适", en: "Comfort" } },
+  { value: 20, label: { zh: "大", en: "Large" } },
+  { value: 22, label: { zh: "特大", en: "XL" } },
+] as const;
+
+const NARRATIVE_STYLE_EXAMPLES: Record<
+  SystemNarrativeStyle,
+  { zh: string; en: string }
+> = {
+  story: {
+    zh: "小女孩把耳朵贴在旧收音机上，第一次听见来自宇宙深处的微弱电流声。她还不知道，那一点杂音背后藏着一整套关于星光和时间的秘密。",
+    en: "A child pressed her ear to an old radio and heard a faint hiss from deep space. She did not know yet that the noise carried a secret about starlight and time.",
+  },
+  detective: {
+    zh: "线索一：杯子没有变重。线索二：冰块却让水位上升了。真正的答案，藏在浮力和密度共同制造的那场小骗局里。",
+    en: "Clue one: the cup did not become heavier. Clue two: the ice still raised the waterline. The answer hides inside a small trick staged by buoyancy and density.",
+  },
+  timeTravel: {
+    zh: "让我们把钟拨回那个实验室还闻得到煤气灯味道的夜晚。一个看似普通的读数，正在把人类对光的理解推向另一个时代。",
+    en: "Let us turn the clock back to a lab still smelling of gaslight. One ordinary-looking reading was about to push humanity's understanding of light into another era.",
+  },
+  conversation: {
+    zh: "“为什么云不会掉下来？”孩子问。老师没有急着回答，只把一杯热水放到窗边：“先看这团白雾，它正在替天空说话。”",
+    en: "\"Why don't clouds fall?\" the child asked. The teacher placed a cup of hot water near the window: \"Watch this mist first. It is speaking for the sky.\"",
+  },
+  experiment: {
+    zh: "拿一张纸、一支笔和一杯水。我们不先背结论，而是让纸张弯曲、光线偏折，再从你亲眼看到的现象里长出答案。",
+    en: "Take a sheet of paper, a pen, and a glass of water. We will not memorize the answer first; we will let the phenomenon reveal it.",
+  },
+  poetic: {
+    zh: "潮汐像海洋的呼吸。月亮并不拉起整片海，而是在地球的身体两侧，轻轻按出两枚看不见的鼓点。",
+    en: "The tide is the ocean breathing. The moon does not lift the whole sea; it presses two invisible beats into Earth's body.",
+  },
+  dictionary: {
+    zh: "核心概念：熵。你可以把它理解为系统可能状态的数量。状态越多，越难回到某个精确排列，熵通常也越高。",
+    en: "Core concept: entropy. Think of it as the number of possible states in a system. More possible states usually mean higher entropy.",
+  },
+  casual: {
+    zh: "简单说，咖啡因像是抢了困意的停车位。困意分子来了以后发现没地方停，只好先在门口绕圈。",
+    en: "Put simply, caffeine steals sleepiness's parking spot. When the sleepy molecule arrives, it has nowhere to park and has to circle the block.",
+  },
+};
+
 function getSettingsTabFromLocation(): SettingsTab | null {
   if (typeof window === "undefined") {
     return null;
@@ -119,6 +168,7 @@ export default function SettingsPage() {
     setTheme,
     setUILanguage,
     storageMode,
+    testApiProfileAction,
     t,
     upsertNarrativeStylePresetAction,
     upsertApiProfileAction,
@@ -148,6 +198,7 @@ export default function SettingsPage() {
     "idle"
   );
   const [testError, setTestError] = useState("");
+  const [apiHealthChecking, setApiHealthChecking] = useState(false);
   const [tokenRecords, setTokenRecords] = useState<TokenUsageRecord[]>([]);
   const [backupPreview, setBackupPreview] = useState<BackupPayload | null>(null);
   const [restoreMode, setRestoreMode] = useState<"merge" | "overwrite">("merge");
@@ -168,13 +219,10 @@ export default function SettingsPage() {
     "new-style"
   );
   const [isStyleModalOpen, setIsStyleModalOpen] = useState(false);
+  const [styleModalMode, setStyleModalMode] = useState<"editor" | "import">(
+    "editor"
+  );
   const [styleImportText, setStyleImportText] = useState("");
-  const [styleImportPreview, setStyleImportPreview] = useState<{
-    name: string;
-    description: string;
-    promptInstruction: string;
-    examples: string[];
-  } | null>(null);
   const [styleForm, setStyleForm] = useState<{
     id: NarrativeStyle | "new-style";
     name: string;
@@ -190,6 +238,7 @@ export default function SettingsPage() {
     examples: "",
     source: "custom",
   });
+  const autoApiCheckRef = useRef("");
 
   const activeProfile = useMemo(
     () => apiProfiles.find((profile) => profile.isActive) ?? null,
@@ -214,6 +263,26 @@ export default function SettingsPage() {
       narrativeStylePresets.find((preset) => preset.id === styleEditorId) ?? null,
     [narrativeStylePresets, styleEditorId]
   );
+  const selectedNarrativeExample = useMemo(() => {
+    const style = preferences.narrativeStylePreference;
+    if (!style) {
+      return null;
+    }
+
+    const preset = narrativeStylePresets.find((item) => item.id === style);
+    const presetExample = preset?.examples?.[0];
+    if (presetExample) {
+      return presetExample;
+    }
+
+    return NARRATIVE_STYLE_EXAMPLES[style as SystemNarrativeStyle]?.[
+      preferences.uiLanguage
+    ] ?? null;
+  }, [
+    narrativeStylePresets,
+    preferences.narrativeStylePreference,
+    preferences.uiLanguage,
+  ]);
 
   const tokenSummary = useMemo(
     () => summarizeTokenUsage(tokenRecords),
@@ -271,6 +340,27 @@ export default function SettingsPage() {
     loadStories,
     refreshStorageMode,
   ]);
+
+  useEffect(() => {
+    if (!activeProfile?.apiKey) {
+      return;
+    }
+
+    const checkKey = [
+      activeProfile.id,
+      activeProfile.apiKey,
+      activeProfile.endpoint,
+      activeProfile.model,
+    ].join(":");
+    if (autoApiCheckRef.current === checkKey) {
+      return;
+    }
+    autoApiCheckRef.current = checkKey;
+    setApiHealthChecking(true);
+    void testApiProfileAction(activeProfile).finally(() =>
+      setApiHealthChecking(false)
+    );
+  }, [activeProfile, testApiProfileAction]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -461,49 +551,21 @@ export default function SettingsPage() {
         throw new Error("invalid");
       }
 
-      setStyleImportPreview({
+      const id = `custom:imported-${Date.now()}` as const;
+      upsertNarrativeStylePresetAction({
+        id,
         name: parsed.name,
         description: parsed.description,
         promptInstruction: parsed.promptInstruction,
         examples: parsed.examples ?? [],
+        source: "imported",
       });
-      setRestoreMessage("");
+      setStyleEditorId(id);
+      setStyleImportText("");
+      setIsStyleModalOpen(false);
     } catch {
       setRestoreMessage(t("settings.invalidBackup"));
     }
-  };
-
-  const handleConfirmImportStylePreset = (editAfterImport: boolean) => {
-    if (!styleImportPreview) {
-      return;
-    }
-
-    const id = `custom:imported-${Date.now()}` as const;
-    upsertNarrativeStylePresetAction({
-      id,
-      name: styleImportPreview.name,
-      description: styleImportPreview.description,
-      promptInstruction: styleImportPreview.promptInstruction,
-      examples: styleImportPreview.examples,
-      source: "imported",
-    });
-
-    if (editAfterImport) {
-      setStyleEditorId(id);
-      setStyleForm({
-        id,
-        name: styleImportPreview.name,
-        description: styleImportPreview.description,
-        promptInstruction: styleImportPreview.promptInstruction,
-        examples: styleImportPreview.examples.join("\n"),
-        source: "imported",
-      });
-    } else {
-      setIsStyleModalOpen(false);
-    }
-
-    setStyleImportPreview(null);
-    setStyleImportText("");
   };
 
   const handleSelectProfile = (profile: ApiProfile) => {
@@ -843,15 +905,12 @@ export default function SettingsPage() {
                 : "—"
             }
           />
-          <InfoCard
+          <ApiConnectivityCard
             label={t("settings.lastConnectionTest")}
-            value={
-              versionInfo.lastTestedAt
-                ? new Date(versionInfo.lastTestedAt).toLocaleString(
-                    preferences.uiLanguage === "zh" ? "zh-CN" : "en-US"
-                  )
-                : "—"
-            }
+            checking={apiHealthChecking}
+            status={versionInfo.apiStatus}
+            lastTestedAt={versionInfo.lastTestedAt}
+            lang={preferences.uiLanguage}
           />
         </div>
       </section>
@@ -1102,7 +1161,22 @@ export default function SettingsPage() {
             ]}
           />
         </div>
-        <div className="mt-6 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/40">
+      </section>
+
+      <section className={`${tabSectionClass("general")} mb-10 rounded-2xl border border-[#E8DED8] bg-white p-6 shadow-[0_16px_36px_rgba(47,43,40,0.05)] dark:border-gray-700 dark:bg-gray-800`}>
+        <div className="mb-3">
+          <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+            {preferences.uiLanguage === "zh"
+              ? "首页主动推荐"
+              : "Home Recommendations"}
+          </h2>
+          <p className="mt-2 text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-400">
+            {preferences.uiLanguage === "zh"
+              ? "控制首页“今日好奇”是否在每次进入时主动调用 AI 生成新内容。"
+              : "Control whether Daily Curiosity calls AI for fresh ideas whenever the home page opens."}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/40">
           <label className="flex items-start gap-3">
             <input
               type="checkbox"
@@ -1120,8 +1194,8 @@ export default function SettingsPage() {
               </span>
               <span className="mt-1 block font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
                 {preferences.uiLanguage === "zh"
-                  ? "关闭后会使用当天固定推荐；开启后每次进入首页都会从本地策展池重新抽取 3 条，不会额外消耗 Token。"
-                  : "When off, Goose Book keeps the stable daily trio. When on, the home page samples a fresh local trio each time without spending tokens."}
+                  ? "关闭后首页会保持当天固定推荐；开启后，每次进入首页都会使用已配置的 API Key，根据日期、节庆、季节和最近兴趣生成 3 条新推荐，会额外消耗 Token。"
+                  : "When off, the home page keeps the stable daily trio. When on, each home-page visit uses your configured API key to generate 3 fresh ideas from the date, seasonal cues, holidays, and recent interests, which spends additional tokens."}
               </span>
             </span>
           </label>
@@ -1242,14 +1316,30 @@ export default function SettingsPage() {
             <label className="mb-2 block text-sm font-sans text-gray-600 dark:text-gray-300">
               {t("settings.fontSize")}: {preferences.fontSize}px
             </label>
-            <input
-              type="range"
-              min="12"
-              max="24"
-              value={preferences.fontSize}
-              onChange={(event) => setFontSize(Number(event.target.value))}
-              className="w-full"
-            />
+            <div className="grid gap-3 sm:grid-cols-5">
+              {FONT_SIZE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setFontSize(option.value)}
+                  className={`rounded-2xl border p-3 text-left transition-colors ${
+                    preferences.fontSize === option.value
+                      ? "border-goose-400 bg-goose-50 dark:border-goose-500 dark:bg-goose-900/20"
+                      : "border-gray-200 bg-white hover:border-goose-200 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-goose-700"
+                  }`}
+                >
+                  <div className="mb-2 font-sans text-xs font-black text-gray-500 dark:text-gray-400">
+                    {option.label[preferences.uiLanguage]} · {option.value}px
+                  </div>
+                  <div
+                    className="font-serif leading-snug text-gray-800 dark:text-gray-100"
+                    style={{ fontSize: `${option.value}px` }}
+                  >
+                    Aa 故事
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
 
           <div>
@@ -1294,6 +1384,33 @@ export default function SettingsPage() {
               lang={preferences.uiLanguage}
               presets={narrativeStylePresets}
             />
+            {!preferences.narrativeStylePreference && (
+              <p className="mt-3 text-sm font-sans leading-6 text-gray-500 dark:text-gray-400">
+                {preferences.uiLanguage === "zh"
+                  ? "自动：由 AI 自动判断哪一种叙事风格更适配当前的话题。"
+                  : "Auto: AI chooses the narrative style that best fits the current topic."}
+              </p>
+            )}
+            {preferences.narrativeStylePreference && selectedNarrativeExample && (
+              <div className="mt-4 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/40">
+                <div className="mb-2 text-xs font-sans font-black uppercase tracking-[0.14em] text-[#E89B00]">
+                  {preferences.uiLanguage === "zh" ? "示例" : "Example"}
+                </div>
+                <div className="mb-2 text-sm font-sans font-semibold text-[#2F2B28] dark:text-gray-100">
+                  {NARRATIVE_STYLES.find(
+                    (style) =>
+                      style.id === preferences.narrativeStylePreference
+                  )?.name[preferences.uiLanguage] ??
+                    narrativeStylePresets.find(
+                      (preset) =>
+                        preset.id === preferences.narrativeStylePreference
+                    )?.name}
+                </div>
+                <p className="text-sm leading-6 text-[#7D746D] dark:text-gray-300">
+                  {selectedNarrativeExample}
+                </p>
+              </div>
+            )}
             <div className="mt-4 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
               <div className="mb-3 flex items-center justify-between">
                 <div className="text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
@@ -1306,15 +1423,22 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => {
                       setStyleEditorId("new-style");
+                      setStyleModalMode("editor");
                       setIsStyleModalOpen(true);
                     }}
                     className="rounded-lg border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
                   >
-                    {t("settings.addProfile")}
+                    {preferences.uiLanguage === "zh"
+                      ? "创建风格"
+                      : "New Style"}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setIsStyleModalOpen(true)}
+                    onClick={() => {
+                      setStyleImportText("");
+                      setStyleModalMode("import");
+                      setIsStyleModalOpen(true);
+                    }}
                     className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
                   >
                     {preferences.uiLanguage === "zh" ? "导入 JSON" : "Import JSON"}
@@ -1341,6 +1465,7 @@ export default function SettingsPage() {
                         type="button"
                         onClick={() => {
                           setStyleEditorId(preset.id);
+                          setStyleModalMode("editor");
                           setIsStyleModalOpen(true);
                         }}
                         className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
@@ -1378,62 +1503,63 @@ export default function SettingsPage() {
 
       {isStyleModalOpen && (
         <Modal
-          title={preferences.uiLanguage === "zh" ? "风格编辑器" : "Style Editor"}
+          title={
+            styleModalMode === "import"
+              ? preferences.uiLanguage === "zh"
+                ? "导入自定义风格"
+                : "Import Custom Style"
+              : preferences.uiLanguage === "zh"
+                ? "风格编辑器"
+                : "Style Editor"
+          }
           onClose={() => setIsStyleModalOpen(false)}
         >
           <div className="space-y-4">
-            <Field
-              label={preferences.uiLanguage === "zh" ? "名称" : "Name"}
-              value={styleForm.name}
-              onChange={(value) =>
-                setStyleForm((current) => ({ ...current, name: value }))
-              }
-            />
-            <Field
-              label={preferences.uiLanguage === "zh" ? "描述" : "Description"}
-              value={styleForm.description}
-              onChange={(value) =>
-                setStyleForm((current) => ({
-                  ...current,
-                  description: value,
-                }))
-              }
-            />
-            <TextAreaField
-              label={
-                preferences.uiLanguage === "zh"
-                  ? "Prompt 指令"
-                  : "Prompt Instruction"
-              }
-              value={styleForm.promptInstruction}
-              onChange={(value) =>
-                setStyleForm((current) => ({
-                  ...current,
-                  promptInstruction: value,
-                }))
-              }
-            />
-            <TextAreaField
-              label={
-                preferences.uiLanguage === "zh"
-                  ? "示例语气（每行一条）"
-                  : "Style Examples (one per line)"
-              }
-              value={styleForm.examples}
-              onChange={(value) =>
-                setStyleForm((current) => ({
-                  ...current,
-                  examples: value,
-                }))
-              }
-            />
-            <button
-              type="button"
-              onClick={handleSaveStylePreset}
-              className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
-            >
-              {t("settings.saveStyle")}
-            </button>
+            {styleModalMode === "editor" ? (
+              <>
+                <Field
+                  label={preferences.uiLanguage === "zh" ? "名称" : "Name"}
+                  value={styleForm.name}
+                  onChange={(value) =>
+                    setStyleForm((current) => ({ ...current, name: value }))
+                  }
+                />
+                <Field
+                  label={
+                    preferences.uiLanguage === "zh" ? "描述" : "Description"
+                  }
+                  value={styleForm.description}
+                  onChange={(value) =>
+                    setStyleForm((current) => ({
+                      ...current,
+                      description: value,
+                    }))
+                  }
+                />
+                <TextAreaField
+                  label={
+                    preferences.uiLanguage === "zh"
+                      ? "Prompt 指令"
+                      : "Prompt Instruction"
+                  }
+                  value={styleForm.promptInstruction}
+                  onChange={(value) =>
+                    setStyleForm((current) => ({
+                      ...current,
+                      promptInstruction: value,
+                    }))
+                  }
+                />
+                <button
+                  type="button"
+                  onClick={handleSaveStylePreset}
+                  className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
+                >
+                  {t("settings.saveStyle")}
+                </button>
+              </>
+            ) : (
+              <>
             <TextAreaField
               label={
                 preferences.uiLanguage === "zh"
@@ -1449,39 +1575,10 @@ export default function SettingsPage() {
               className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
             >
               {preferences.uiLanguage === "zh"
-                ? "预览导入"
-                : "Preview Import"}
+                ? "导入"
+                : "Import"}
             </button>
-            {styleImportPreview && (
-              <div className="rounded-xl border border-goose-200 bg-goose-50 p-4 dark:border-goose-800/40 dark:bg-goose-900/20">
-                <div className="font-semibold text-gray-800 dark:text-gray-100">
-                  {styleImportPreview.name}
-                </div>
-                <div className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                  {styleImportPreview.description}
-                </div>
-                <div className="mt-2 text-xs font-sans text-gray-500 dark:text-gray-400">
-                  {styleImportPreview.promptInstruction.slice(0, 180)}
-                  {styleImportPreview.promptInstruction.length > 180 ? "..." : ""} ·{" "}
-                  {styleImportPreview.examples.length} examples
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleConfirmImportStylePreset(false)}
-                    className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
-                  >
-                    {preferences.uiLanguage === "zh" ? "确认导入" : "Confirm Import"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleConfirmImportStylePreset(true)}
-                    className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
-                  >
-                    {preferences.uiLanguage === "zh" ? "导入后编辑" : "Import and Edit"}
-                  </button>
-                </div>
-              </div>
+              </>
             )}
           </div>
         </Modal>
@@ -1549,8 +1646,8 @@ export default function SettingsPage() {
           <div className="grid gap-4">
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-300">
               {preferences.uiLanguage === "zh"
-                ? "深度探索用于 Gaggle 和 V-Formation 这类长篇阅读：系统会先生成目录或分支地图，再让你按章节、按分支继续。Token 上限和提醒阈值由 Goose Book 内部控制，普通用户不需要手动填写。"
-                : "Deep Exploration powers longer Gaggle and V-Formation reads. Goose Book creates an outline or branch map first, then lets you continue chapter by chapter or branch by branch. Token limits and warning thresholds are handled internally."}
+                ? "深度探索用于 Gaggle 和 V-Formation 这类长篇阅读：系统会先生成目录或分支地图，再让你按章节、按分支继续。"
+                : "Deep Exploration powers longer Gaggle and V-Formation reads. Goose Book creates an outline or branch map first, then lets you continue chapter by chapter or branch by branch."}
             </div>
             <div className="rounded-xl border border-goose-200 bg-goose-50 p-4 text-sm font-sans text-goose-800 dark:border-goose-800/30 dark:bg-goose-900/20 dark:text-goose-200">
               {preferences.uiLanguage === "zh"
@@ -2027,6 +2124,78 @@ function InfoCard({ label, value }: { label: string; value: string }) {
   );
 }
 
+function ApiConnectivityCard({
+  checking,
+  label,
+  lang,
+  lastTestedAt,
+  status,
+}: {
+  checking: boolean;
+  label: string;
+  lang: "zh" | "en";
+  lastTestedAt?: string;
+  status: VersionInfoSnapshot["apiStatus"];
+}) {
+  const isAvailable = status === "available";
+  const statusLabel = checking
+    ? lang === "zh"
+      ? "检查中..."
+      : "Checking..."
+    : isAvailable
+    ? lang === "zh"
+      ? "已连通"
+      : "Connected"
+    : status === "failed"
+    ? lang === "zh"
+      ? "连接失败"
+      : "Failed"
+    : status === "unconfigured"
+    ? lang === "zh"
+      ? "未配置"
+      : "Not configured"
+    : lang === "zh"
+    ? "待检查"
+    : "Not checked";
+  const timeLabel = lastTestedAt
+    ? new Date(lastTestedAt).toLocaleString(lang === "zh" ? "zh-CN" : "en-US")
+    : lang === "zh"
+    ? "暂无检查记录"
+    : "No check yet";
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700/40">
+      <div className="mb-1 text-sm font-sans text-gray-500 dark:text-gray-400">
+        {label}
+      </div>
+      <div
+        className={`flex items-center gap-2 text-base font-semibold ${
+          isAvailable
+            ? "text-green-700 dark:text-green-300"
+            : status === "failed"
+            ? "text-red-700 dark:text-red-300"
+            : "text-gray-800 dark:text-gray-100"
+        }`}
+      >
+        <span
+          className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${
+            isAvailable
+              ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-200"
+              : "bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+          }`}
+        >
+          {isAvailable ? "✓" : checking ? "…" : "!"}
+        </span>
+        {statusLabel}
+      </div>
+      <div className="mt-1 text-xs font-sans text-gray-500 dark:text-gray-400">
+        {lang === "zh" ? "上次检查：" : "Last checked: "}
+        {timeLabel}
+      </div>
+    </div>
+  );
+}
+
 function Modal({
   children,
   onClose,
@@ -2036,6 +2205,12 @@ function Modal({
   onClose: () => void;
   title: string;
 }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -2044,10 +2219,32 @@ function Modal({
     };
   }, []);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/45 px-4 py-8 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-700 dark:bg-gray-800">
-        <div className="mb-4 flex items-center justify-between gap-4">
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  if (!mounted) {
+    return null;
+  }
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-gray-950/45 px-3 py-3 backdrop-blur-sm sm:px-4 sm:py-6"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className="w-full max-w-[min(44rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-gray-100 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800 sm:px-6">
           <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
             {title}
           </h3>
@@ -2059,9 +2256,12 @@ function Modal({
             ×
           </button>
         </div>
-        {children}
+        <div className="max-h-[calc(100dvh-5.5rem)] overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+          {children}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

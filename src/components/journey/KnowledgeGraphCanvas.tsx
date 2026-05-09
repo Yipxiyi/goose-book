@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { KnowledgeEdge, KnowledgeGraphSnapshot, KnowledgeNode } from "@/types";
 
 interface KnowledgeGraphCanvasProps {
@@ -102,7 +102,7 @@ export function KnowledgeGraphCanvas({
   onSelectNode,
   labels,
 }: KnowledgeGraphCanvasProps) {
-  const [hoveredNode, setHoveredNode] = useState<KnowledgeNode | null>(null);
+  const [selectedNode, setSelectedNode] = useState<KnowledgeNode | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -126,6 +126,10 @@ export function KnowledgeGraphCanvas({
   );
 
   const highlightedIds = new Set(highlightStoryIds);
+
+  useEffect(() => {
+    setSelectedNode(null);
+  }, [snapshot.id]);
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
@@ -228,9 +232,12 @@ export function KnowledgeGraphCanvas({
                 return (
                   <g
                     key={node.id}
-                    onMouseEnter={() => setHoveredNode(node)}
-                    onMouseLeave={() => setHoveredNode(null)}
-                    onClick={() => onSelectNode?.(node)}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSelectedNode(node);
+                      onSelectNode?.(node);
+                    }}
                     className="cursor-pointer"
                   >
                     <circle
@@ -273,20 +280,15 @@ export function KnowledgeGraphCanvas({
             <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
               {labels.hover}
             </div>
-            {hoveredNode ? (
+            {selectedNode ? (
               <div className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
                 <div className="font-semibold text-gray-800 dark:text-gray-100">
-                  {clipText(hoveredNode.label, 42)}
+                  {clipText(selectedNode.label, 42)}
                 </div>
-                <div>{hoveredNode.type}</div>
+                <div>{selectedNode.type}</div>
                 <div>
-                  {hoveredNode.storyIds.length} {labels.linkedStories}
+                  {selectedNode.storyIds.length} {labels.linkedStories}
                 </div>
-                {hoveredNode.summary && (
-                  <div className="line-clamp-4">
-                    {clipText(hoveredNode.summary, 180)}
-                  </div>
-                )}
               </div>
             ) : (
               <div className="text-sm text-gray-500 dark:text-gray-400">

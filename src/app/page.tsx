@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { GooseMessage } from "@/components/goose/GooseMessage";
 import {
   buildDailyCuriosity,
   buildRabbitHoleRecommendations,
+  generateDailyCuriosityWithAI,
   generateStoryShelves,
   summarizeInterestProfile,
 } from "@/lib/services";
@@ -24,7 +25,8 @@ import type { DailyCuriosity, NarrativeStyle } from "@/types";
 
 export default function HomePage() {
   const router = useRouter();
-  const { narrativeStylePresets, preferences, t } = usePreferencesStore();
+  const { llmConfig, narrativeStylePresets, preferences, t } =
+    usePreferencesStore();
   const {
     dailyCuriosities,
     dailyDriftState,
@@ -44,6 +46,10 @@ export default function HomePage() {
   const [activeTopicId, setActiveTopicId] = useState<string>("");
   const [activeDailyId, setActiveDailyId] = useState("");
   const [dailyRefreshSalt, setDailyRefreshSalt] = useState("");
+  const [isDailyRefreshing, setIsDailyRefreshing] = useState(false);
+  const [dailyRefreshError, setDailyRefreshError] = useState("");
+  const [isHomeDataLoaded, setIsHomeDataLoaded] = useState(false);
+  const autoDailyRefreshRef = useRef("");
 
   useEffect(() => {
     void Promise.all([
@@ -53,7 +59,7 @@ export default function HomePage() {
       loadDailyCuriosities(),
       loadDailyDriftState(),
       loadTopicSubmissions(),
-    ]);
+    ]).then(() => setIsHomeDataLoaded(true));
   }, [
     loadDailyCuriosities,
     loadDailyDriftState,
@@ -106,10 +112,58 @@ export default function HomePage() {
   );
 
   useEffect(() => {
-    if (preferences.dailyCuriosityAutoRefresh && !dailyRefreshSalt) {
-      setDailyRefreshSalt(`auto-${todayKey}-${Date.now()}`);
+    if (
+      !preferences.dailyCuriosityAutoRefresh ||
+      !isHomeDataLoaded ||
+      !llmConfig?.apiKey
+    ) {
+      return;
     }
-  }, [dailyRefreshSalt, preferences.dailyCuriosityAutoRefresh, todayKey]);
+
+    const refreshKey = `${todayKey}:${storyLanguage}`;
+    if (autoDailyRefreshRef.current === refreshKey) {
+      return;
+    }
+
+    autoDailyRefreshRef.current = refreshKey;
+    const salt = `auto-${todayKey}-${Date.now()}`;
+    setIsDailyRefreshing(true);
+    setDailyRefreshError("");
+
+    void generateDailyCuriosityWithAI({
+      config: llmConfig,
+      journal,
+      language: storyLanguage,
+      salt,
+      stories,
+      submissions: topicSubmissions,
+    })
+      .then(async (generated) => {
+        await saveDailyCuriosityAction(generated);
+        setDailyRefreshSalt("");
+        setActiveDailyId(generated.id);
+        setActiveTopicId(generated.primaryTopicId);
+      })
+      .catch(() => {
+        setDailyRefreshError(
+          preferences.uiLanguage === "zh"
+            ? "今日好奇自动生成暂时失败，已保留固定推荐。"
+            : "Daily Curiosity could not auto-generate, so the stable recommendations remain."
+        );
+      })
+      .finally(() => setIsDailyRefreshing(false));
+  }, [
+    isHomeDataLoaded,
+    journal,
+    llmConfig,
+    preferences.dailyCuriosityAutoRefresh,
+    preferences.uiLanguage,
+    saveDailyCuriosityAction,
+    stories,
+    storyLanguage,
+    todayKey,
+    topicSubmissions,
+  ]);
 
   useEffect(() => {
     if (!dailyCuriosities.some((entry) => entry.id === todaysDaily.id)) {
@@ -190,8 +244,43 @@ export default function HomePage() {
     );
   };
 
-  const handleSwapDaily = () => {
-    setDailyRefreshSalt(`manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  const handleSwapDaily = async () => {
+    if (isDailyRefreshing) {
+      return;
+    }
+
+    const salt = `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setIsDailyRefreshing(true);
+    setDailyRefreshError("");
+
+    try {
+      if (llmConfig?.apiKey) {
+        const generated = await generateDailyCuriosityWithAI({
+          config: llmConfig,
+          journal,
+          language: storyLanguage,
+          salt,
+          stories,
+          submissions: topicSubmissions,
+        });
+        await saveDailyCuriosityAction(generated);
+        setDailyRefreshSalt("");
+        setActiveDailyId(generated.id);
+        setActiveTopicId(generated.primaryTopicId);
+        return;
+      }
+
+      setDailyRefreshSalt(salt);
+    } catch {
+      setDailyRefreshSalt(salt);
+      setDailyRefreshError(
+        preferences.uiLanguage === "zh"
+          ? "API 生成暂时失败，已先为你换成本地推荐。"
+          : "API generation failed, so Goose Book refreshed local recommendations instead."
+      );
+    } finally {
+      setIsDailyRefreshing(false);
+    }
   };
 
   return (
@@ -226,6 +315,8 @@ export default function HomePage() {
             activeTopic={activeDailyTopic}
             alternatives={alternativeTopics}
             lang={preferences.uiLanguage}
+            isRefreshing={isDailyRefreshing}
+            refreshError={dailyRefreshError}
             onOpen={handleDailyCuriosity}
             onSwap={handleSwapDaily}
             onSelect={setActiveTopicId}
@@ -392,38 +483,6 @@ export default function HomePage() {
         </div>
       )}
 
-      <footer className="mt-14 border-t border-[#E8DED8] py-8 font-sans text-sm text-[#7D746D] dark:border-gray-800 dark:text-gray-400">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="font-black text-[#2F2B28] dark:text-gray-100">
-              {preferences.uiLanguage === "zh" ? "故思书" : "Goose Book"}
-            </div>
-            <div className="mt-1">
-              {preferences.uiLanguage === "zh"
-                ? "把好奇心收进一个温暖的故事书柜。"
-                : "A warm shelf for stories grown from curiosity."}
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {[
-              ["/explore", preferences.uiLanguage === "zh" ? "探索" : "Explore"],
-              ["/library", preferences.uiLanguage === "zh" ? "书柜" : "Library"],
-              ["/journey", preferences.uiLanguage === "zh" ? "旅程" : "Journey"],
-              ["/profile", preferences.uiLanguage === "zh" ? "个人中心" : "Profile"],
-              ["/privacy", preferences.uiLanguage === "zh" ? "隐私政策" : "Privacy"],
-              ["/terms", preferences.uiLanguage === "zh" ? "用户协议" : "Terms"],
-            ].map(([href, label]) => (
-              <Link
-                key={href}
-                href={href}
-                className="rounded-full border border-transparent px-3 py-1.5 transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:hover:text-gray-100"
-              >
-                {label}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

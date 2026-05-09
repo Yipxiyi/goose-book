@@ -57,6 +57,7 @@ interface PreferencesState {
   refreshStorageMode: () => Promise<void>;
   setUILanguage: (lang: Language) => void;
   setStoryLanguagePreference: (preference: StoryLanguagePreference) => void;
+  setUserProfile: (profile: Partial<UserPreferences["profile"]>) => void;
   setFontSize: (size: number) => void;
   setNarrativeStylePreference: (style?: NarrativeStyle) => void;
   setPreferredDepth: (depth: number) => void;
@@ -91,6 +92,9 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   id: "default",
   uiLanguage: "zh",
   syncMode: "local",
+  profile: {
+    displayName: "",
+  },
   storyLanguagePreference: "follow-ui",
   preferredDepth: 2,
   favoriteTopics: [],
@@ -191,6 +195,24 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       preferences: {
         ...state.preferences,
         storyLanguagePreference,
+      },
+    }));
+  },
+
+  setUserProfile: (profile) => {
+    const next = {
+      ...get().preferences.profile,
+      ...profile,
+      displayName:
+        typeof profile.displayName === "string"
+          ? profile.displayName.slice(0, 32)
+          : get().preferences.profile.displayName,
+    };
+    savePreferences({ profile: next });
+    set((state) => ({
+      preferences: {
+        ...state.preferences,
+        profile: next,
       },
     }));
   },

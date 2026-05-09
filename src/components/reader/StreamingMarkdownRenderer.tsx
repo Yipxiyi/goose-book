@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { renderFinalMarkdown, splitMarkdownChunks } from "@/lib/markdown/chunkedMarkdown";
 
 interface StreamingMarkdownRendererProps {
@@ -9,7 +9,7 @@ interface StreamingMarkdownRendererProps {
   className?: string;
 }
 
-export function StreamingMarkdownRenderer({
+function StreamingMarkdownRendererComponent({
   markdown,
   streaming = false,
   className = "",
@@ -69,3 +69,5 @@ export function StreamingMarkdownRenderer({
     </div>
   );
 }
+
+export const StreamingMarkdownRenderer = memo(StreamingMarkdownRendererComponent);

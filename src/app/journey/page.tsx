@@ -18,6 +18,7 @@ import { useStoryStore } from "@/lib/stores/storyStore";
 import type { KnowledgeGraphViewMode, KnowledgeNode, LearningPath } from "@/types";
 
 type JourneyTab = "journal" | "graph" | "paths";
+const JOURNAL_PAGE_SIZE = 8;
 
 function downloadTextFile(filename: string, content: string): void {
   const blob = new Blob([content], { type: "text/markdown" });
@@ -55,6 +56,7 @@ export default function JourneyPage() {
   const [activeTab, setActiveTab] = useState<JourneyTab>(initialTab);
   const [search, setSearch] = useState("");
   const [journalTag, setJournalTag] = useState("");
+  const [journalPage, setJournalPage] = useState(1);
   const [graphViewMode, setGraphViewMode] = useState<KnowledgeGraphViewMode>(initialView);
   const [graphTag, setGraphTag] = useState("");
   const [learningGoal, setLearningGoal] = useState("");
@@ -93,6 +95,26 @@ export default function JourneyPage() {
       return matchesQuery && matchesTag;
     });
   }, [journal, journalTag, search]);
+  const totalJournalPages = Math.max(
+    1,
+    Math.ceil(filteredEntries.length / JOURNAL_PAGE_SIZE)
+  );
+  const paginatedEntries = useMemo(
+    () =>
+      filteredEntries.slice(
+        (journalPage - 1) * JOURNAL_PAGE_SIZE,
+        journalPage * JOURNAL_PAGE_SIZE
+      ),
+    [filteredEntries, journalPage]
+  );
+
+  useEffect(() => {
+    setJournalPage(1);
+  }, [journalTag, search]);
+
+  useEffect(() => {
+    setJournalPage((current) => Math.min(current, totalJournalPages));
+  }, [totalJournalPages]);
 
   const currentStoryPath = useMemo(() => {
     if (!queryStoryId) {
@@ -194,7 +216,7 @@ export default function JourneyPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="mb-8 flex flex-col gap-4">
         <div>
           <h1 className="mb-3 text-3xl font-bold text-gray-800 dark:text-gray-100">
             {t("journey.title")}
@@ -203,36 +225,38 @@ export default function JourneyPage() {
             {t("journey.graphHint")}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <TabButton
-            active={activeTab === "journal"}
-            label={t("journey.tabJournal")}
-            onClick={() => setActiveTab("journal")}
-          />
-          <TabButton
-            active={activeTab === "graph"}
-            label={t("journey.tabGraph")}
-            onClick={() => setActiveTab("graph")}
-          />
-          <TabButton
-            active={activeTab === "paths"}
-            label={t("journey.tabPaths")}
-            onClick={() => setActiveTab("paths")}
-          />
+        <div>
+          <div className="flex flex-wrap gap-2">
+            <TabButton
+              active={activeTab === "journal"}
+              label={t("journey.tabJournal")}
+              onClick={() => setActiveTab("journal")}
+            />
+            <TabButton
+              active={activeTab === "graph"}
+              label={t("journey.tabGraph")}
+              onClick={() => setActiveTab("graph")}
+            />
+            <TabButton
+              active={activeTab === "paths"}
+              label={t("journey.tabPaths")}
+              onClick={() => setActiveTab("paths")}
+            />
+          </div>
+          <p className="mt-3 max-w-3xl text-sm font-sans leading-6 text-gray-500 dark:text-gray-400">
+            {activeTab === "journal"
+              ? preferences.uiLanguage === "zh"
+                ? "日记会按时间记录你读过、生成过和继续探索过的故事，适合回看自己的好奇轨迹。"
+                : "Journal records what you read, generated, and continued over time, so you can revisit your curiosity trail."
+              : activeTab === "graph"
+              ? preferences.uiLanguage === "zh"
+                ? "图谱把故事、标签和问题之间的关系画出来，适合发现相邻主题。"
+                : "Graph maps relationships between stories, tags, and questions, helping you find nearby themes."
+              : preferences.uiLanguage === "zh"
+              ? "路径会把一组故事整理成可继续推进的学习路线，适合围绕一个目标深入阅读。"
+              : "Paths turn related stories into a learning route that can continue toward a goal."}
+          </p>
         </div>
-        <p className="mt-3 max-w-3xl text-sm font-sans leading-6 text-gray-500 dark:text-gray-400">
-          {activeTab === "journal"
-            ? preferences.uiLanguage === "zh"
-              ? "日记会按时间记录你读过、生成过和继续探索过的故事，适合回看自己的好奇轨迹。"
-              : "Journal records what you read, generated, and continued over time, so you can revisit your curiosity trail."
-            : activeTab === "graph"
-            ? preferences.uiLanguage === "zh"
-              ? "图谱把故事、标签和问题之间的关系画出来，适合发现相邻主题。"
-              : "Graph maps relationships between stories, tags, and questions, helping you find nearby themes."
-            : preferences.uiLanguage === "zh"
-            ? "路径会把一组故事整理成可继续推进的学习路线，适合围绕一个目标深入阅读。"
-            : "Paths turn related stories into a learning route that can continue toward a goal."}
-        </p>
       </div>
 
       <section className="mb-8 grid gap-4 sm:grid-cols-3">
@@ -360,7 +384,7 @@ export default function JourneyPage() {
 
           {filteredEntries.length > 0 ? (
             <div className="space-y-4">
-              {filteredEntries.map((entry) => (
+              {paginatedEntries.map((entry) => (
                 <Link
                   key={entry.storyId}
                   href={`/reader?id=${entry.storyId}`}
@@ -396,6 +420,39 @@ export default function JourneyPage() {
                   </div>
                 </Link>
               ))}
+              {filteredEntries.length > JOURNAL_PAGE_SIZE && (
+                <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 font-sans text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    {preferences.uiLanguage === "zh"
+                      ? `第 ${journalPage} / ${totalJournalPages} 页，共 ${filteredEntries.length} 条`
+                      : `Page ${journalPage} of ${totalJournalPages}, ${filteredEntries.length} entries`}
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setJournalPage((page) => Math.max(1, page - 1))
+                      }
+                      disabled={journalPage <= 1}
+                      className="rounded-full border border-gray-200 px-3 py-1.5 disabled:opacity-40 dark:border-gray-600"
+                    >
+                      {preferences.uiLanguage === "zh" ? "上一页" : "Previous"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setJournalPage((page) =>
+                          Math.min(totalJournalPages, page + 1)
+                        )
+                      }
+                      disabled={journalPage >= totalJournalPages}
+                      className="rounded-full bg-goose-500 px-3 py-1.5 text-white disabled:opacity-40"
+                    >
+                      {preferences.uiLanguage === "zh" ? "下一页" : "Next"}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500 dark:border-gray-700 dark:text-gray-400">

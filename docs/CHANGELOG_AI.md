@@ -25,6 +25,36 @@
 
 ---
 
+### 2026-05-09 - Journey, Settings, Footer, And Sync Polish
+
+#### Summary
+
+修复旅程页、设置页、图谱节点、首页今日好奇、阅读器和个人中心云同步的一组产品细节：好奇日记改为分页展示，图谱节点详情收敛为短文本，设置页优化 API 连通性、字号卡片、叙事风格示例和弹窗尺寸，Footer 改为全局展示，首页“换一组”支持连续刷新并显示生成中状态，首页主动推荐改为独立设置卡片并在开启后通过 API 生成 3 条新推荐，阅读器正文移除持续重触发的段落动画并稳定 Markdown 渲染，并在个人中心已登录时自动拉起一次同步，同时支持用户昵称与头像的本地保存和云同步。
+
+#### Changed Files
+
+- `src/app/journey/page.tsx` — 好奇日记列表新增分页，日记/图谱/路径说明移动到 Tab 下方
+- `src/components/journey/KnowledgeGraphCanvas.tsx` — 节点点击改为稳定选中，详情面板不再渲染长段落内容
+- `src/app/settings/page.tsx` — 移除深度探索多余阈值说明，新增 API 连通性自动检测、字号卡片、叙事风格示例与自适应弹窗
+- `src/components/layout/ClientLayout.tsx` / `src/app/page.tsx` — Footer 改为全局布局，更新 slogan 与 Copyright
+- `src/app/page.tsx` / `src/components/home/DailyDrift.tsx` / `src/lib/services/dailyCuriosity.ts` — 修复今日好奇 salt 排序根因，有 API 时支持轻量 AI 生成 3 条推荐并显示生成中动画；关闭主动推荐时保持固定推荐，开启后首页进入时使用 API 生成并记录 Token
+- `src/app/settings/page.tsx` — 首页主动推荐从语言设置拆成独立卡片，文案明确开启后会额外消耗 Token；自定义风格弹窗拆简为创建/编辑与导入两种轻量模式，并用 portal 修复遮罩覆盖不完整
+- `src/app/globals.css` / `src/components/reader/StreamingMarkdownRenderer.tsx` — 移除阅读正文段落自动入场动画并 memo 化 Markdown 渲染，避免阅读计时等状态刷新导致正文持续闪烁
+- `src/app/profile/page.tsx` / `src/components/sync/CloudSyncPanel.tsx` — 个人中心改为 Goose Book 数据管理，整合云同步、昵称、头像、最近同步时间与登录状态；已登录用户进入时自动同步一次，登录状态下隐藏邮箱登录面板
+- `src/components/layout/Navigation.tsx` — 个人中心入口显示用户头像或昵称首字母
+- `src/types/user.ts` / `src/lib/stores/preferencesStore.ts` / `src/lib/storage/localstorage.ts` — 将用户昵称与头像纳入偏好数据模型，使其进入现有云同步快照
+- `src/types/story.ts` / `tests/unit/dailyCuriosity.test.ts` — 新增今日好奇 Token 记录模式和 salt 刷新回归测试
+- `src/lib/i18n/translations.ts` — 将“当前 API 有效”改为“API 连通性”
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`
+- 待执行：本地浏览器逐项验收、Cloudflare Pages 部署验收
+
+---
+
 ### 2026-05-09 - UI Font Correction
 
 #### Summary

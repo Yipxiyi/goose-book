@@ -26,10 +26,16 @@ export interface DeepExplorationPreferences {
   dailyTokenWarning: number;
 }
 
+export interface UserProfile {
+  displayName: string;
+  avatarDataUrl?: string;
+}
+
 export interface UserPreferences {
   id: string;
   uiLanguage: Language;
   syncMode: SyncMode;
+  profile: UserProfile;
   storyLanguagePreference: StoryLanguagePreference;
   preferredDepth: number;
   favoriteTopics: string[];

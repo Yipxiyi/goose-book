@@ -10,7 +10,6 @@ import {
   Graph,
   House,
   Books,
-  UserCircle,
 } from "@phosphor-icons/react";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 
@@ -93,7 +92,23 @@ export function Navigation() {
                 : "Open personal center"
             }
           >
-            <UserCircle size={19} weight="bold" />
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#E8DED8] bg-[#F6F1EE] bg-cover bg-center text-xs font-black text-[#E89B00] dark:border-gray-700 dark:bg-gray-800"
+              style={
+                preferences.profile.avatarDataUrl
+                  ? {
+                      backgroundImage: `url(${preferences.profile.avatarDataUrl})`,
+                    }
+                  : undefined
+              }
+              aria-hidden="true"
+            >
+              {!preferences.profile.avatarDataUrl &&
+                (preferences.profile.displayName.trim() ||
+                  (preferences.uiLanguage === "zh" ? "本" : "L"))
+                  .slice(0, 1)
+                  .toUpperCase()}
+            </span>
             <span className="hidden items-center gap-1 sm:inline-flex">
               <SyncIcon size={15} weight="bold" />
               {syncLabel}
