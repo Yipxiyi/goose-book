@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import {
   getSyncSession,
   mergeAndUploadSnapshot,
@@ -858,7 +859,7 @@ function InfoCard({ label, value }: { label: string; value: string }) {
         {label}
       </div>
       <div className="mt-2 break-words text-sm font-black text-[#2F2B28] dark:text-gray-100">
-        {value}
+        <AnimatedValue value={value} />
       </div>
     </div>
   );

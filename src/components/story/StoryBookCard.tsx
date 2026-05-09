@@ -1,6 +1,7 @@
 "use client";
 
 import type { Story } from "@/types";
+import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import { StoryCover } from "./StoryCover";
 
 interface StoryBookCardProps {
@@ -41,8 +42,12 @@ export function StoryBookCard({
             {story.title}
           </span>
           <span className="mt-2 block truncate text-xs font-sans font-medium text-[#7D746D] dark:text-gray-400">
-            {meta ??
-              `${story.layers.length} layer${story.layers.length === 1 ? "" : "s"}`}
+            <AnimatedValue
+              value={
+                meta ??
+                `${story.layers.length} layer${story.layers.length === 1 ? "" : "s"}`
+              }
+            />
           </span>
         </span>
       </button>
@@ -64,7 +69,12 @@ export function StoryBookCard({
         {story.title}
       </div>
       <div className="mt-1 text-xs font-sans font-medium text-[#7D746D] dark:text-gray-400">
-        {meta ?? `${story.layers.length} layer${story.layers.length === 1 ? "" : "s"}`}
+        <AnimatedValue
+          value={
+            meta ??
+            `${story.layers.length} layer${story.layers.length === 1 ? "" : "s"}`
+          }
+        />
       </div>
     </button>
   );

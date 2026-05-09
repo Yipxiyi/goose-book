@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import { StoryCover } from "@/components/story/StoryCover";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
@@ -196,7 +197,8 @@ export default function LibraryPage() {
                 : "text-[#7D746D] hover:bg-[#F6F1EE]"
             }`}
           >
-            {lang === "zh" ? "全部故事" : "All stories"} · {stories.length}
+            {lang === "zh" ? "全部故事" : "All stories"} ·{" "}
+            <AnimatedValue value={stories.length} />
           </button>
 
           <div className="space-y-2">
@@ -217,7 +219,8 @@ export default function LibraryPage() {
                   {shelf.title}
                 </button>
                 <div className="mt-1 text-xs font-sans text-[#7D746D] dark:text-gray-400">
-                  {shelf.storyIds.length} {lang === "zh" ? "本故事" : "stories"}
+                  <AnimatedValue value={shelf.storyIds.length} />{" "}
+                  {lang === "zh" ? "本故事" : "stories"}
                 </div>
                 <div className="mt-3 flex gap-2">
                   <button
@@ -316,7 +319,7 @@ export default function LibraryPage() {
                     {lang === "zh" ? "上一页" : "Previous"}
                   </button>
                   <span>
-                    {storyPage}/{storyTotalPages}
+                    <AnimatedValue value={`${storyPage}/${storyTotalPages}`} />
                   </span>
                   <button
                     type="button"
@@ -378,7 +381,10 @@ function StoryTile({
             {new Date(story.createdAt).toLocaleDateString(
               lang === "zh" ? "zh-CN" : "en-US"
             )}{" "}
-            · {Math.round((story.readProgress ?? 0) * 100)}%
+            ·{" "}
+            <AnimatedValue
+              value={`${Math.round((story.readProgress ?? 0) * 100)}%`}
+            />
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {story.tags.slice(0, 3).map((tag) => (

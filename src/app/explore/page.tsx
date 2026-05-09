@@ -3,6 +3,8 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
+import { AnimatedValue } from "@/components/shared/AnimatedValue";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StoryBookCard } from "@/components/story/StoryBookCard";
 import { StoryCoverIconPicker } from "@/components/story/StoryCoverIconPicker";
 import { resolveStoryLanguage } from "@/constants";
@@ -18,6 +20,12 @@ import { LAYERS } from "@/constants";
 import type { Story, StoryCoverIcon } from "@/types";
 
 type LayerSelection = "auto" | number;
+type SourcePreview = {
+  content: string;
+  sourceSite: string;
+  sourceTitle: string;
+  sourceUrl: string;
+};
 
 const RECENT_STORIES_PAGE_SIZE = 5;
 const SHELVES_PAGE_SIZE = 4;
@@ -71,12 +79,7 @@ export default function ExplorePage() {
   const [topic, setTopic] = useState(searchParams.get("topic") ?? "");
   const [additionalInstructions, setAdditionalInstructions] = useState("");
   const [manualSourceText, setManualSourceText] = useState("");
-  const [importPreview, setImportPreview] = useState<{
-    content: string;
-    sourceSite: string;
-    sourceTitle: string;
-    sourceUrl: string;
-  } | null>(null);
+  const [importPreview, setImportPreview] = useState<SourcePreview | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [importError, setImportError] = useState("");
   const [suggestedLayer, setSuggestedLayer] = useState<number | null>(null);
@@ -93,6 +96,9 @@ export default function ExplorePage() {
   const [editColorB, setEditColorB] = useState("#6BAA75");
   const [editIcon, setEditIcon] = useState<StoryCoverIcon>("book");
   const [shelfDialogStory, setShelfDialogStory] = useState<Story | null>(null);
+  const [pendingStoryDelete, setPendingStoryDelete] = useState<Story | null>(
+    null
+  );
 
   const lang = preferences.uiLanguage;
   const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
@@ -226,12 +232,7 @@ export default function ExplorePage() {
       }
 
       setImportPreview(payload);
-      return payload as {
-        content: string;
-        sourceSite: string;
-        sourceTitle: string;
-        sourceUrl: string;
-      };
+      return payload as SourcePreview;
     } catch (err) {
       setImportError(err instanceof Error ? err.message : "Import failed.");
       return null;
@@ -240,12 +241,17 @@ export default function ExplorePage() {
     }
   };
 
-  const handleAssessComplexity = async () => {
+  const handleAssessComplexity = async (sourcePreview?: SourcePreview | null) => {
     if (!topic.trim() || !llmConfig || isOffline) return;
 
     setIsAssessing(true);
     try {
-      const imported = isUrlInput ? await importSource() : importPreview;
+      const imported =
+        sourcePreview !== undefined
+          ? sourcePreview
+          : isUrlInput
+          ? importPreview ?? (await importSource())
+          : importPreview;
       if (isUrlInput && !imported) {
         return;
       }
@@ -275,8 +281,14 @@ export default function ExplorePage() {
 
     try {
       const engine = new StoryEngine(llmConfig);
+      const imported = isUrlInput ? importPreview ?? (await importSource()) : importPreview;
+      if (isUrlInput && !imported) {
+        return;
+      }
       const preferredLayer =
-        selectedLayer === "auto" ? await handleAssessComplexity() : selectedLayer;
+        selectedLayer === "auto"
+          ? await handleAssessComplexity(imported)
+          : selectedLayer;
       const storyLanguage = resolveStoryLanguage(
         preferences.storyLanguagePreference,
         preferences.uiLanguage
@@ -302,10 +314,6 @@ export default function ExplorePage() {
             ? `延续这个话题时，请注意历史反馈：${previousFeedback.join("、")}。`
             : `For this topic, account for prior feedback: ${previousFeedback.join(", ")}.`
           : "";
-      const imported = isUrlInput ? await importSource() : importPreview;
-      if (isUrlInput && !imported) {
-        return;
-      }
       const inferredTags = inferTopicTags(
         imported?.sourceTitle ?? topic.trim(),
         seedTags
@@ -430,16 +438,17 @@ export default function ExplorePage() {
     setShelfDialogStory(null);
   };
 
-  const handleDeleteStory = async (story: Story) => {
-    const confirmed = window.confirm(
-      lang === "zh"
-        ? `确定要删除《${story.title}》吗？这个操作不会删除你的自定义书架。`
-        : `Delete "${story.title}"? Your custom shelves will remain.`
-    );
-    if (!confirmed) {
+  const handleRequestDeleteStory = (story: Story) => {
+    setPendingStoryDelete(story);
+  };
+
+  const handleConfirmDeleteStory = async () => {
+    if (!pendingStoryDelete) {
       return;
     }
 
+    const story = pendingStoryDelete;
+    setPendingStoryDelete(null);
     await deleteStoryAction(story.id);
     if (selectedSectionId === story.id) {
       setSelectedSectionId("new-story");
@@ -501,7 +510,7 @@ export default function ExplorePage() {
                     {shelf.title}
                   </span>
                   <span className="mt-1 block text-xs font-sans font-medium text-[#7D746D] dark:text-gray-400">
-                    {shelf.storyIds.length}{" "}
+                    <AnimatedValue value={shelf.storyIds.length} />{" "}
                     {lang === "zh" ? "本故事" : "stories"}
                   </span>
                 </button>
@@ -670,8 +679,8 @@ export default function ExplorePage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleDeleteStory(selectedStory)}
-                      className="rounded-2xl border border-red-200 bg-white px-5 py-3 font-sans text-sm font-black text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/50 dark:bg-gray-900 dark:text-red-300 dark:hover:bg-red-950/30"
+                      onClick={() => handleRequestDeleteStory(selectedStory)}
+                      className="gb-button-danger px-5 py-3"
                     >
                       {lang === "zh" ? "删除图书" : "Delete Book"}
                     </button>
@@ -1078,6 +1087,22 @@ export default function ExplorePage() {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingStoryDelete)}
+        title={lang === "zh" ? "删除图书" : "Delete Book"}
+        description={
+          pendingStoryDelete
+            ? lang === "zh"
+              ? `确定要删除《${pendingStoryDelete.title}》吗？这个操作不会删除你的自定义书架。`
+              : `Delete "${pendingStoryDelete.title}"? Your custom shelves will remain.`
+            : ""
+        }
+        confirmLabel={lang === "zh" ? "删除" : "Delete"}
+        cancelLabel={lang === "zh" ? "取消" : "Cancel"}
+        tone="danger"
+        onConfirm={() => void handleConfirmDeleteStory()}
+        onCancel={() => setPendingStoryDelete(null)}
+      />
     </div>
   );
 }
@@ -1095,7 +1120,7 @@ function StoryDetailMetric({
         {label}
       </div>
       <div className="mt-1 line-clamp-2 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
-        {value}
+        <AnimatedValue value={value} />
       </div>
     </div>
   );
@@ -1125,7 +1150,7 @@ function PaginationControls({
         {lang === "zh" ? "上一页" : "Prev"}
       </button>
       <span>
-        {page}/{totalPages}
+        <AnimatedValue value={`${page}/${totalPages}`} />
       </span>
       <button
         type="button"

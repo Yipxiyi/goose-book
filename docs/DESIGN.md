@@ -74,15 +74,17 @@
 
 ## Typography
 
-### English Heading
+### Site Typography
 
-Nunito
+江城圆体
 
-用于：
+作为全站默认字体，用于：
 
-- Hero Title
-- Book Title
-- Banner
+- Navigation
+- Buttons
+- Card Title
+- Menu
+- UI Labels
 - Section Heading
 
 ---
@@ -106,31 +108,18 @@ Nunito
 
 ---
 
-### UI Font
-
-江城圆体
-
-用于：
-
-- Navigation
-- Buttons
-- Card Title
-- Menu
-- UI Labels
-
----
-
 ### Reader Typography
 
 默认字体：
 
-PingFang SC
+多语言 Serif 字体栈
 
 备用字体：
 
-- 宋体
-- 楷体
-- 黑体
+- Noto Serif / Noto Serif CJK
+- Songti SC / STSong / SimSun / PMingLiU
+- Hiragino Mincho / Yu Mincho / Batang
+- Georgia / Times New Roman / system serif
 
 阅读器原则：
 

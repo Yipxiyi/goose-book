@@ -25,6 +25,60 @@
 
 ---
 
+### 2026-05-09 - Typography Spec Alignment Follow-up
+
+#### Summary
+
+按最新产品字体规范收敛字体分工：全站默认字体统一为江城圆体，Reader 正文默认使用多语言 serif 字体栈，并移除 Nunito 标题 token 与字体依赖，避免继续出现并行字体入口。
+
+#### Changed Files
+
+- `docs/DESIGN.md` — 更新字体规范：全站默认江城圆体，Reader 默认多语言 serif
+- `src/app/globals.css` / `tailwind.config.ts` — 保持全站默认与 Tailwind `font-sans` 为江城圆体，并移除 `font-heading`
+- `src/app/layout.tsx` — 移除 Nunito 字体资源导入
+- `src/app/reader/page.tsx` — Reader 默认 `system-serif` 改为兼容中英日韩与系统 serif 的阅读字体栈
+- `src/app/settings/page.tsx` — 将 Reader 默认字体选项标注为多语言 Serif
+- `package.json` / `package-lock.json` — 移除 Nunito 字体包
+
+#### Verification
+
+- 本地 dev server 热更新通过
+- Browser 插件打开 `/explore` 验证页面可访问；控制台无字体相关错误
+
+---
+
+### 2026-05-09 - v0.9.2 Global Style And Numeric Motion
+
+#### Summary
+
+推进 v0.9.2 质量版本：补齐 Goose Book 共享视觉基元，新增数值变化动效组件，将 Settings、Reader、Library、Explore、Home、Profile 等高频数值区域接入类似 SwiftUI `.contentTransition(.numericText())` 的字符级动效，并修复 URL 导入生成重复拉取和删除确认体验不一致的问题。
+
+#### Changed Files
+
+- `src/app/globals.css` — 新增 Goose Book surface/button/input/chip/metric/focus 基元与数值字符动效
+- `src/components/shared/AnimatedValue.tsx` — 新增 `AnimatedValue` / `AnimatedNumber`
+- `src/components/shared/ConfirmDialog.tsx` — 新增项目内确认弹层
+- `src/app/explore/page.tsx` / `src/app/settings/page.tsx` — 复用确认弹层，并修复 URL 导入生成重复请求
+- `src/app/reader/page.tsx` / `src/app/library/page.tsx` / `src/app/page.tsx` / `src/components/story/StoryBookCard.tsx` / `src/components/sync/CloudSyncPanel.tsx` — 接入数值变化动效
+- `package.json` / `package-lock.json` — 版本升级到 `0.9.2`
+
+#### Key Decisions
+
+- 数值动效不引入新运行时依赖，通过 React 组件和全局 CSS 完成，并遵守 `prefers-reduced-motion`。
+- 字体严格按 `docs/DESIGN.md` 分层：全站默认使用江城圆体，Reader 正文默认使用多语言 serif 阅读字体栈。
+- Reader 保持低装饰、低饱和的独立阅读语言；全局 playful/sticker 风格只沉淀为可复用基元。
+- 删除 Story 和 API Profile 不再使用浏览器原生 `window.confirm`，改为同一套 Goose Book 弹层。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- Playwright 桌面与移动视口 smoke 验证：`/`、`/explore`、`/library`、`/reader`、`/settings`、`/profile`
+
+---
+
 ### 2026-05-09 - Narrative Settings Alignment
 
 #### Summary

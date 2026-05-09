@@ -17,6 +17,7 @@ import { GooseMessage } from "@/components/goose/GooseMessage";
 import { ReaderToc } from "@/components/reader/ReaderToc";
 import { ReaderToolbar } from "@/components/reader/ReaderToolbar";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
+import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
 import {
@@ -40,6 +41,40 @@ import type { Story, StoryBookmark, StoryChapter, StoryLayer } from "@/types";
 import { getTokenUsageByPeriod } from "@/lib/storage";
 
 const READER_PAGE_CHAR_LIMIT = 1600;
+const READER_SERIF_FONT_STACK = [
+  "Iowan Old Style",
+  "Noto Serif",
+  "Noto Serif CJK SC",
+  "Noto Serif CJK TC",
+  "Noto Serif CJK JP",
+  "Noto Serif CJK KR",
+  "Songti SC",
+  "STSong",
+  "SimSun",
+  "PMingLiU",
+  "Hiragino Mincho ProN",
+  "Yu Mincho",
+  "Batang",
+  "Georgia",
+  "Times New Roman",
+  "ui-serif",
+  "serif",
+]
+  .map((font) => (font.includes(" ") ? `"${font}"` : font))
+  .join(", ");
+const READER_SANS_FONT_STACK = [
+  "PingFang SC",
+  "Hiragino Sans GB",
+  "Noto Sans CJK SC",
+  "Noto Sans CJK TC",
+  "Noto Sans CJK JP",
+  "Noto Sans CJK KR",
+  "ui-sans-serif",
+  "system-ui",
+  "sans-serif",
+]
+  .map((font) => (font.includes(" ") ? `"${font}"` : font))
+  .join(", ");
 
 const FEEDBACK_KEYS = [
   "upvote",
@@ -932,15 +967,19 @@ export default function ReaderPage() {
       : [];
   const readerFontFamily =
     preferences.readerSettings.font === "system-sans"
-      ? '"PingFang SC", "Hiragino Sans GB", ui-sans-serif, system-ui, sans-serif'
+      ? READER_SANS_FONT_STACK
       : preferences.readerSettings.font === "noto-serif-sc"
-      ? '"Noto Serif SC", ui-serif, Georgia, serif'
+      ? '"Noto Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", Georgia, ui-serif, serif'
       : preferences.readerSettings.font === "lxgw-wenkai"
       ? '"LXGW WenKai", "PingFang SC", serif'
       : preferences.readerSettings.font === "custom" &&
         preferences.readerSettings.customFontFamily?.trim()
       ? preferences.readerSettings.customFontFamily
-      : '"PingFang SC", "Songti SC", "Kaiti SC", serif';
+      : READER_SERIF_FONT_STACK;
+  const currentLayerProgressPercent = Math.round(
+    (currentStory.readingProgressByLayer?.[String(currentStory.currentLayer)]
+      ?.progress ?? currentStory.readProgress) * 100
+  );
 
   return (
     <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
@@ -1071,7 +1110,9 @@ export default function ReaderPage() {
           <>
             <span>·</span>
             <span>
-              {currentStory.tokenUsage.totalTokens.toLocaleString()} tokens
+              <AnimatedValue
+                value={`${currentStory.tokenUsage.totalTokens.toLocaleString()} tokens`}
+              />
             </span>
           </>
         )}
@@ -1083,22 +1124,22 @@ export default function ReaderPage() {
             <div className="mb-2 flex items-center justify-between text-xs font-sans font-semibold text-[#7D746D] dark:text-gray-400">
               <span>
                 {lang === "zh"
-                  ? `第 ${clampedReaderPageIndex + 1} / ${readerPages.length} 页`
-                  : `Page ${clampedReaderPageIndex + 1} / ${readerPages.length}`}
+                  ? "第 "
+                  : "Page "}
+                <AnimatedValue
+                  value={`${clampedReaderPageIndex + 1} / ${readerPages.length}`}
+                />
+                {lang === "zh" ? " 页" : ""}
               </span>
-              <span>{Math.round((currentStory.readingProgressByLayer?.[
-                String(currentStory.currentLayer)
-              ]?.progress ?? currentStory.readProgress) * 100)}%</span>
+              <span>
+                <AnimatedValue value={`${currentLayerProgressPercent}%`} />
+              </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-[#F6F1EE] dark:bg-gray-800">
               <div
                 className="h-full rounded-full bg-[#FBB929]"
                 style={{
-                  width: `${Math.round(
-                    (currentStory.readingProgressByLayer?.[
-                      String(currentStory.currentLayer)
-                    ]?.progress ?? currentStory.readProgress) * 100
-                  )}%`,
+                  width: `${currentLayerProgressPercent}%`,
                 }}
               />
             </div>
@@ -1237,15 +1278,17 @@ export default function ReaderPage() {
             <div className="flex flex-wrap gap-2 text-xs font-sans">
               <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
                 {lang === "zh" ? "大纲约" : "Outline ~"}{" "}
-                {activeDeepExploration.estimate.outlineTokens}
+                <AnimatedValue value={activeDeepExploration.estimate.outlineTokens} />
               </span>
               <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
                 {lang === "zh" ? "单章上限" : "Chapter cap"}{" "}
-                {activeDeepExploration.estimate.nextStepTokens}
+                <AnimatedValue value={activeDeepExploration.estimate.nextStepTokens} />
               </span>
               <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
                 {lang === "zh" ? "预计总量" : "Projected"}{" "}
-                {activeDeepExploration.estimate.projectedTotalTokens}
+                <AnimatedValue
+                  value={activeDeepExploration.estimate.projectedTotalTokens}
+                />
               </span>
             </div>
           </div>
@@ -1321,7 +1364,9 @@ export default function ReaderPage() {
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="text-xs font-sans text-gray-500 dark:text-gray-400">
-                      {lang === "zh" ? `第 ${chapter.order} 章` : `Chapter ${chapter.order}`}
+                      {lang === "zh" ? "第 " : "Chapter "}
+                      <AnimatedValue value={chapter.order} />
+                      {lang === "zh" ? " 章" : ""}
                     </div>
                     <div className="mt-1 font-semibold text-gray-800 dark:text-gray-100">
                       {chapter.title}
@@ -1387,14 +1432,15 @@ export default function ReaderPage() {
             <div className="flex flex-wrap gap-2 text-xs font-sans">
               <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
                 {lang === "zh" ? "地图约" : "Map ~"}{" "}
-                {activeDeepExploration.estimate.outlineTokens}
+                <AnimatedValue value={activeDeepExploration.estimate.outlineTokens} />
               </span>
               <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
                 {lang === "zh" ? "单支上限" : "Branch cap"}{" "}
-                {activeDeepExploration.estimate.nextStepTokens}
+                <AnimatedValue value={activeDeepExploration.estimate.nextStepTokens} />
               </span>
               <span className="rounded-full border border-goose-200 px-3 py-1 text-goose-700 dark:border-goose-700 dark:text-goose-300">
-                {lang === "zh" ? "今日累计" : "Today"} {todayTokenTotal.toLocaleString()}
+                {lang === "zh" ? "今日累计" : "Today"}{" "}
+                <AnimatedValue value={todayTokenTotal.toLocaleString()} />
               </span>
             </div>
           </div>
@@ -1519,8 +1565,10 @@ export default function ReaderPage() {
               </h2>
               <div className="mt-1 text-xs font-semibold text-[#7D746D]">
                 {lang === "zh"
-                  ? `章节内第 ${currentReaderPage.pageNumberInChapter} 页`
-                  : `Chapter page ${currentReaderPage.pageNumberInChapter}`}
+                  ? "章节内第 "
+                  : "Chapter page "}
+                <AnimatedValue value={currentReaderPage.pageNumberInChapter} />
+                {lang === "zh" ? " 页" : ""}
               </div>
             </div>
           )}
@@ -1558,7 +1606,9 @@ export default function ReaderPage() {
               {lang === "zh" ? "上一页" : "Previous page"}
             </button>
             <div className="text-center text-xs font-bold uppercase tracking-wider text-[#7D746D]">
-              {clampedReaderPageIndex + 1} / {readerPages.length}
+              <AnimatedValue
+                value={`${clampedReaderPageIndex + 1} / ${readerPages.length}`}
+              />
             </div>
             <button
               type="button"

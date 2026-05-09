@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Heart, Sparkle } from "@phosphor-icons/react";
 import { DailyDrift } from "@/components/home/DailyDrift";
 import { GooseMessage } from "@/components/goose/GooseMessage";
+import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import {
   buildDailyCuriosity,
   buildRabbitHoleRecommendations,
@@ -347,7 +348,7 @@ export default function HomePage() {
                 key={tag.label}
                 className="rounded-full bg-goose-50 px-3 py-1 text-sm font-sans text-goose-700 dark:bg-goose-900/20 dark:text-goose-300"
               >
-                {tag.label} · {tag.count}
+                {tag.label} · <AnimatedValue value={tag.count} />
               </span>
             ))}
           </div>

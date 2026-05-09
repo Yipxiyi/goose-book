@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NarrativeStyleSelector } from "@/components/shared/NarrativeStyleSelector";
+import { AnimatedValue } from "@/components/shared/AnimatedValue";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import {
   APP_ENVIRONMENT,
   APP_VERSION,
@@ -191,6 +193,8 @@ export default function SettingsPage() {
   const [selectedProfileId, setSelectedProfileId] = useState<string>(
     apiProfiles[0]?.id ?? "new-profile"
   );
+  const [pendingProfileDelete, setPendingProfileDelete] =
+    useState<ApiProfile | null>(null);
   const [profileForm, setProfileForm] = useState<ProfileFormState>(
     EMPTY_PROFILE_FORM
   );
@@ -638,15 +642,17 @@ export default function SettingsPage() {
     setIsApiExpanded(false);
   };
 
-  const handleDeleteProfile = async (profile: ApiProfile) => {
-    if (
-      !window.confirm(
-        `${t("settings.deleteProfile")} "${profile.name}"?`
-      )
-    ) {
+  const handleRequestDeleteProfile = (profile: ApiProfile) => {
+    setPendingProfileDelete(profile);
+  };
+
+  const handleConfirmDeleteProfile = async () => {
+    if (!pendingProfileDelete) {
       return;
     }
 
+    const profile = pendingProfileDelete;
+    setPendingProfileDelete(null);
     await deleteApiProfileAction(profile.id);
     setIsApiExpanded(false);
   };
@@ -1071,10 +1077,10 @@ export default function SettingsPage() {
                           (item) => item.id === profileForm.id
                         );
                         if (profile) {
-                          void handleDeleteProfile(profile);
+                          handleRequestDeleteProfile(profile);
                         }
                       }}
-                      className="rounded-lg border border-red-200 px-4 py-2 text-sm font-sans text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:text-red-300 dark:hover:bg-red-900/20"
+                      className="gb-button-danger"
                     >
                       {t("settings.deleteProfile")}
                     </button>
@@ -1213,7 +1219,10 @@ export default function SettingsPage() {
             options={[
               {
                 value: "system-serif",
-                label: preferences.uiLanguage === "zh" ? "系统宋体" : "System serif",
+                label:
+                  preferences.uiLanguage === "zh"
+                    ? "多语言 Serif"
+                    : "Multilingual serif",
               },
               {
                 value: "system-sans",
@@ -2099,18 +2108,33 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      <ConfirmDialog
+        open={Boolean(pendingProfileDelete)}
+        title={t("settings.deleteProfile")}
+        description={
+          pendingProfileDelete
+            ? `${t("settings.deleteProfile")} "${pendingProfileDelete.name}"?`
+            : ""
+        }
+        confirmLabel={t("general.delete")}
+        cancelLabel={t("general.cancel")}
+        tone="danger"
+        onConfirm={() => void handleConfirmDeleteProfile()}
+        onCancel={() => setPendingProfileDelete(null)}
+      />
+
     </div>
   );
 }
 
 function InfoCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700/40">
+    <div className="gb-metric-card">
       <div className="mb-1 text-sm font-sans text-gray-500 dark:text-gray-400">
         {label}
       </div>
       <div className="break-words text-base font-semibold text-gray-800 dark:text-gray-100">
-        {value}
+        <AnimatedValue value={value} />
       </div>
     </div>
   );
@@ -2156,7 +2180,7 @@ function ApiConnectivityCard({
     : "No check yet";
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700/40">
+    <div className="gb-metric-card">
       <div className="mb-1 text-sm font-sans text-gray-500 dark:text-gray-400">
         {label}
       </div>
@@ -2198,6 +2222,7 @@ function Modal({
   title: string;
 }) {
   const [mounted, setMounted] = useState(false);
+  const titleId = useId();
 
   useEffect(() => {
     setMounted(true);
@@ -2235,9 +2260,17 @@ function Modal({
         }
       }}
     >
-      <div className="w-full max-w-[min(44rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="w-full max-w-[min(44rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800"
+      >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-gray-100 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800 sm:px-6">
-          <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
+          <h3
+            id={titleId}
+            className="text-lg font-semibold text-gray-800 dark:text-gray-100"
+          >
             {title}
           </h3>
           <button
@@ -2270,7 +2303,7 @@ function InfoList({ label, values }: { label: string; values: string[] }) {
               key={value}
               className="rounded-full border border-gray-200 px-3 py-1 text-xs font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
             >
-              {value}
+              <AnimatedValue value={value} />
             </span>
           ))
         ) : (
@@ -2293,12 +2326,12 @@ function MetricCard({
   secondaryValue?: string;
 }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-700/40">
+    <div className="gb-metric-card">
       <div className="mb-1 text-sm font-sans text-gray-500 dark:text-gray-400">
         {label}
       </div>
       <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-        {primaryValue}
+        <AnimatedValue value={primaryValue} />
       </div>
       {secondaryValue && (
         <div className="mt-1 text-sm font-sans text-gray-500 dark:text-gray-400">
