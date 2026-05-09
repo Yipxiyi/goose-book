@@ -65,6 +65,15 @@ export function NarrativeStyleSelector({
           >
             {lang === "zh" ? "自动" : "Auto"}
           </div>
+          <div
+            className={`text-xs font-sans mt-0.5 line-clamp-2 ${
+              !value ? "text-white/80" : "text-gray-500 dark:text-gray-400"
+            }`}
+          >
+            {lang === "zh"
+              ? "由AI自动判断哪一种叙事风格更适配当前的话题。"
+              : "AI chooses the narrative style that best fits the current topic."}
+          </div>
         </button>
       )}
       {NARRATIVE_STYLES.map((style) => {

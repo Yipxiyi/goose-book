@@ -25,6 +25,81 @@
 
 ---
 
+### 2026-05-09 - Narrative Settings Alignment
+
+#### Summary
+
+按批注整理设置页叙事风格区：自动叙事风格卡片补充说明文案，移除下方重复说明，并让自定义叙事风格卡片标题与操作按钮居中对齐。
+
+#### Changed Files
+
+- `src/components/shared/NarrativeStyleSelector.tsx` — 自动卡片补充“由AI自动判断哪一种叙事风格更适配当前的话题。”说明
+- `src/app/settings/page.tsx` — 移除自动风格的重复下方说明，并优化自定义叙事风格卡片对齐
+
+#### Key Decisions
+
+- 将自动风格说明放回卡片内部，和其他叙事风格卡片保持同一信息层级。
+- 自定义风格操作区保持现有创建 / 导入入口，只调整对齐方式。
+
+#### Verification
+
+- `npm run lint`
+- `npm run build`
+- Codex 内置浏览器桌面视口验证：`/settings` 叙事风格区自动卡片内显示说明、下方重复说明已移除、自定义叙事风格卡片标题与按钮居中对齐
+
+---
+
+### 2026-05-09 - Profile And Settings Flow Fixes
+
+#### Summary
+
+按批注修正个人中心与设置页体验：云同步未配置时不再展示不可发送的邮箱登录表单，PWA 安装与离线说明合并为单个提示组件，设置页在没有 API Profile 时不再自动弹出配置表单。
+
+#### Changed Files
+
+- `src/components/sync/CloudSyncPanel.tsx` — 改善云同步未配置说明，隐藏不可用的邮箱登录表单，合并 PWA 安装与离线提示
+- `src/app/settings/page.tsx` — 取消无 API Profile 时自动打开 API Profiles 弹窗，保留用户主动添加入口
+
+#### Key Decisions
+
+- 本地开发环境没有 Supabase URL 与 publishable key 时无法发送登录邮件，因此 UI 应明确说明不可用原因，而不是展示一个永远 disabled 的发送按钮。
+- API Profile 是生成故事前的必要配置，但不应阻止用户先浏览设置页内容。
+
+#### Verification
+
+- `npm run lint`
+- `npm run build`
+- Codex 内置浏览器移动端验证：`/profile` 未配置云同步时隐藏邮箱登录表单，PWA 说明合并为一个提示块
+- Codex 内置浏览器移动端验证：`/settings` 默认可浏览通用设置，API Profile 弹窗仅在点击“新增 Profile”后出现
+
+---
+
+### 2026-05-09 - Mobile Home Layout Polish
+
+#### Summary
+
+按移动端批注优化首页和全局页脚的响应式排版：收紧顶部品牌名换行、调整 Hero slogan 位置、修复编辑部书架按钮与空状态对齐，并改善手机端页脚品牌与链接布局。
+
+#### Changed Files
+
+- `src/app/page.tsx` — 将 Hero 胶囊文案改为 slogan、移除重复副标题，并优化编辑部书架卡片的移动端按钮布局
+- `src/components/goose/GooseMessage.tsx` — 为提示条增加可选居中对齐模式
+- `src/components/layout/Navigation.tsx` — 避免窄屏顶部品牌名换行，并将移动端个人中心入口收敛为单个头像描边
+- `src/components/layout/ClientLayout.tsx` — 页脚加入 favicon 品牌图标，并将移动端链接改为两列网格
+
+#### Key Decisions
+
+- 复用现有品牌图标与组件结构，不引入新依赖或平行素材目录。
+- 只给 `GooseMessage` 增加显式 `align` 参数，避免影响阅读页和图谱页既有默认提示样式。
+
+#### Verification
+
+- `npm run lint`
+- `npm run build`
+- Codex 内置浏览器移动端验证：`367x936`、`564x936` 与 `567x936` 视口下检查首页 Hero、编辑部书架卡片、空状态提示、顶部导航、个人中心头像入口和页脚布局
+
+---
+
 ### 2026-05-09 - Language-Aware Browser Tab Title
 
 #### Summary

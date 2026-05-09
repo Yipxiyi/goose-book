@@ -186,7 +186,7 @@ export default function SettingsPage() {
     stories,
   } = useStoryStore();
 
-  const [isApiExpanded, setIsApiExpanded] = useState(apiProfiles.length === 0);
+  const [isApiExpanded, setIsApiExpanded] = useState(false);
   const [apiPanelInitialized, setApiPanelInitialized] = useState(false);
   const [selectedProfileId, setSelectedProfileId] = useState<string>(
     apiProfiles[0]?.id ?? "new-profile"
@@ -404,17 +404,12 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
-    if (!apiPanelInitialized) {
-      setIsApiExpanded(apiProfiles.length === 0);
-      if (apiProfiles.length > 0) {
-        setApiPanelInitialized(true);
-      }
-    }
-
     if (apiProfiles.length === 0) {
-      setIsApiExpanded(true);
       setSelectedProfileId("new-profile");
       setProfileForm(EMPTY_PROFILE_FORM);
+      if (!apiPanelInitialized) {
+        setApiPanelInitialized(true);
+      }
       return;
     }
 
@@ -1384,13 +1379,6 @@ export default function SettingsPage() {
               lang={preferences.uiLanguage}
               presets={narrativeStylePresets}
             />
-            {!preferences.narrativeStylePreference && (
-              <p className="mt-3 text-sm font-sans leading-6 text-gray-500 dark:text-gray-400">
-                {preferences.uiLanguage === "zh"
-                  ? "自动：由 AI 自动判断哪一种叙事风格更适配当前的话题。"
-                  : "Auto: AI chooses the narrative style that best fits the current topic."}
-              </p>
-            )}
             {preferences.narrativeStylePreference && selectedNarrativeExample && (
               <div className="mt-4 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/40">
                 <div className="mb-2 text-xs font-sans font-black uppercase tracking-[0.14em] text-[#E89B00]">
@@ -1412,7 +1400,11 @@ export default function SettingsPage() {
               </div>
             )}
             <div className="mt-4 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-              <div className="mb-3 flex items-center justify-between">
+              <div
+                className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${
+                  narrativeStylePresets.length > 0 ? "mb-3" : ""
+                }`}
+              >
                 <div className="text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
                   {preferences.uiLanguage === "zh"
                     ? "自定义叙事风格"

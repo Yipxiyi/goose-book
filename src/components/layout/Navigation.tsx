@@ -37,7 +37,7 @@ export function Navigation() {
   return (
     <nav className="sticky top-0 z-40 border-b border-[#E8DED8]/80 bg-[#F6F1EE]/86 backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/82">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2 font-sans">
+        <Link href="/" className="flex shrink-0 items-center gap-2 font-sans">
           <Image
             src="/brand/logo.png"
             alt="Goose Book"
@@ -45,7 +45,7 @@ export function Navigation() {
             height={36}
             className="rounded-xl"
           />
-          <span className="font-sans text-lg font-black text-[#2F2B28] dark:text-gray-100">
+          <span className="whitespace-nowrap font-sans text-lg font-black leading-none text-[#2F2B28] dark:text-gray-100">
             {preferences.uiLanguage === "zh" ? "故思书" : "Goose Book"}
           </span>
         </Link>
@@ -80,7 +80,7 @@ export function Navigation() {
 
           <Link
             href="/profile"
-            className="ml-1 inline-flex h-10 items-center gap-2 rounded-full border border-[#E8DED8] bg-white/90 px-2.5 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300"
+            className="ml-1 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white/90 p-0 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 sm:w-auto sm:gap-2 sm:px-2.5"
             title={
               preferences.uiLanguage === "zh"
                 ? "进入个人中心"
@@ -93,7 +93,7 @@ export function Navigation() {
             }
           >
             <span
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#E8DED8] bg-[#F6F1EE] bg-cover bg-center text-xs font-black text-[#E89B00] dark:border-gray-700 dark:bg-gray-800"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cover bg-center text-xs font-black text-[#E89B00]"
               style={
                 preferences.profile.avatarDataUrl
                   ? {

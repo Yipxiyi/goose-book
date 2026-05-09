@@ -30,7 +30,10 @@ interface BeforeInstallPromptEvent extends Event {
 
 const HOSTED_SYNC_CONFIG: SyncProviderConfig = {
   projectUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
-  publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
+  publishableKey:
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+    "",
   tableName: "user_snapshots",
 };
 
@@ -640,10 +643,17 @@ export function CloudSyncPanel() {
           </div>
 
           {!hasSyncConfig && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-sans text-amber-800 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
-              {preferences.uiLanguage === "zh"
-                ? "云同步服务尚未在部署环境中配置。"
-                : "Cloud sync is not configured in this deployment environment."}
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 font-sans text-sm leading-6 text-amber-800 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
+              <div className="font-black">
+                {preferences.uiLanguage === "zh"
+                  ? "当前本地预览未连接官方云同步。"
+                  : "This local preview is not connected to official cloud sync."}
+              </div>
+              <div className="mt-1">
+                {preferences.uiLanguage === "zh"
+                  ? "需要在部署环境提供 Supabase URL 和 publishable key 后，邮箱登录邮件才可以发送；现在你仍可以继续使用本地数据。"
+                  : "Sign-in emails can only be sent after the deployment provides the Supabase URL and publishable key. Your local data still works on this device."}
+              </div>
             </div>
           )}
 
@@ -666,7 +676,7 @@ export function CloudSyncPanel() {
             />
           </div>
 
-          {!hasSignedInUser && (
+          {hasSyncConfig && !hasSignedInUser && (
             <div className="rounded-[20px] border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-800">
               <label
                 htmlFor="sync-email"
@@ -804,26 +814,11 @@ export function CloudSyncPanel() {
               </span>
             </div>
 
-            <div className="mt-4 grid gap-3 text-sm font-sans text-[#7D746D] dark:text-gray-300 md:grid-cols-2">
-              <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
-                {isStandalone
-                  ? preferences.uiLanguage === "zh"
-                    ? "已作为独立应用安装。"
-                    : "Installed as a standalone app."
-                  : installPromptEvent
-                    ? preferences.uiLanguage === "zh"
-                      ? "当前浏览器已满足安装条件，可以直接安装。"
-                      : "This browser is installable right now."
-                    : preferences.uiLanguage === "zh"
-                      ? "如果浏览器没有显示安装按钮，也可以通过浏览器菜单添加到主屏幕。"
-                      : "If the browser does not show an install button, use Add to Home Screen from the browser menu."}
-              </div>
-              <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 dark:border-gray-700 dark:bg-gray-800">
-                {preferences.uiLanguage === "zh"
-                  ? "离线时不会发起新的故事生成。已缓存故事仍可阅读。"
-                  : "New story generation is paused while offline. Cached stories remain readable."}
-              </div>
-            </div>
+            <PwaAvailabilityNote
+              installPromptEvent={installPromptEvent}
+              isStandalone={isStandalone}
+              lang={preferences.uiLanguage}
+            />
           </div>
 
           <div className="flex flex-wrap gap-3 lg:justify-end">
@@ -865,6 +860,40 @@ function InfoCard({ label, value }: { label: string; value: string }) {
       <div className="mt-2 break-words text-sm font-black text-[#2F2B28] dark:text-gray-100">
         {value}
       </div>
+    </div>
+  );
+}
+
+function PwaAvailabilityNote({
+  installPromptEvent,
+  isStandalone,
+  lang,
+}: {
+  installPromptEvent: BeforeInstallPromptEvent | null;
+  isStandalone: boolean;
+  lang: "zh" | "en";
+}) {
+  const installText = isStandalone
+    ? lang === "zh"
+      ? "已作为独立应用安装。"
+      : "Installed as a standalone app."
+    : installPromptEvent
+    ? lang === "zh"
+      ? "当前浏览器已满足安装条件，可以直接安装。"
+      : "This browser is installable right now."
+    : lang === "zh"
+    ? "如果浏览器没有显示安装按钮，也可以通过浏览器菜单添加到主屏幕。"
+    : "If the browser does not show an install button, use Add to Home Screen from the browser menu.";
+
+  const offlineText =
+    lang === "zh"
+      ? "离线时不会发起新的故事生成，已缓存故事仍可阅读。"
+      : "New story generation is paused while offline; cached stories remain readable.";
+
+  return (
+    <div className="mt-4 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm leading-6 text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+      <div>{installText}</div>
+      <div className="mt-1">{offlineText}</div>
     </div>
   );
 }

@@ -304,14 +304,11 @@ export default function HomePage() {
         <div>
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-bold text-[#7D746D] shadow-[0_12px_28px_rgba(47,43,40,0.06)]">
             <Sparkle size={16} weight="fill" />
-            {preferences.uiLanguage === "zh" ? "故思书" : "Goose Book"}
+            {t("home.subtitle")}
           </div>
           <h1 className="mb-4 max-w-3xl text-5xl font-black leading-[0.95] text-[#2F2B28] dark:text-gray-100 md:text-6xl">
             {t("home.title")}
           </h1>
-          <p className="mb-8 max-w-2xl text-lg font-semibold leading-relaxed text-[#7D746D] dark:text-gray-400">
-            {t("home.subtitle")}
-          </p>
         </div>
         <div className="relative hidden min-h-[24rem] lg:block">
           <Image
@@ -358,7 +355,7 @@ export default function HomePage() {
       )}
 
       <section className="mb-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
               Exploration Feed
@@ -374,7 +371,7 @@ export default function HomePage() {
           </div>
           <Link
             href="/library"
-            className="rounded-full border border-[#E8DED8] px-3 py-1.5 font-sans text-sm font-black text-[#7D746D] hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
+            className="inline-flex w-fit shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[#E8DED8] px-4 py-2 font-sans text-sm font-black text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
           >
             {preferences.uiLanguage === "zh" ? "打开书柜" : "Open shelf"}
           </Link>
@@ -401,7 +398,7 @@ export default function HomePage() {
             ))}
           </div>
         ) : (
-          <GooseMessage tone="quiet">
+          <GooseMessage tone="quiet" align="center">
             {preferences.uiLanguage === "zh"
               ? "再读几本故事，Goose 就能把相邻的兔子洞摆上来。"
               : "Read a few more stories and Goose will arrange nearby rabbit holes here."}
