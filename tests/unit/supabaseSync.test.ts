@@ -38,6 +38,12 @@ const LOCAL_STORY: Story = {
 
 describe("supabase sync helpers", () => {
   it("builds a snapshot without uploading plaintext api keys", async () => {
+    savePreferences({
+      profile: {
+        displayName: "Ada",
+        avatarDataUrl: "data:image/png;base64,avatar",
+      },
+    });
     await upsertApiProfile({
       id: "profile-sync",
       name: "Primary",
@@ -53,6 +59,10 @@ describe("supabase sync helpers", () => {
 
     expect(snapshot.apiProfiles[0]?.apiKeyConfigured).toBe(true);
     expect(snapshot.apiProfiles[0]).not.toHaveProperty("apiKey");
+    expect(snapshot.preferences.profile.displayName).toBe("Ada");
+    expect(snapshot.preferences.profile.avatarDataUrl).toBe(
+      "data:image/png;base64,avatar"
+    );
   });
 
   it("merges remote data into local state while preserving local api keys", async () => {

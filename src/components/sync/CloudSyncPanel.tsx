@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import { getHostedSyncConfig } from "@/lib/config/hostedSync";
 import {
+  createSupabaseSyncClient,
   getSyncSession,
   mergeAndUploadSnapshot,
   mergeRemoteSnapshotIntoLocal,
@@ -160,6 +161,61 @@ export function CloudSyncPanel() {
     }
   }, [hasSyncConfig, refreshAfterSync, setSyncMode]);
 
+  const handleAuthenticatedSession = useCallback(
+    async (session: Awaited<ReturnType<typeof getSyncSession>>) => {
+      if (!hasSyncConfig || !session?.user) {
+        return;
+      }
+
+      setSyncMode("cloud");
+      const nextRuntime = saveSyncRuntimeSnapshot({
+        status: "authenticated",
+        userEmail: session.user.email ?? session.user.id,
+        lastError: undefined,
+      });
+      setSyncRuntime(nextRuntime);
+
+      if (autoSyncUserRef.current === session.user.id) {
+        return;
+      }
+
+      autoSyncUserRef.current = session.user.id;
+      await runMergeSync();
+    },
+    [hasSyncConfig, runMergeSync, setSyncMode]
+  );
+
+  const syncLocalProfileSnapshot = useCallback(async () => {
+    if (!canRunCloudSync) {
+      return;
+    }
+
+    setIsSyncBusy(true);
+    const nextRuntime = saveSyncRuntimeSnapshot({
+      status: "syncing",
+      lastError: undefined,
+    });
+    setSyncRuntime(nextRuntime);
+
+    try {
+      const result = await uploadLocalSnapshot(HOSTED_SYNC_CONFIG);
+      const session = await getSyncSession(HOSTED_SYNC_CONFIG);
+      await refreshAfterSync(
+        result.uploadedAt,
+        session?.user.email ?? session?.user.id
+      );
+    } catch (error) {
+      const failedRuntime = saveSyncRuntimeSnapshot({
+        status: "error",
+        lastError:
+          error instanceof Error ? error.message : "Profile sync failed",
+      });
+      setSyncRuntime(failedRuntime);
+    } finally {
+      setIsSyncBusy(false);
+    }
+  }, [canRunCloudSync, refreshAfterSync]);
+
   useEffect(() => {
     const runtime = getSyncRuntimeSnapshot();
     const nextRuntime =
@@ -180,35 +236,46 @@ export function CloudSyncPanel() {
     let disposed = false;
 
     void getSyncSession(HOSTED_SYNC_CONFIG)
-      .then(async (session) => {
-        if (!session?.user) {
-          return;
-        }
-
-        setSyncMode("cloud");
-        const nextRuntime = saveSyncRuntimeSnapshot({
-          status: "authenticated",
-          userEmail: session.user.email ?? session.user.id,
-          lastError: undefined,
-        });
+      .then((session) => {
         if (disposed) {
           return;
         }
-        setSyncRuntime(nextRuntime);
-
-        if (autoSyncUserRef.current === session.user.id) {
-          return;
-        }
-
-        autoSyncUserRef.current = session.user.id;
-        await runMergeSync();
+        void handleAuthenticatedSession(session);
       })
       .catch(() => undefined);
 
     return () => {
       disposed = true;
     };
-  }, [hasSyncConfig, runMergeSync, setSyncMode]);
+  }, [handleAuthenticatedSession, hasSyncConfig]);
+
+  useEffect(() => {
+    if (!hasSyncConfig) {
+      return;
+    }
+
+    const client = createSupabaseSyncClient(HOSTED_SYNC_CONFIG);
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+        window.setTimeout(() => {
+          void handleAuthenticatedSession(session);
+        }, 0);
+      }
+
+      if (event === "SIGNED_OUT") {
+        autoSyncUserRef.current = null;
+        clearSyncRuntimeSnapshot();
+        setSyncRuntime({ status: "ready" });
+        setSyncMode("local");
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [handleAuthenticatedSession, hasSyncConfig, setSyncMode]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -428,6 +495,7 @@ export function CloudSyncPanel() {
     setProfileMessage(
       preferences.uiLanguage === "zh" ? "昵称已保存。" : "Name saved."
     );
+    void syncLocalProfileSnapshot();
   };
 
   const handleAvatarChange = (file: File | undefined) => {
@@ -469,6 +537,7 @@ export function CloudSyncPanel() {
       setProfileMessage(
         preferences.uiLanguage === "zh" ? "头像已保存。" : "Avatar saved."
       );
+      void syncLocalProfileSnapshot();
     };
     reader.onerror = () => {
       setProfileMessage(
@@ -580,6 +649,7 @@ export function CloudSyncPanel() {
                             ? "头像已移除。"
                             : "Avatar removed."
                         );
+                        void syncLocalProfileSnapshot();
                       }}
                       className="rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-sans font-black text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:bg-gray-900 dark:text-red-300 dark:hover:bg-red-900/20"
                     >

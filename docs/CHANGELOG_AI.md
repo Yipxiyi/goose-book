@@ -25,6 +25,35 @@
 
 ---
 
+### 2026-05-10 - v0.9.4 Profile Cloud Sync
+
+#### Summary
+
+修复个人中心资料与登录同步链路：昵称和头像保存后，如果当前用户已经登录云同步，会立即上传本机 snapshot；Supabase Auth 建立 session 后也会通过 auth state listener 自动触发一次合并同步，不再要求用户手动点击“立即同步”。
+
+#### Changed Files
+
+- `src/components/sync/CloudSyncPanel.tsx` — 新增登录/session 事件自动同步，昵称、头像、移除头像保存后立即同步云端
+- `tests/unit/supabaseSync.test.ts` — 覆盖云同步 snapshot 包含昵称与头像字段
+- `package.json` / `package-lock.json` — 版本升级到 `0.9.4`
+
+#### Key Decisions
+
+- 个人资料保存后的同步使用 `uploadLocalSnapshot`，避免刚保存的本地昵称/头像在 `mergeAndUploadSnapshot` 先拉远端时被旧云端 preferences 覆盖。
+- Auth listener 不在 Supabase callback 内直接执行异步 Supabase 操作，而是排到下一轮任务执行，避免 auth-js 文档提到的锁等待风险。
+
+#### Verification
+
+- `npm run test -- tests/unit/supabaseSync.test.ts`
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+- Browser 本地验证：`/profile` 显示官方云同步已配置，不出现旧警告；切换“登录云同步”后邮箱输入和发送按钮可用
+
+---
+
 ### 2026-05-10 - v0.9.3 Official Sync Production Fix
 
 #### Summary
