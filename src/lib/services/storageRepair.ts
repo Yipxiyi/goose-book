@@ -52,6 +52,8 @@ export function normalizeStoryForStorage(story: Story): Story {
     readProgress: story.readProgress ?? 0,
     sourceReferences: story.sourceReferences ?? [],
     suggestedLayer: story.suggestedLayer ?? story.currentLayer ?? 1,
+    shelfIds: story.shelfIds ?? [],
+    graphNodeId: story.graphNodeId ?? story.id,
     updatedAt: story.updatedAt ?? story.lastReadAt ?? story.createdAt ?? now,
     readerSettings: story.readerSettings ?? DEFAULT_READER_SETTINGS,
   };

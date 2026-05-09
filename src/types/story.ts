@@ -69,6 +69,12 @@ export type StoryCoverIcon =
   | "cloud"
   | "compass";
 export type StoryCoverTitleLayout = "center" | "bottom" | "spine";
+export type StoryCoverEdition =
+  | "vintage"
+  | "penguin"
+  | "sci-fi"
+  | "eastern"
+  | "playful";
 export type ReadingFont =
   | "system-serif"
   | "system-sans"
@@ -85,7 +91,61 @@ export interface StoryCover {
   pattern: StoryCoverPattern;
   icon: StoryCoverIcon;
   titleLayout: StoryCoverTitleLayout;
+  edition?: StoryCoverEdition;
+  collection?: string;
+  visualTheme?: string;
   createdAt: string;
+}
+
+export interface StoryShelf {
+  id: string;
+  title: string;
+  description?: string;
+  storyIds: string[];
+  generatedBy: "system" | "user";
+  visualTheme?: string;
+  updatedAt: string;
+}
+
+export type StoryGraphNodeType =
+  | "story"
+  | "topic"
+  | "person"
+  | "concept"
+  | "event";
+
+export interface StoryGraphNode {
+  id: string;
+  label: string;
+  type: StoryGraphNodeType;
+  storyId?: string;
+  topic?: string;
+  active?: boolean;
+}
+
+export interface StoryGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  label?: string;
+  active?: boolean;
+}
+
+export interface StoryGraphCacheEntry {
+  id: string;
+  rootStoryId?: string;
+  nodes: StoryGraphNode[];
+  edges: StoryGraphEdge[];
+  updatedAt: string;
+}
+
+export interface DailyDriftState {
+  id: string;
+  date: string;
+  dailyCuriosityId: string;
+  selectedTopicId: string;
+  openedTopicIds: string[];
+  updatedAt: string;
 }
 
 export interface StoryChapter {
@@ -215,6 +275,8 @@ export interface Story {
   feedback: StoryFeedback[];
   tokenUsage?: TokenUsage;
   cover?: StoryCover;
+  shelfIds?: string[];
+  graphNodeId?: string;
   chapters?: StoryChapter[];
   bookmarks?: StoryBookmark[];
   readingProgressByLayer?: Record<string, StoryReadingProgress>;

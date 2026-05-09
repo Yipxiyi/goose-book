@@ -614,6 +614,8 @@ export class StoryEngine {
       parentStoryId: input.parentStoryId,
       suggestedLayer,
       feedback: [],
+      shelfIds: [],
+      graphNodeId: storyId,
       tokenUsage: {
         provider: this.llmService.provider,
         inputTokens: totalInputTokens,

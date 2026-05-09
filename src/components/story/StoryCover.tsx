@@ -11,6 +11,10 @@ interface StoryCoverProps {
 export function StoryCover({ story, compact = false }: StoryCoverProps) {
   const cover = story.cover ?? generateStoryCover(story);
   const [primary, secondary, accent] = cover.palette;
+  const editionLabel =
+    cover.edition === "sci-fi"
+      ? "SCI-FI"
+      : cover.edition?.toUpperCase() ?? "EDITION";
   const surfaceGradient = [
     `linear-gradient(158deg, ${primary} 0%, ${secondary} 48%, ${accent} 100%)`,
     "linear-gradient(22deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0) 42%)",
@@ -30,6 +34,11 @@ export function StoryCover({ story, compact = false }: StoryCoverProps) {
       }}
     >
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.18),rgba(255,255,255,0)_34%,rgba(47,43,40,0.24))]" />
+      {!compact && (
+        <div className="absolute left-4 top-4 rounded-full border border-white/45 px-3 py-1 font-sans text-[0.58rem] font-black uppercase tracking-[0.16em] text-white/90">
+          {editionLabel}
+        </div>
+      )}
       <div
         className={`absolute inset-x-4 ${
           cover.titleLayout === "center"

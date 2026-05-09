@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BookmarkSimple,
@@ -11,7 +12,12 @@ import {
   Heart,
   ShareNetwork,
 } from "@phosphor-icons/react";
+import {
+  AmbientControls,
+  type AmbientMode,
+} from "@/components/reader/AmbientControls";
 import { BookmarkPanel } from "@/components/reader/BookmarkPanel";
+import { GooseMessage } from "@/components/goose/GooseMessage";
 import { ReaderToc } from "@/components/reader/ReaderToc";
 import { ReaderToolbar } from "@/components/reader/ReaderToolbar";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
@@ -22,7 +28,9 @@ import {
   StoryEngine,
   TOKEN_USAGE_UPDATED_EVENT,
   buildStoryExplorationPath,
+  buildRabbitHoleRecommendations,
   exportExplorationPathToMarkdown,
+  generateStoryShelves,
   getNextPendingGaggleChapter,
   getVFormationBranch,
   getVisibleVFormationBranches,
@@ -183,6 +191,10 @@ export default function ReaderPage() {
   const [activeChapterId, setActiveChapterId] = useState<string | undefined>();
   const [readerPageIndex, setReaderPageIndex] = useState(0);
   const [bookmarkNote, setBookmarkNote] = useState("");
+  const [ambientMode, setAmbientMode] = useState<AmbientMode>("off");
+  const [focusMode, setFocusMode] = useState(false);
+  const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
+  const [sessionSeconds, setSessionSeconds] = useState(0);
   const visitedRef = useRef<string | null>(null);
   const savedPageRef = useRef<string>("");
   const pauseAfterCurrentStepRef = useRef(false);
@@ -261,10 +273,10 @@ export default function ReaderPage() {
     const refreshTodayTokens = () => {
       getTokenUsageByPeriod("day")
         .then((entries) =>
-        setTodayTokenTotal(
-          entries.reduce((total, entry) => total + entry.totalTokens, 0)
+          setTodayTokenTotal(
+            entries.reduce((total, entry) => total + entry.totalTokens, 0)
+          )
         )
-      )
         .catch(() => setTodayTokenTotal(0));
     };
 
@@ -277,6 +289,31 @@ export default function ReaderPage() {
     return () =>
       window.removeEventListener(TOKEN_USAGE_UPDATED_EVENT, refreshTodayTokens);
   }, [currentStory?.id]);
+
+  useEffect(() => {
+    if (!currentStoryId) {
+      setSessionStartedAt(null);
+      setSessionSeconds(0);
+      return;
+    }
+
+    setSessionStartedAt(Date.now());
+    setSessionSeconds(0);
+  }, [currentStoryId]);
+
+  useEffect(() => {
+    if (!currentStoryId || sessionStartedAt === null) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      setSessionSeconds(
+        Math.max(0, Math.floor((Date.now() - sessionStartedAt) / 1000))
+      );
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [currentStoryId, sessionStartedAt]);
 
   const activeLayer = useMemo(
     () =>
@@ -309,6 +346,23 @@ export default function ReaderPage() {
     Math.max(0, readerPages.length - 1)
   );
   const currentReaderPage = readerPages[clampedReaderPageIndex] ?? readerPages[0];
+  const shelves = useMemo(() => generateStoryShelves(stories), [stories]);
+  const rabbitHoleRecommendations = useMemo(
+    () =>
+      currentStory
+        ? buildRabbitHoleRecommendations(currentStory, stories, shelves, 4)
+        : [],
+    [currentStory, shelves, stories]
+  );
+  const ambientClass =
+    ambientMode === "warm"
+      ? "bg-[#FFF6E4]"
+      : ambientMode === "paper"
+      ? "bg-[radial-gradient(circle_at_20%_20%,rgba(47,43,40,0.035),transparent_28%),#F6F1EE]"
+      : ambientMode === "night"
+      ? "bg-[#171412] text-gray-100"
+      : "";
+  const sessionLabel = formatSessionDuration(sessionSeconds);
 
   useEffect(() => {
     if (!currentStory || isStreaming || readerPages.length === 0) {
@@ -896,7 +950,7 @@ export default function ReaderPage() {
       : '"PingFang SC", "Songti SC", "Kaiti SC", serif';
 
   return (
-    <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
+    <div className={`mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 ${ambientClass}`}>
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <button
@@ -941,6 +995,12 @@ export default function ReaderPage() {
               </button>
             )}
           </div>
+          <Link
+            href={`/graph?id=${currentStory.id}`}
+            className="rounded-full border border-[#E8DED8] bg-white px-3 py-2 font-sans text-xs font-black text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+          >
+            {lang === "zh" ? "宇宙图" : "Graph"}
+          </Link>
           <button
             type="button"
             onClick={() => void toggleFavorite(currentStory.id)}
@@ -1049,6 +1109,21 @@ export default function ReaderPage() {
                 }}
               />
             </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-sans font-bold text-[#7D746D] dark:text-gray-400">
+              <span>
+                {lang === "zh" ? "本次阅读" : "Session"} · {sessionLabel}
+              </span>
+              <span>·</span>
+              <span>
+                {focusMode
+                  ? lang === "zh"
+                    ? "专注中"
+                    : "Focus on"
+                  : lang === "zh"
+                  ? "普通阅读"
+                  : "Standard reading"}
+              </span>
+            </div>
           </div>
           <div className="relative flex flex-wrap items-center gap-2">
             <input
@@ -1077,10 +1152,19 @@ export default function ReaderPage() {
             </button>
             {showReaderSettings && (
               <div className="absolute right-0 top-full z-20 mt-3 w-[min(92vw,34rem)] rounded-[1.5rem] border border-[#E8DED8] bg-white p-3 shadow-[0_22px_46px_rgba(47,43,40,0.16)] dark:border-gray-700 dark:bg-gray-900">
-                <ReaderToolbar
-                  settings={preferences.readerSettings}
-                  onChange={setReaderSettings}
-                />
+                <div className="grid gap-3">
+                  <ReaderToolbar
+                    settings={preferences.readerSettings}
+                    onChange={setReaderSettings}
+                  />
+                  <AmbientControls
+                    mode={ambientMode}
+                    focusMode={focusMode}
+                    lang={lang}
+                    onModeChange={setAmbientMode}
+                    onFocusModeChange={setFocusMode}
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -1457,8 +1541,8 @@ export default function ReaderPage() {
         </section>
       )}
 
-      <div className="mb-8 grid gap-6 xl:grid-cols-[14rem_minmax(0,76ch)_14rem] xl:justify-center">
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+      <div className={`mb-8 grid gap-6 xl:grid-cols-[14rem_minmax(0,76ch)_14rem] xl:justify-center ${focusMode ? "xl:grid-cols-[minmax(0,82ch)]" : ""}`}>
+        <aside className={`lg:sticky lg:top-24 lg:self-start ${focusMode ? "hidden" : ""}`}>
           <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
             {lang === "zh" ? "目录" : "Contents"}
           </div>
@@ -1538,7 +1622,7 @@ export default function ReaderPage() {
           </div>
         </article>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+        <aside className={`lg:sticky lg:top-24 lg:self-start ${focusMode ? "hidden" : ""}`}>
           <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
             {lang === "zh" ? "书签" : "Bookmarks"}
           </div>
@@ -1554,6 +1638,46 @@ export default function ReaderPage() {
           />
         </aside>
       </div>
+
+      {rabbitHoleRecommendations.length > 0 && (
+        <section className="mt-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_34px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+          <div className="mb-4">
+            <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
+              {lang === "zh" ? "也许可以继续漂向" : "You may also wander into"}
+            </div>
+            <h2 className="mt-1 font-sans text-xl font-black text-[#2F2B28] dark:text-gray-100">
+              {lang === "zh" ? "兔子洞推荐" : "Rabbit-hole paths"}
+            </h2>
+          </div>
+          <div className="mb-4">
+            <GooseMessage tone="quiet">
+              {lang === "zh"
+                ? "这篇故事可能通往更深的地方。"
+                : "This story may lead somewhere deeper."}
+            </GooseMessage>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {rabbitHoleRecommendations.map((item) => (
+              <Link
+                key={item.id}
+                href={
+                  item.storyId
+                    ? `/reader?id=${item.storyId}`
+                    : `/explore?topic=${encodeURIComponent(item.topic)}&source=curiosity-link&parentStoryId=${currentStory.id}`
+                }
+                className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800"
+              >
+                <div className="font-sans font-black text-[#2F2B28] dark:text-gray-100">
+                  {item.title}
+                </div>
+                <div className="mt-2 text-sm text-[#7D746D] dark:text-gray-400">
+                  {item.description}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {explorationPath.length > 1 && (
         <section className="mb-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
@@ -1735,6 +1859,20 @@ function downloadMarkdown(filename: string, content: string): void {
   anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+function formatSessionDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  if (minutes < 60) {
+    return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return `${hours}:${remainingMinutes.toString().padStart(2, "0")}:${remainingSeconds
+    .toString()
+    .padStart(2, "0")}`;
 }
 
 function FeedbackButton({

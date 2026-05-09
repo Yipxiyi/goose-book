@@ -7,6 +7,7 @@ const zh: TranslationMap = {
   // Nav
   "nav.home": "首页",
   "nav.explore": "探索",
+  "nav.library": "书柜",
   "nav.journey": "旅程",
   "nav.settings": "设置",
 
@@ -210,6 +211,7 @@ const en: TranslationMap = {
   // Nav
   "nav.home": "Home",
   "nav.explore": "Explore",
+  "nav.library": "Library",
   "nav.journey": "Journey",
   "nav.settings": "Settings",
 

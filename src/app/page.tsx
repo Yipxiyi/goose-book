@@ -5,8 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Heart, Sparkle } from "@phosphor-icons/react";
+import { DailyDrift } from "@/components/home/DailyDrift";
+import { GooseMessage } from "@/components/goose/GooseMessage";
 import {
   buildDailyCuriosity,
+  buildRabbitHoleRecommendations,
+  generateStoryShelves,
   summarizeInterestProfile,
 } from "@/lib/services";
 import {
@@ -23,14 +27,17 @@ export default function HomePage() {
   const { narrativeStylePresets, preferences, t } = usePreferencesStore();
   const {
     dailyCuriosities,
+    dailyDriftState,
     history,
     journal,
     loadDailyCuriosities,
+    loadDailyDriftState,
     loadHistory,
     loadJournal,
     loadStories,
     loadTopicSubmissions,
     saveDailyCuriosityAction,
+    saveDailyDriftStateAction,
     stories,
     submitTopicSuggestion,
     topicSubmissions,
@@ -45,10 +52,12 @@ export default function HomePage() {
       loadHistory(),
       loadJournal(),
       loadDailyCuriosities(),
+      loadDailyDriftState(),
       loadTopicSubmissions(),
     ]);
   }, [
     loadDailyCuriosities,
+    loadDailyDriftState,
     loadHistory,
     loadJournal,
     loadStories,
@@ -75,25 +84,76 @@ export default function HomePage() {
       })
     );
   }, [dailyCuriosities, journal, storyLanguage, stories, todayKey, topicSubmissions]);
+  const todaysDriftState = dailyDriftState.find(
+    (entry) => entry.date === todayKey && entry.dailyCuriosityId === todaysDaily.id
+  );
 
   useEffect(() => {
     if (!dailyCuriosities.some((entry) => entry.id === todaysDaily.id)) {
       void saveDailyCuriosityAction(todaysDaily);
     }
     if (!activeTopicId) {
-      setActiveTopicId(todaysDaily.primaryTopicId);
+      setActiveTopicId(
+        todaysDriftState?.selectedTopicId ?? todaysDaily.primaryTopicId
+      );
     }
-  }, [activeTopicId, dailyCuriosities, saveDailyCuriosityAction, todaysDaily]);
+  }, [
+    activeTopicId,
+    dailyCuriosities,
+    saveDailyCuriosityAction,
+    todaysDaily,
+    todaysDriftState?.selectedTopicId,
+  ]);
 
   const activeDailyTopic =
     todaysDaily.topics.find((topic) => topic.id === activeTopicId) ??
     todaysDaily.topics[0];
+  useEffect(() => {
+    if (!activeTopicId || !activeDailyTopic) {
+      return;
+    }
+
+    const openedTopicIds = Array.from(
+      new Set([...(todaysDriftState?.openedTopicIds ?? []), activeTopicId])
+    );
+    if (
+      todaysDriftState?.selectedTopicId === activeTopicId &&
+      openedTopicIds.length === todaysDriftState.openedTopicIds.length
+    ) {
+      return;
+    }
+
+    void saveDailyDriftStateAction({
+      id: `daily-drift-${todaysDaily.id}`,
+      date: todayKey,
+      dailyCuriosityId: todaysDaily.id,
+      selectedTopicId: activeTopicId,
+      openedTopicIds,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [
+    activeDailyTopic,
+    activeTopicId,
+    saveDailyDriftStateAction,
+    todayKey,
+    todaysDaily.id,
+    todaysDriftState?.openedTopicIds,
+    todaysDriftState?.selectedTopicId,
+  ]);
   const alternativeTopics = todaysDaily.topics.filter(
     (topic) => topic.id !== activeDailyTopic?.id
   );
   const recentStories = stories.slice(0, 5);
   const recentHistory = history.slice(0, 5);
   const interestProfile = summarizeInterestProfile(journal, stories);
+  const shelves = useMemo(() => generateStoryShelves(stories), [stories]);
+  const explorationFeed = useMemo(() => {
+    const [latest] = stories;
+    if (!latest) {
+      return [];
+    }
+    return buildRabbitHoleRecommendations(latest, stories, shelves, 5);
+  }, [shelves, stories]);
 
   const handleDailyCuriosity = (daily: DailyCuriosity["topics"][number]) => {
     router.push(
@@ -143,66 +203,15 @@ export default function HomePage() {
         </div>
 
         {activeDailyTopic && (
-          <section className="text-left lg:col-span-2">
-            <div className="mb-3 flex items-center justify-between">
-              <div className="text-xs font-sans uppercase tracking-[0.18em] text-goose-600 dark:text-goose-400">
-                {t("home.dailyCuriosity")}
-              </div>
-              <button
-                type="button"
-                onClick={handleSwapDaily}
-                className="rounded-full border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
-              >
-                {t("home.swapDaily")}
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => handleDailyCuriosity(activeDailyTopic)}
-              className="mb-4 block w-full rounded-[2rem] border border-[#E8DED8] bg-gradient-to-br from-white to-[#FFF1CC] p-6 text-left shadow-[0_18px_38px_rgba(47,43,40,0.08)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_46px_rgba(47,43,40,0.12)] dark:border-goose-800/30 dark:from-goose-900/20 dark:to-gray-800"
-            >
-              <div className="mb-2 text-sm font-sans text-goose-700 dark:text-goose-300">
-                {t("home.dailyPrimary")}
-              </div>
-              <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-                {activeDailyTopic.topic}
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {activeDailyTopic.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full bg-white/80 px-3 py-1 text-xs font-sans text-gray-600 dark:bg-gray-900/40 dark:text-gray-300"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </button>
-
-            <div className="mb-6">
-              <div className="mb-2 text-sm font-sans text-gray-500 dark:text-gray-400">
-                {t("home.dailyAlternatives")}
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {alternativeTopics.map((topic) => (
-                  <button
-                    key={topic.id}
-                    type="button"
-                    onClick={() => setActiveTopicId(topic.id)}
-                    className="rounded-xl border border-gray-200 bg-white p-4 text-left transition-colors hover:border-goose-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-goose-700"
-                  >
-                    <div className="font-semibold text-gray-800 dark:text-gray-100">
-                      {topic.topic}
-                    </div>
-                    <div className="mt-2 text-xs font-sans text-gray-500 dark:text-gray-400">
-                      {topic.tags.join(" · ")}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
+          <DailyDrift
+            daily={todaysDaily}
+            activeTopic={activeDailyTopic}
+            alternatives={alternativeTopics}
+            lang={preferences.uiLanguage}
+            onOpen={handleDailyCuriosity}
+            onSwap={handleSwapDaily}
+            onSelect={setActiveTopicId}
+          />
         )}
       </div>
 
@@ -255,6 +264,53 @@ export default function HomePage() {
           </div>
         </section>
       )}
+
+      <section className="mb-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
+              Exploration Feed
+            </div>
+            <h2 className="mt-1 font-sans text-xl font-black text-[#2F2B28] dark:text-gray-100">
+              {preferences.uiLanguage === "zh" ? "安静的编辑部书架" : "A quiet editorial shelf"}
+            </h2>
+          </div>
+          <Link
+            href="/library"
+            className="rounded-full border border-[#E8DED8] px-3 py-1.5 font-sans text-sm font-black text-[#7D746D] hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
+          >
+            {preferences.uiLanguage === "zh" ? "打开书柜" : "Open shelf"}
+          </Link>
+        </div>
+        {explorationFeed.length > 0 ? (
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {explorationFeed.map((item) => (
+              <Link
+                key={item.id}
+                href={
+                  item.storyId
+                    ? `/reader?id=${item.storyId}`
+                    : `/explore?topic=${encodeURIComponent(item.topic)}&source=curiosity-link`
+                }
+                className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800"
+              >
+                <div className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                  {item.title}
+                </div>
+                <div className="mt-2 line-clamp-2 text-sm text-[#7D746D] dark:text-gray-400">
+                  {item.description}
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <GooseMessage tone="quiet">
+            {preferences.uiLanguage === "zh"
+              ? "再读几本故事，Goose 就能把相邻的兔子洞摆上来。"
+              : "Read a few more stories and Goose will arrange nearby rabbit holes here."}
+          </GooseMessage>
+        )}
+      </section>
 
       {recentHistory.length > 0 && (
         <section className="mb-8">

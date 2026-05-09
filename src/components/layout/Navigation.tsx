@@ -10,6 +10,7 @@ import {
   HardDrives,
   Graph,
   House,
+  Books,
   UserCircle,
 } from "@phosphor-icons/react";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
@@ -17,6 +18,7 @@ import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 const navItems = [
   { href: "/", labelKey: "nav.home", icon: House },
   { href: "/explore", labelKey: "nav.explore", icon: Compass },
+  { href: "/library", labelKey: "nav.library", icon: Books },
   { href: "/journey", labelKey: "nav.journey", icon: Graph },
   { href: "/settings", labelKey: "nav.settings", icon: GearSix },
 ];

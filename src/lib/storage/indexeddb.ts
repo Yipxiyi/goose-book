@@ -5,8 +5,11 @@ import type {
   KnowledgeGraphSnapshot,
   LearningPath,
   ReadingHistoryEntry,
+  DailyDriftState,
   StoryBookmark,
+  StoryGraphCacheEntry,
   StoryReadingProgress,
+  StoryShelf,
   StorageMode,
   Story,
   TopicSubmission,
@@ -14,7 +17,7 @@ import type {
 } from "@/types";
 
 const DB_NAME = "goose-book";
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 const LOCAL_STORAGE_KEY = "goose-book-app-data";
 
 interface PersistedAppData {
@@ -28,6 +31,9 @@ interface PersistedAppData {
   learningPaths: LearningPath[];
   bookmarks: StoryBookmark[];
   readingProgress: StoryReadingProgress[];
+  shelves: StoryShelf[];
+  storyGraphCache: StoryGraphCacheEntry[];
+  dailyDriftState: DailyDriftState[];
 }
 
 type GooseBookDatabase = IDBPDatabase<unknown>;
@@ -43,6 +49,9 @@ const EMPTY_DATA: PersistedAppData = {
   learningPaths: [],
   bookmarks: [],
   readingProgress: [],
+  shelves: [],
+  storyGraphCache: [],
+  dailyDriftState: [],
 };
 
 let dbInstance: GooseBookDatabase | null = null;
@@ -176,6 +185,33 @@ async function getDB(): Promise<GooseBookDatabase> {
       if (!progressStore.indexNames.contains("by-updatedAt")) {
         progressStore.createIndex("by-updatedAt", "updatedAt");
       }
+
+      const shelfStore = db.objectStoreNames.contains("shelves")
+        ? transaction.objectStore("shelves")
+        : db.createObjectStore("shelves", {
+            keyPath: "id",
+          });
+      if (!shelfStore.indexNames.contains("by-updatedAt")) {
+        shelfStore.createIndex("by-updatedAt", "updatedAt");
+      }
+
+      const storyGraphStore = db.objectStoreNames.contains("storyGraphCache")
+        ? transaction.objectStore("storyGraphCache")
+        : db.createObjectStore("storyGraphCache", {
+            keyPath: "id",
+          });
+      if (!storyGraphStore.indexNames.contains("by-updatedAt")) {
+        storyGraphStore.createIndex("by-updatedAt", "updatedAt");
+      }
+
+      const driftStore = db.objectStoreNames.contains("dailyDriftState")
+        ? transaction.objectStore("dailyDriftState")
+        : db.createObjectStore("dailyDriftState", {
+            keyPath: "id",
+          });
+      if (!driftStore.indexNames.contains("by-date")) {
+        driftStore.createIndex("by-date", "date");
+      }
     },
   });
 
@@ -205,6 +241,9 @@ function getLocalData(): PersistedAppData {
       learningPaths: parsed.learningPaths ?? [],
       bookmarks: parsed.bookmarks ?? [],
       readingProgress: parsed.readingProgress ?? [],
+      shelves: parsed.shelves ?? [],
+      storyGraphCache: parsed.storyGraphCache ?? [],
+      dailyDriftState: parsed.dailyDriftState ?? [],
     };
   } catch {
     return { ...EMPTY_DATA };
@@ -233,6 +272,9 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       learningPaths,
       bookmarks,
       readingProgress,
+      shelves,
+      storyGraphCache,
+      dailyDriftState,
     ] = await Promise.all([
       db.getAllFromIndex("stories", "by-createdAt"),
       db.getAllFromIndex("history", "by-visitedAt"),
@@ -244,6 +286,9 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       db.getAllFromIndex("learningPaths", "by-updatedAt"),
       db.getAllFromIndex("bookmarks", "by-createdAt"),
       db.getAllFromIndex("readingProgress", "by-updatedAt"),
+      db.getAllFromIndex("shelves", "by-updatedAt"),
+      db.getAllFromIndex("storyGraphCache", "by-updatedAt"),
+      db.getAllFromIndex("dailyDriftState", "by-date"),
     ]);
 
     return {
@@ -257,6 +302,9 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       learningPaths: learningPaths as LearningPath[],
       bookmarks: bookmarks as StoryBookmark[],
       readingProgress: readingProgress as StoryReadingProgress[],
+      shelves: shelves as StoryShelf[],
+      storyGraphCache: storyGraphCache as StoryGraphCacheEntry[],
+      dailyDriftState: dailyDriftState as DailyDriftState[],
     };
   }
 
@@ -285,6 +333,9 @@ async function writeAllToMode(
         "learningPaths",
         "bookmarks",
         "readingProgress",
+        "shelves",
+        "storyGraphCache",
+        "dailyDriftState",
       ],
       "readwrite"
     );
@@ -299,6 +350,9 @@ async function writeAllToMode(
       tx.objectStore("learningPaths").clear(),
       tx.objectStore("bookmarks").clear(),
       tx.objectStore("readingProgress").clear(),
+      tx.objectStore("shelves").clear(),
+      tx.objectStore("storyGraphCache").clear(),
+      tx.objectStore("dailyDriftState").clear(),
     ]);
 
     await Promise.all([
@@ -321,6 +375,13 @@ async function writeAllToMode(
       ...data.bookmarks.map((entry) => tx.objectStore("bookmarks").put(entry)),
       ...data.readingProgress.map((entry) =>
         tx.objectStore("readingProgress").put(entry)
+      ),
+      ...data.shelves.map((entry) => tx.objectStore("shelves").put(entry)),
+      ...data.storyGraphCache.map((entry) =>
+        tx.objectStore("storyGraphCache").put(entry)
+      ),
+      ...data.dailyDriftState.map((entry) =>
+        tx.objectStore("dailyDriftState").put(entry)
       ),
     ]);
 
@@ -410,6 +471,31 @@ export async function replaceStories(stories: Story[]): Promise<void> {
   await writeAllData({
     ...data,
     stories,
+  });
+}
+
+export async function getStoryShelves(): Promise<StoryShelf[]> {
+  const data = await readAllData();
+  return [...data.shelves].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt)
+  );
+}
+
+export async function saveStoryShelf(entry: StoryShelf): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("shelves", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    shelves: [
+      ...data.shelves.filter((item) => item.id !== entry.id),
+      entry,
+    ],
   });
 }
 
@@ -563,6 +649,9 @@ export async function importAppData(
     learningPaths: snapshot.learningPaths ?? [],
     bookmarks: snapshot.bookmarks ?? [],
     readingProgress: snapshot.readingProgress ?? [],
+    shelves: snapshot.shelves ?? [],
+    storyGraphCache: snapshot.storyGraphCache ?? [],
+    dailyDriftState: snapshot.dailyDriftState ?? [],
   };
 
   const next =
@@ -651,6 +740,33 @@ export async function importAppData(
             ),
             ...incoming.readingProgress,
           ],
+          shelves: [
+            ...current.shelves.filter(
+              (entry) =>
+                !incoming.shelves.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.shelves,
+          ],
+          storyGraphCache: [
+            ...current.storyGraphCache.filter(
+              (entry) =>
+                !incoming.storyGraphCache.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.storyGraphCache,
+          ],
+          dailyDriftState: [
+            ...current.dailyDriftState.filter(
+              (entry) =>
+                !incoming.dailyDriftState.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.dailyDriftState,
+          ],
         };
 
   await writeAllData(next);
@@ -707,6 +823,33 @@ export async function getDailyCuriosities(): Promise<DailyCuriosity[]> {
   const data = await readAllData();
   return [...data.dailyCuriosities].sort((left, right) =>
     right.date.localeCompare(left.date)
+  );
+}
+
+export async function saveDailyDriftState(
+  entry: DailyDriftState
+): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("dailyDriftState", entry);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    dailyDriftState: [
+      ...data.dailyDriftState.filter((item) => item.id !== entry.id),
+      entry,
+    ],
+  });
+}
+
+export async function getDailyDriftState(): Promise<DailyDriftState[]> {
+  const data = await readAllData();
+  return [...data.dailyDriftState].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt)
   );
 }
 

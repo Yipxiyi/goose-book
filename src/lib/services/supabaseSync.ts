@@ -340,6 +340,24 @@ export async function mergeRemoteSnapshotIntoLocal(
       (entry) => `${entry.storyId}:${entry.layerLevel}`,
       (entry) => entry.updatedAt
     ),
+    shelves: mergeByKey(
+      localAppData.shelves,
+      snapshot.appData.shelves ?? [],
+      (entry) => entry.id,
+      (entry) => entry.updatedAt
+    ),
+    storyGraphCache: mergeByKey(
+      localAppData.storyGraphCache,
+      snapshot.appData.storyGraphCache ?? [],
+      (entry) => entry.id,
+      (entry) => entry.updatedAt
+    ),
+    dailyDriftState: mergeByKey(
+      localAppData.dailyDriftState,
+      snapshot.appData.dailyDriftState ?? [],
+      (entry) => entry.id,
+      (entry) => entry.updatedAt
+    ),
   };
 
   await importSettingsSnapshot(

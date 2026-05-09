@@ -25,6 +25,41 @@
 
 ---
 
+### 2026-05-09 - v0.9.0 Story Universe Upgrade
+
+#### Summary
+
+按 `goose-book-spec-v0.9.0.md` 落地 Story Universe：新增书柜宇宙、故事关系图、兔子洞推荐、Reader 氛围与阅读 Session、Goose 弱人格提示、Daily Drift 状态、Collector Edition 封面，并把 shelves / graph cache / Daily Drift 状态纳入本地存储与 Supabase snapshot 同步。
+
+#### Changed Files
+
+- `src/types/story.ts` — 扩展 Shelf、Story Graph、Daily Drift、Collector Cover 与 Story universe 字段
+- `src/lib/storage/indexeddb.ts` / `src/lib/services/supabaseSync.ts` — IndexedDB 升级到 v7，新增 universe stores，并纳入云同步合并
+- `src/lib/services/shelfGenerator.ts` / `storyGraph.ts` / `rabbitHoleEngine.ts` / `dailyDrift.ts` — 新增轻量书架聚类、故事图谱、推荐与 Daily Drift 文案服务
+- `src/components/library/*` / `src/components/graph/StoryGraph.tsx` / `src/components/goose/GooseMessage.tsx` / `src/components/home/DailyDrift.tsx` / `src/components/reader/AmbientControls.tsx` — 新增 v0.9 UI 组件
+- `src/app/library/page.tsx` / `src/app/graph/page.tsx` / `src/app/page.tsx` / `src/app/reader/page.tsx` — 接入书柜宇宙、故事图谱、探索 Feed、Rabbit Hole、Reader Ambient 与 Session Mode
+- `src/lib/stores/storyStore.ts` / `src/lib/services/storageRepair.ts` / `src/lib/services/storyEngine.ts` — 新增书架与 Daily Drift store actions，旧故事自动补 universe 字段
+- `package.json` / `package-lock.json` — 版本升级到 `0.9.0`
+
+#### Key Decisions
+
+- 继续复用 Story、CuriosityLink、history、tags 和 Supabase snapshot，不引入 D3 / Cytoscape 或新后端。
+- Shelf 采用系统自动聚类 + 用户手动书架 pin 的轻量模型，避免复杂推荐系统。
+- Ambient Reader 保持本地状态与 CSS 级效果，不默认加载音频，保证阅读性能和可读性。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- 待执行：`npm run build`、`git diff --check`、本地浏览器验收、Cloudflare Pages 部署验收
+
+#### Remaining Work
+
+- Story Graph 目前为轻量静态星图，未来若数据规模变大再评估按需引入 force graph。
+- Daily Drift 仍使用现有 curated / history 生成源，未引入额外 LLM 生成以避免新增 Token 成本。
+
+---
+
 ### 2026-05-08 - v0.8.0 Library Reader Sync Upgrade
 
 #### Summary

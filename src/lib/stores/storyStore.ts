@@ -4,6 +4,7 @@ import { getLayerByLevel } from "@/constants";
 import type {
   CuriosityJournalEntry,
   DailyCuriosity,
+  DailyDriftState,
   KnowledgeGraphSnapshot,
   LearningPath,
   Story,
@@ -11,6 +12,7 @@ import type {
   StoryFeedbackKind,
   StoryLayer,
   StoryReadingProgress,
+  StoryShelf,
   TopicSubmission,
 } from "@/types";
 import {
@@ -18,19 +20,23 @@ import {
   getAllStories,
   getCuriosityJournal,
   getDailyCuriosities,
+  getDailyDriftState,
   getFavoriteStories,
   getHistory,
   getKnowledgeGraphs,
   getLearningPaths,
+  getStoryShelves,
   getTopicSubmissions,
   saveCuriosityJournalEntry,
   saveDailyCuriosity,
+  saveDailyDriftState,
   saveBookmark,
   saveHistory,
   saveKnowledgeGraph,
   saveLearningPath,
   saveReadingProgress,
   saveStory,
+  saveStoryShelf,
   saveTopicSubmission,
   type HistoryEntry,
 } from "@/lib/storage";
@@ -49,9 +55,11 @@ interface StoryState {
   history: HistoryEntry[];
   journal: CuriosityJournalEntry[];
   dailyCuriosities: DailyCuriosity[];
+  dailyDriftState: DailyDriftState[];
   topicSubmissions: TopicSubmission[];
   knowledgeGraphs: KnowledgeGraphSnapshot[];
   learningPaths: LearningPath[];
+  shelves: StoryShelf[];
   isGenerating: boolean;
   generatingContent: string;
   generatingProgress: number;
@@ -62,17 +70,21 @@ interface StoryState {
   loadHistory: () => Promise<void>;
   loadJournal: () => Promise<void>;
   loadDailyCuriosities: () => Promise<void>;
+  loadDailyDriftState: () => Promise<void>;
   loadTopicSubmissions: () => Promise<void>;
   loadKnowledgeGraphs: () => Promise<void>;
   loadLearningPaths: () => Promise<void>;
+  loadShelves: () => Promise<void>;
   addStory: (story: Story) => Promise<void>;
   updateStory: (story: Story) => Promise<void>;
   submitStoryFeedback: (storyId: string, kind: StoryFeedbackKind) => Promise<void>;
   saveDailyCuriosityAction: (dailyCuriosity: DailyCuriosity) => Promise<void>;
+  saveDailyDriftStateAction: (dailyDriftState: DailyDriftState) => Promise<void>;
   saveKnowledgeGraphAction: (
     knowledgeGraph: KnowledgeGraphSnapshot
   ) => Promise<void>;
   saveLearningPathAction: (learningPath: LearningPath) => Promise<void>;
+  saveShelfAction: (shelf: StoryShelf) => Promise<void>;
   submitTopicSuggestion: (
     topic: string,
     language: TopicSubmission["language"],
@@ -105,9 +117,11 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   history: [],
   journal: [],
   dailyCuriosities: [],
+  dailyDriftState: [],
   topicSubmissions: [],
   knowledgeGraphs: [],
   learningPaths: [],
+  shelves: [],
   isGenerating: false,
   generatingContent: "",
   generatingProgress: 0,
@@ -141,6 +155,11 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     set({ dailyCuriosities });
   },
 
+  loadDailyDriftState: async () => {
+    const dailyDriftState = await getDailyDriftState();
+    set({ dailyDriftState });
+  },
+
   loadTopicSubmissions: async () => {
     const topicSubmissions = await getTopicSubmissions();
     set({ topicSubmissions });
@@ -154,6 +173,11 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   loadLearningPaths: async () => {
     const learningPaths = await getLearningPaths();
     set({ learningPaths });
+  },
+
+  loadShelves: async () => {
+    const shelves = await getStoryShelves();
+    set({ shelves });
   },
 
   addStory: async (story) => {
@@ -228,6 +252,16 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     }));
   },
 
+  saveDailyDriftStateAction: async (dailyDriftState) => {
+    await saveDailyDriftState(dailyDriftState);
+    set((state) => ({
+      dailyDriftState: [
+        dailyDriftState,
+        ...state.dailyDriftState.filter((entry) => entry.id !== dailyDriftState.id),
+      ],
+    }));
+  },
+
   saveKnowledgeGraphAction: async (knowledgeGraph) => {
     await saveKnowledgeGraph(knowledgeGraph);
     set((state) => ({
@@ -244,6 +278,16 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       learningPaths: [
         learningPath,
         ...state.learningPaths.filter((entry) => entry.id !== learningPath.id),
+      ],
+    }));
+  },
+
+  saveShelfAction: async (shelf) => {
+    await saveStoryShelf(shelf);
+    set((state) => ({
+      shelves: [
+        shelf,
+        ...state.shelves.filter((entry) => entry.id !== shelf.id),
       ],
     }));
   },

@@ -1,4 +1,10 @@
-import type { Story, StoryCover, StoryCoverIcon, StoryCoverPattern } from "@/types";
+import type {
+  Story,
+  StoryCover,
+  StoryCoverEdition,
+  StoryCoverIcon,
+  StoryCoverPattern,
+} from "@/types";
 
 const PALETTES = [
   ["#FBB929", "#F6F1EE", "#6BAA75"],
@@ -27,6 +33,34 @@ const ICONS: StoryCoverIcon[] = [
   "compass",
 ];
 
+const EDITIONS: StoryCoverEdition[] = [
+  "vintage",
+  "penguin",
+  "sci-fi",
+  "eastern",
+  "playful",
+];
+
+const EDITION_PALETTES: Record<StoryCoverEdition, string[][]> = {
+  vintage: [
+    ["#8F5E3B", "#F6E6C8", "#2F2B28"],
+    ["#B96F4A", "#F8E4C9", "#6B3F2A"],
+  ],
+  penguin: [
+    ["#F36B2B", "#F6F1EE", "#2F2B28"],
+    ["#2F2B28", "#F6F1EE", "#FBB929"],
+  ],
+  "sci-fi": [
+    ["#284B63", "#D9F0FF", "#FBB929"],
+    ["#1F2937", "#BFE7FF", "#9AE6B4"],
+  ],
+  eastern: [
+    ["#B23A48", "#F6E7D8", "#2F2B28"],
+    ["#234F3C", "#F4E7C5", "#D9A441"],
+  ],
+  playful: PALETTES,
+};
+
 function hashSeed(value: string): number {
   let hash = 2166136261;
   for (let index = 0; index < value.length; index += 1) {
@@ -47,14 +81,19 @@ export function getStoryCoverSeed(story: Pick<Story, "id" | "title" | "tags" | "
 export function generateStoryCover(story: Story): StoryCover {
   const seed = getStoryCoverSeed(story);
   const hash = hashSeed(seed);
+  const edition = pick(EDITIONS, hash, 41);
+  const palette = pick(EDITION_PALETTES[edition], hash, 53);
 
   return {
     algorithm: "procedural-v1",
     seed,
-    palette: pick(PALETTES, hash, 0),
+    palette,
     pattern: pick(PATTERNS, hash, 7),
     icon: pick(ICONS, hash, 17),
     titleLayout: pick(["center", "bottom", "spine"], hash, 29),
+    edition,
+    collection: story.tags[0] ?? story.narrativeStyle,
+    visualTheme: `${edition}-${story.tags[0] ?? "curiosity"}`,
     createdAt: story.createdAt,
   };
 }
