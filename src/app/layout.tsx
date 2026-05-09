@@ -14,6 +14,32 @@ export const metadata: Metadata = {
     "输入任何好奇的问题，Goose Book 将其转化为引人入胜的故事。支持从 10 秒速览到 2 小时深度探索的五级分层阅读体验。",
   manifest: "/manifest.webmanifest",
   metadataBase: new URL(APP_SITE_URL),
+  icons: {
+    icon: [
+      {
+        url: "/favicon.png",
+        sizes: "1024x1024",
+        type: "image/png",
+      },
+      {
+        url: "/icons/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        url: "/icons/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+      },
+    ],
+    apple: [
+      {
+        url: "/apple-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
 };
 
 export default function RootLayout({

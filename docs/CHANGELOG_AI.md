@@ -25,6 +25,37 @@
 
 ---
 
+### 2026-05-09 - Brand Icon Asset Wiring
+
+#### Summary
+
+修正 Web App icon / favicon 仍使用动态生成旧图标的问题，统一切换为 `docs/Assets` 对应素材派生出的静态运行时资产。
+
+#### Changed Files
+
+- `public/favicon.png` / `public/apple-icon.png` / `public/icons/*` / `public/brand/app-icon.png` — 从 `docs/Assets/favicon.png` 与 `docs/Assets/App Icon.png` 接入运行时图标资产
+- `src/app/layout.tsx` — 显式声明 favicon、PWA icon 与 Apple touch icon metadata
+- `src/app/manifest.ts` — PWA manifest 改为引用静态资产路径
+- `src/app/icon.tsx` / `src/app/apple-icon.tsx` / `src/app/icon-192/route.tsx` / `src/app/icon-512/route.tsx` / `src/lib/pwa/icon.tsx` — 移除旧动态图标生成入口
+- `public/sw.js` — 更新缓存名并预缓存新的 icon 文件，避免旧缓存继续服务旧图标
+
+#### Key Decisions
+
+- `docs/Assets` 继续作为品牌资产源，Web 运行时通过 `public/` 暴露尺寸化副本。
+- 不再保留动态 `ImageResponse` 图标，避免浏览器、manifest 和 Apple icon 入口出现多套视觉。
+
+#### Verification
+
+- 待执行：`npm run lint`
+- 待执行：`npm run build`
+- 待执行：浏览器检查 `/manifest.webmanifest`、`/favicon.png`、`/icons/icon-192.png`、`/icons/icon-512.png`
+
+#### Remaining Work
+
+- 无。
+
+---
+
 ### 2026-05-09 - v0.9.0 Story Universe Upgrade
 
 #### Summary

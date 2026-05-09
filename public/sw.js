@@ -1,5 +1,5 @@
-const SHELL_CACHE = "goose-book-shell-v0.8.0";
-const RUNTIME_CACHE = "goose-book-runtime-v0.8.0";
+const SHELL_CACHE = "goose-book-shell-v0.9.0-icons";
+const RUNTIME_CACHE = "goose-book-runtime-v0.9.0-icons";
 const SHELL_ROUTES = [
   "/",
   "/explore",
@@ -7,6 +7,10 @@ const SHELL_ROUTES = [
   "/settings",
   "/offline",
   "/manifest.webmanifest",
+  "/favicon.png",
+  "/apple-icon.png",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
 ];
 
 self.addEventListener("install", (event) => {
