@@ -76,8 +76,8 @@ export function Navigation() {
             );
           })}
 
-          <a
-            href="/settings#sync"
+          <Link
+            href="/profile"
             className="ml-1 inline-flex h-10 items-center gap-2 rounded-full border border-[#E8DED8] bg-white/90 px-2.5 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300"
             title={
               preferences.uiLanguage === "zh"
@@ -95,7 +95,7 @@ export function Navigation() {
               <SyncIcon size={15} weight="bold" />
               {syncLabel}
             </span>
-          </a>
+          </Link>
         </div>
       </div>
     </nav>

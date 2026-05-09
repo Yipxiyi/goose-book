@@ -639,3 +639,27 @@
 - `npm run lint`
 - `npm run build`
 - 本地浏览器逐项验收：桌面与移动宽度下确认右上角个人中心入口、设置页默认通用 Tab、通用页主题入口、故事语言下拉样式、同步区官方云同步文案与无自填 Supabase 配置项
+
+---
+
+### 2026-05-09 - Profile Cloud Sync & OAuth Only
+
+#### Summary
+
+按新的产品方向收敛官方云同步入口：移除 Email Magic Link，登录方式只保留 Google / Apple；将原设置页的 `Cloud Sync & Offline` 模块移动到独立个人中心，右上角个人中心入口直达 `/profile`。Supabase Dashboard 仍需启用对应 Google / Apple Provider，否则 OAuth 会被 Supabase 拒绝。
+
+#### Changed Files
+
+- `.env.example` / `docs/SUPABASE_SYNC.md` — 默认声明 `NEXT_PUBLIC_SUPABASE_AUTH_PROVIDERS=google,apple`，记录 `/profile` OAuth callback 与 Provider 启用边界
+- `src/app/profile/page.tsx` / `src/components/sync/CloudSyncPanel.tsx` — 新增个人中心与云同步/PWA 面板，承载本地模式、Google / Apple 登录、同步、退出与离线状态
+- `src/app/settings/page.tsx` — 移除 `Cloud Sync & Offline` 面板，设置页同步 Tab 收敛为导出与备份
+- `src/components/layout/Navigation.tsx` — 个人中心入口改为 `/profile`
+- `src/lib/services/supabaseSync.ts` — OAuth 登录 helper 返回登录 URL，便于页面内先处理错误再跳转
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`
+- 本地浏览器逐项验收：桌面与移动宽度下确认设置页不再显示 Cloud Sync & Offline，个人中心显示本地/云同步选择与 Google / Apple 登录，Email 入口不存在
+- Cloudflare Pages 生产部署 `72061c2f` 成功，线上 `https://goose-book.pages.dev/profile?verify=72061c2f` 验证个人中心、Google / Apple 登录入口与 Email 入口移除均正确
