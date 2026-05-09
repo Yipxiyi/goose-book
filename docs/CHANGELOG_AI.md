@@ -25,6 +25,37 @@
 
 ---
 
+### 2026-05-09 - UI Font Correction
+
+#### Summary
+
+修正 UI 字体没有按 `docs/DESIGN.md` 使用江城圆体的问题：移除 Nunito 运行时加载与依赖，把全局 UI 字体和 Tailwind `font-sans` 统一切换到 `JiangChengYuanTi`，阅读器正文仍保留 PingFang SC / 宋体 / 楷体优先的阅读字体栈。
+
+#### Changed Files
+
+- `src/app/globals.css` — 引入江城圆体 WebFont，并将全局 UI 字体栈切到 `JiangChengYuanTi`
+- `tailwind.config.ts` — 将 `font-sans` 映射到江城圆体
+- `src/app/layout.tsx` — 移除 Nunito fontsource 加载
+- `src/app/reader/page.tsx` — 阅读器无衬线正文回退移除 Nunito，保持阅读字体与 UI 字体分离
+- `package.json` / `package-lock.json` — 移除未使用的 `@fontsource/nunito`
+
+#### Key Decisions
+
+- UI 字体遵循设计规范使用江城圆体；阅读正文继续遵循 Reader Typography 规范，不把江城圆体用于长正文。
+- 使用 ZeoSeven Fonts 提供的江城圆体 WebFont CSS，避免把大体积中文字体文件直接塞进仓库。
+
+#### Verification
+
+- `npm run lint`
+- `npm run build`
+- 待执行：本地浏览器验证、Cloudflare Pages 部署验收
+
+#### Remaining Work
+
+- 若未来要完全离线自托管字体，需要把江城圆体授权文件与字体子集化流程正式纳入资产管线。
+
+---
+
 ### 2026-05-09 - v0.9.1 Product Corrections
 
 #### Summary

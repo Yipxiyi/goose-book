@@ -961,7 +961,7 @@ export default function ReaderPage() {
       : [];
   const readerFontFamily =
     preferences.readerSettings.font === "system-sans"
-      ? '"PingFang SC", "Nunito", ui-sans-serif, system-ui, sans-serif'
+      ? '"PingFang SC", "Hiragino Sans GB", ui-sans-serif, system-ui, sans-serif'
       : preferences.readerSettings.font === "noto-serif-sc"
       ? '"Noto Serif SC", ui-serif, Georgia, serif'
       : preferences.readerSettings.font === "lxgw-wenkai"

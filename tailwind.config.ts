@@ -27,7 +27,13 @@ const config: Config = {
       },
       fontFamily: {
         serif: ["Georgia", "Cambria", "Times New Roman", "serif"],
-        sans: ["Nunito", "PingFang SC", "Hiragino Sans GB", "system-ui", "sans-serif"],
+        sans: [
+          "JiangChengYuanTi",
+          "PingFang SC",
+          "Hiragino Sans GB",
+          "system-ui",
+          "sans-serif",
+        ],
       },
     },
   },
