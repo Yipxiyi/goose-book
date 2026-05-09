@@ -974,3 +974,21 @@
 - `npm run test`
 - `npm run lint`
 - `npm run build`
+
+---
+
+### 2026-05-09 - Reader Timer Removal
+
+#### Summary
+
+按产品反馈移除阅读器中的“本次阅读”计时器。阅读进度条和专注/普通阅读状态保留，页面不再展示无实际价值的会话秒表，也不再为它创建任何定时刷新逻辑。
+
+#### Changed Files
+
+- `src/app/reader/page.tsx` — 移除阅读会话计时展示、计时组件和格式化函数
+
+#### Verification
+
+- `rg -n "ReaderSessionLabel|formatSessionDuration|本次阅读|Session" src/app/reader/page.tsx`
+- `npm run lint`
+- `npm run build`

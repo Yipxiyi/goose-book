@@ -1104,11 +1104,6 @@ export default function ReaderPage() {
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-sans font-bold text-[#7D746D] dark:text-gray-400">
               <span>
-                {lang === "zh" ? "本次阅读" : "Session"} ·{" "}
-                <ReaderSessionLabel storyId={currentStoryId} />
-              </span>
-              <span>·</span>
-              <span>
                 {focusMode
                   ? lang === "zh"
                     ? "专注中"
@@ -1845,41 +1840,6 @@ function downloadMarkdown(filename: string, content: string): void {
   anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
-}
-
-function formatSessionDuration(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  if (minutes < 60) {
-    return `${minutes}:${remainingSeconds.toString().padStart(2, "0")}`;
-  }
-
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  return `${hours}:${remainingMinutes.toString().padStart(2, "0")}:${remainingSeconds
-    .toString()
-    .padStart(2, "0")}`;
-}
-
-function ReaderSessionLabel({ storyId }: { storyId?: string }) {
-  const [seconds, setSeconds] = useState(0);
-
-  useEffect(() => {
-    if (!storyId) {
-      setSeconds(0);
-      return;
-    }
-
-    const startedAt = Date.now();
-    setSeconds(0);
-    const interval = window.setInterval(() => {
-      setSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
-    }, 1000);
-
-    return () => window.clearInterval(interval);
-  }, [storyId]);
-
-  return <>{formatSessionDuration(seconds)}</>;
 }
 
 function FeedbackButton({
