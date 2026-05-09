@@ -499,6 +499,21 @@ export async function saveStoryShelf(entry: StoryShelf): Promise<void> {
   });
 }
 
+export async function deleteStoryShelf(id: string): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.delete("shelves", id);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    shelves: data.shelves.filter((item) => item.id !== id),
+  });
+}
+
 export async function deleteStory(id: string): Promise<void> {
   const mode = await getStorageMode();
   if (mode === "indexeddb") {

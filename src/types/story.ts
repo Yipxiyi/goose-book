@@ -83,6 +83,7 @@ export type ReadingFont =
   | "custom";
 export type ReadingLineHeight = 1.4 | 1.6 | 1.8 | 2;
 export type ReadingLetterSpacing = "normal" | "0.02em" | "0.04em" | "0.06em";
+export type ReadingTextAlign = "left" | "center" | "right" | "justify";
 
 export interface StoryCover {
   algorithm: "procedural-v1";
@@ -184,6 +185,7 @@ export interface ReaderSettings {
   customFontFamily?: string;
   lineHeight: ReadingLineHeight;
   letterSpacing: ReadingLetterSpacing;
+  textAlign: ReadingTextAlign;
 }
 
 export interface DeepExplorationEstimate {

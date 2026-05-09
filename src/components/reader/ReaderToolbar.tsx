@@ -14,7 +14,7 @@ export function ReaderToolbar({
   onAddBookmark,
 }: ReaderToolbarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-gray-200 bg-white p-2 font-sans text-sm shadow-sm dark:border-gray-700 dark:bg-gray-800">
+    <div className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-3 font-sans text-sm shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-2">
       <select
         value={settings.font}
         onChange={(event) =>
@@ -59,10 +59,24 @@ export function ReaderToolbar({
         }
         className="rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
       >
-        <option value="normal">Tracking</option>
-        <option value="0.02em">0.02em</option>
-        <option value="0.04em">0.04em</option>
-        <option value="0.06em">0.06em</option>
+        <option value="normal">字距 · Standard</option>
+        <option value="0.02em">字距 · Loose</option>
+        <option value="0.04em">字距 · Airy</option>
+        <option value="0.06em">字距 · Wide</option>
+      </select>
+      <select
+        value={settings.textAlign}
+        onChange={(event) =>
+          onChange({
+            textAlign: event.target.value as ReaderSettings["textAlign"],
+          })
+        }
+        className="rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+      >
+        <option value="left">左对齐 · Left</option>
+        <option value="center">居中 · Center</option>
+        <option value="right">右对齐 · Right</option>
+        <option value="justify">等宽对齐 · Justify</option>
       </select>
       {onAddBookmark && (
         <button

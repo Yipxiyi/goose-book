@@ -17,6 +17,7 @@ import type {
 } from "@/types";
 import {
   deleteBookmark,
+  deleteStoryShelf,
   getAllStories,
   getCuriosityJournal,
   getDailyCuriosities,
@@ -85,6 +86,7 @@ interface StoryState {
   ) => Promise<void>;
   saveLearningPathAction: (learningPath: LearningPath) => Promise<void>;
   saveShelfAction: (shelf: StoryShelf) => Promise<void>;
+  deleteShelfAction: (shelfId: string) => Promise<void>;
   submitTopicSuggestion: (
     topic: string,
     language: TopicSubmission["language"],
@@ -289,6 +291,13 @@ export const useStoryStore = create<StoryState>((set, get) => ({
         shelf,
         ...state.shelves.filter((entry) => entry.id !== shelf.id),
       ],
+    }));
+  },
+
+  deleteShelfAction: async (shelfId) => {
+    await deleteStoryShelf(shelfId);
+    set((state) => ({
+      shelves: state.shelves.filter((entry) => entry.id !== shelfId),
     }));
   },
 

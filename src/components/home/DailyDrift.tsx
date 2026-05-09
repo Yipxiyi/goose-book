@@ -35,7 +35,7 @@ export function DailyDrift({
           onClick={onSwap}
           className="rounded-full border border-[#E8DED8] bg-white px-3 py-1.5 text-sm font-sans font-black text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
         >
-          {lang === "zh" ? "换一封" : "Another drift"}
+          {lang === "zh" ? "换一组" : "Refresh trio"}
         </button>
       </div>
 

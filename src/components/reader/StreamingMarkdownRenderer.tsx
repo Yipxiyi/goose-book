@@ -29,13 +29,14 @@ export function StreamingMarkdownRenderer({
     return () => window.clearTimeout(handle);
   }, [markdown, streaming]);
 
+  const sourceMarkdown = streaming ? visibleMarkdown : markdown;
   const chunks = useMemo(
-    () => splitMarkdownChunks(visibleMarkdown),
-    [visibleMarkdown]
+    () => splitMarkdownChunks(sourceMarkdown),
+    [sourceMarkdown]
   );
   const finalHtml = useMemo(
-    () => (!streaming ? renderFinalMarkdown(visibleMarkdown) : ""),
-    [streaming, visibleMarkdown]
+    () => (!streaming ? renderFinalMarkdown(markdown) : ""),
+    [streaming, markdown]
   );
 
   if (!streaming) {

@@ -220,6 +220,19 @@ export default function JourneyPage() {
             onClick={() => setActiveTab("paths")}
           />
         </div>
+        <p className="mt-3 max-w-3xl text-sm font-sans leading-6 text-gray-500 dark:text-gray-400">
+          {activeTab === "journal"
+            ? preferences.uiLanguage === "zh"
+              ? "日记会按时间记录你读过、生成过和继续探索过的故事，适合回看自己的好奇轨迹。"
+              : "Journal records what you read, generated, and continued over time, so you can revisit your curiosity trail."
+            : activeTab === "graph"
+            ? preferences.uiLanguage === "zh"
+              ? "图谱把故事、标签和问题之间的关系画出来，适合发现相邻主题。"
+              : "Graph maps relationships between stories, tags, and questions, helping you find nearby themes."
+            : preferences.uiLanguage === "zh"
+            ? "路径会把一组故事整理成可继续推进的学习路线，适合围绕一个目标深入阅读。"
+            : "Paths turn related stories into a learning route that can continue toward a goal."}
+        </p>
       </div>
 
       <section className="mb-8 grid gap-4 sm:grid-cols-3">

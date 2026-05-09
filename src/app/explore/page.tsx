@@ -323,7 +323,7 @@ export default function ExplorePage() {
                   : "border-gray-200 bg-white text-gray-700 hover:border-goose-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
               }`}
             >
-              {lang === "zh" ? "新故事" : "New Story"}
+              {lang === "zh" ? "创建新故事" : "Create New Story"}
             </button>
             {isGenerating && (
               <button
@@ -390,6 +390,8 @@ export default function ExplorePage() {
             </section>
           )}
 
+          {selectedSectionId === "new-story" && (
+            <>
       {/* Input */}
       <div className="relative mb-6">
         <input
@@ -602,6 +604,8 @@ export default function ExplorePage() {
           </div>
         </section>
       )}
+            </>
+          )}
         </main>
       </div>
     </div>

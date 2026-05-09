@@ -12,10 +12,6 @@ import {
   Heart,
   ShareNetwork,
 } from "@phosphor-icons/react";
-import {
-  AmbientControls,
-  type AmbientMode,
-} from "@/components/reader/AmbientControls";
 import { BookmarkPanel } from "@/components/reader/BookmarkPanel";
 import { GooseMessage } from "@/components/goose/GooseMessage";
 import { ReaderToc } from "@/components/reader/ReaderToc";
@@ -43,7 +39,7 @@ import { LAYERS, getLayerByLevel, getNarrativeStyleName } from "@/constants";
 import type { Story, StoryBookmark, StoryChapter, StoryLayer } from "@/types";
 import { getTokenUsageByPeriod } from "@/lib/storage";
 
-const READER_PAGE_CHAR_LIMIT = 1200;
+const READER_PAGE_CHAR_LIMIT = 1600;
 
 const FEEDBACK_KEYS = [
   "upvote",
@@ -126,24 +122,29 @@ function splitMarkdownIntoPages(
 
 function buildReaderPages(
   chapters: StoryChapter[],
-  fallbackMarkdown: string
+  fallbackMarkdown: string,
+  pageCharLimit = READER_PAGE_CHAR_LIMIT
 ): ReaderPageChunk[] {
   if (chapters.length === 0) {
-    return splitMarkdownIntoPages(fallbackMarkdown).map((content, index) => ({
-      id: `fallback-${index}`,
-      content,
-      pageNumberInChapter: index + 1,
-    }));
+    return splitMarkdownIntoPages(fallbackMarkdown, pageCharLimit).map(
+      (content, index) => ({
+        id: `fallback-${index}`,
+        content,
+        pageNumberInChapter: index + 1,
+      })
+    );
   }
 
   return chapters.flatMap((chapter) =>
-    splitMarkdownIntoPages(chapter.content ?? "").map((content, index) => ({
-      id: `${chapter.id}-${index}`,
-      chapterId: chapter.id,
-      chapterTitle: chapter.title,
-      content,
-      pageNumberInChapter: index + 1,
-    }))
+    splitMarkdownIntoPages(chapter.content ?? "", pageCharLimit).map(
+      (content, index) => ({
+        id: `${chapter.id}-${index}`,
+        chapterId: chapter.id,
+        chapterTitle: chapter.title,
+        content,
+        pageNumberInChapter: index + 1,
+      })
+    )
   );
 }
 
@@ -191,12 +192,14 @@ export default function ReaderPage() {
   const [activeChapterId, setActiveChapterId] = useState<string | undefined>();
   const [readerPageIndex, setReaderPageIndex] = useState(0);
   const [bookmarkNote, setBookmarkNote] = useState("");
-  const [ambientMode, setAmbientMode] = useState<AmbientMode>("off");
   const [focusMode, setFocusMode] = useState(false);
+  const [readerPageCharLimit, setReaderPageCharLimit] =
+    useState(READER_PAGE_CHAR_LIMIT);
   const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const visitedRef = useRef<string | null>(null);
   const savedPageRef = useRef<string>("");
+  const readerContextRef = useRef<string>("");
   const pauseAfterCurrentStepRef = useRef(false);
 
   const lang = preferences.uiLanguage;
@@ -253,10 +256,37 @@ export default function ReaderPage() {
     : undefined;
 
   useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const updatePageLimit = () => {
+      if (window.innerWidth < 640) {
+        setReaderPageCharLimit(900);
+        return;
+      }
+      if (window.innerWidth < 1024) {
+        setReaderPageCharLimit(1400);
+        return;
+      }
+      setReaderPageCharLimit(2200);
+    };
+
+    updatePageLimit();
+    window.addEventListener("resize", updatePageLimit);
+    return () => window.removeEventListener("resize", updatePageLimit);
+  }, []);
+
+  useEffect(() => {
     if (!currentStoryId || !currentLayer) {
       return;
     }
 
+    const contextKey = `${currentStoryId}:${currentLayer}`;
+    if (readerContextRef.current === contextKey) {
+      return;
+    }
+    readerContextRef.current = contextKey;
     setReaderPageIndex(currentLayerProgress?.pageIndex ?? 0);
     setActiveChapterId(
       currentLayerProgress?.chapterId ?? activeChaptersForHooks[0]?.id
@@ -338,8 +368,8 @@ export default function ReaderPage() {
     ? streamingContent
     : activeLayer?.content ?? "";
   const readerPages = useMemo(
-    () => buildReaderPages(activeChapters, displayedMarkdown),
-    [activeChapters, displayedMarkdown]
+    () => buildReaderPages(activeChapters, displayedMarkdown, readerPageCharLimit),
+    [activeChapters, displayedMarkdown, readerPageCharLimit]
   );
   const clampedReaderPageIndex = Math.min(
     readerPageIndex,
@@ -354,14 +384,6 @@ export default function ReaderPage() {
         : [],
     [currentStory, shelves, stories]
   );
-  const ambientClass =
-    ambientMode === "warm"
-      ? "bg-[#FFF6E4]"
-      : ambientMode === "paper"
-      ? "bg-[radial-gradient(circle_at_20%_20%,rgba(47,43,40,0.035),transparent_28%),#F6F1EE]"
-      : ambientMode === "night"
-      ? "bg-[#171412] text-gray-100"
-      : "";
   const sessionLabel = formatSessionDuration(sessionSeconds);
 
   useEffect(() => {
@@ -950,7 +972,7 @@ export default function ReaderPage() {
       : '"PingFang SC", "Songti SC", "Kaiti SC", serif';
 
   return (
-    <div className={`mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 ${ambientClass}`}>
+    <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <button
@@ -1126,22 +1148,6 @@ export default function ReaderPage() {
             </div>
           </div>
           <div className="relative flex flex-wrap items-center gap-2">
-            <input
-              value={bookmarkNote}
-              onChange={(event) => setBookmarkNote(event.target.value)}
-              placeholder={
-                lang === "zh" ? "书签备注（可选）" : "Bookmark note (optional)"
-              }
-              className="min-w-0 flex-1 rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 sm:w-56"
-            />
-            <button
-              type="button"
-              onClick={() => void handleAddBookmark()}
-              className="inline-flex items-center gap-2 rounded-2xl border border-[#E8DED8] px-4 py-2 font-sans text-sm font-semibold text-[#7D746D] transition-colors hover:text-[#E89B00] dark:border-gray-700 dark:text-gray-300"
-            >
-              <BookmarkSimple size={17} weight="bold" />
-              {lang === "zh" ? "加书签" : "Bookmark"}
-            </button>
             <button
               type="button"
               onClick={() => setShowReaderSettings((value) => !value)}
@@ -1157,13 +1163,19 @@ export default function ReaderPage() {
                     settings={preferences.readerSettings}
                     onChange={setReaderSettings}
                   />
-                  <AmbientControls
-                    mode={ambientMode}
-                    focusMode={focusMode}
-                    lang={lang}
-                    onModeChange={setAmbientMode}
-                    onFocusModeChange={setFocusMode}
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setFocusMode((value) => !value)}
+                    className="rounded-2xl border border-[#E8DED8] px-4 py-2 text-left font-sans text-sm font-black text-[#2F2B28] hover:border-[#FBB929] dark:border-gray-700 dark:text-gray-100"
+                  >
+                    {focusMode
+                      ? lang === "zh"
+                        ? "退出专注阅读"
+                        : "Exit focus mode"
+                      : lang === "zh"
+                      ? "开启专注阅读"
+                      : "Enter focus mode"}
+                  </button>
                 </div>
               </div>
             )}
@@ -1229,30 +1241,6 @@ export default function ReaderPage() {
           </div>
         </div>
       )}
-
-      {/* Suggested layer */}
-      {currentStory.suggestedLayer &&
-        currentStory.suggestedLayer !== currentStory.currentLayer && (
-          <div className="mb-6 p-3 bg-goose-50 dark:bg-goose-900/20 rounded-xl border border-goose-200 dark:border-goose-800/30 flex items-center justify-between">
-            <div className="text-sm font-sans">
-              {t("reader.recommended")}：
-              <span className="font-bold">
-                {getLayerByLevel(currentStory.suggestedLayer).code}
-              </span>
-              <span className="text-gray-500 dark:text-gray-400 ml-1">
-                (
-                {getLayerByLevel(currentStory.suggestedLayer).readTimeLabel[lang]}
-                )
-              </span>
-            </div>
-            <button
-              onClick={() => handleSwitchLayer(currentStory.suggestedLayer)}
-              className="text-sm font-sans text-goose-600 hover:text-goose-700"
-            >
-              {t("reader.useRecommend")}
-            </button>
-          </div>
-        )}
 
       {/* Egg layer summary */}
       {currentStory.currentLayer > 1 &&
@@ -1576,6 +1564,7 @@ export default function ReaderPage() {
               fontFamily: readerFontFamily,
               lineHeight: preferences.readerSettings.lineHeight,
               letterSpacing: preferences.readerSettings.letterSpacing,
+              textAlign: preferences.readerSettings.textAlign,
             }}
           >
             {isStreaming ? (
@@ -1625,6 +1614,24 @@ export default function ReaderPage() {
         <aside className={`lg:sticky lg:top-24 lg:self-start ${focusMode ? "hidden" : ""}`}>
           <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
             {lang === "zh" ? "书签" : "Bookmarks"}
+          </div>
+          <div className="mb-4 rounded-2xl border border-[#E8DED8] bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
+            <input
+              value={bookmarkNote}
+              onChange={(event) => setBookmarkNote(event.target.value)}
+              placeholder={
+                lang === "zh" ? "书签备注（可选）" : "Bookmark note (optional)"
+              }
+              className="mb-2 w-full rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-sm text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+            />
+            <button
+              type="button"
+              onClick={() => void handleAddBookmark()}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+            >
+              <BookmarkSimple size={17} weight="bold" />
+              {lang === "zh" ? "加书签" : "Bookmark"}
+            </button>
           </div>
           <BookmarkPanel
             bookmarks={(currentStory.bookmarks ?? []).filter(

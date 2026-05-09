@@ -20,6 +20,10 @@ function getNodePosition(index: number, total: number) {
   };
 }
 
+function clipNodeLabel(label: string) {
+  return label.length > 28 ? `${label.slice(0, 28)}...` : label;
+}
+
 export function StoryGraph({ graph, lang }: StoryGraphProps) {
   const orderedNodes = [...graph.nodes].sort((left, right) => {
     if (left.active) return -1;
@@ -68,7 +72,7 @@ export function StoryGraph({ graph, lang }: StoryGraphProps) {
               }`}
               style={{ left: `${position.x}%`, top: `${position.y}%` }}
             >
-              {node.label}
+              {clipNodeLabel(node.label)}
             </span>
           );
 

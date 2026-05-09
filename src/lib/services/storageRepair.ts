@@ -20,6 +20,7 @@ const DEFAULT_READER_SETTINGS = {
   font: "system-serif" as const,
   lineHeight: 1.6 as const,
   letterSpacing: "normal" as const,
+  textAlign: "left" as const,
 };
 
 function normalizeProgress(

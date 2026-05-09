@@ -35,6 +35,7 @@ const DEFAULT_READER_SETTINGS: ReaderSettings = {
   font: "system-serif",
   lineHeight: 1.6,
   letterSpacing: "normal",
+  textAlign: "left",
 };
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -49,6 +50,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   theme: "system",
   totalStoriesRead: 0,
   totalTimeSpent: 0,
+  dailyCuriosityAutoRefresh: false,
   deepExploration: DEFAULT_DEEP_EXPLORATION_PREFERENCES,
   readerSettings: DEFAULT_READER_SETTINGS,
 };
@@ -148,6 +150,13 @@ function normalizeReaderSettings(value: unknown): ReaderSettings {
       parsed.letterSpacing === "0.06em"
         ? parsed.letterSpacing
         : DEFAULT_READER_SETTINGS.letterSpacing,
+    textAlign:
+      parsed.textAlign === "left" ||
+      parsed.textAlign === "center" ||
+      parsed.textAlign === "right" ||
+      parsed.textAlign === "justify"
+        ? parsed.textAlign
+        : DEFAULT_READER_SETTINGS.textAlign,
   };
 }
 

@@ -61,6 +61,7 @@ interface PreferencesState {
   setNarrativeStylePreference: (style?: NarrativeStyle) => void;
   setPreferredDepth: (depth: number) => void;
   setTheme: (theme: Theme) => void;
+  setDailyCuriosityAutoRefresh: (enabled: boolean) => void;
   setSyncMode: (syncMode: SyncMode) => void;
   setDeepExplorationPreferences: (
     preferences: Partial<DeepExplorationPreferences>
@@ -98,6 +99,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   theme: "system",
   totalStoriesRead: 0,
   totalTimeSpent: 0,
+  dailyCuriosityAutoRefresh: false,
   deepExploration: {
     lowCostMode: true,
     autoContinue: false,
@@ -108,6 +110,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
     font: "system-serif",
     lineHeight: 1.6,
     letterSpacing: "normal",
+    textAlign: "left",
   },
 };
 
@@ -222,6 +225,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       preferences: { ...state.preferences, theme },
     }));
     applyTheme(theme);
+  },
+
+  setDailyCuriosityAutoRefresh: (dailyCuriosityAutoRefresh) => {
+    savePreferences({ dailyCuriosityAutoRefresh });
+    set((state) => ({
+      preferences: { ...state.preferences, dailyCuriosityAutoRefresh },
+    }));
   },
 
   setSyncMode: (syncMode) => {

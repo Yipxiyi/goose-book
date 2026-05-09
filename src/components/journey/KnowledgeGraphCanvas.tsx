@@ -92,6 +92,10 @@ function edgeWidth(edge: KnowledgeEdge): number {
   return clamp(1 + edge.weight * 0.3, 1, 4);
 }
 
+function clipText(value: string, limit: number): string {
+  return value.length > limit ? `${value.slice(0, limit - 1)}...` : value;
+}
+
 export function KnowledgeGraphCanvas({
   snapshot,
   highlightStoryIds = [],
@@ -272,13 +276,17 @@ export function KnowledgeGraphCanvas({
             {hoveredNode ? (
               <div className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
                 <div className="font-semibold text-gray-800 dark:text-gray-100">
-                  {hoveredNode.label}
+                  {clipText(hoveredNode.label, 42)}
                 </div>
                 <div>{hoveredNode.type}</div>
                 <div>
                   {hoveredNode.storyIds.length} {labels.linkedStories}
                 </div>
-                {hoveredNode.summary && <div>{hoveredNode.summary}</div>}
+                {hoveredNode.summary && (
+                  <div className="line-clamp-4">
+                    {clipText(hoveredNode.summary, 180)}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="text-sm text-gray-500 dark:text-gray-400">

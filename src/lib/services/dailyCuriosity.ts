@@ -16,6 +16,7 @@ interface DailyCuriosityOptions {
   language: StoryLanguageCode;
   stories: Story[];
   submissions?: TopicSubmission[];
+  salt?: string;
 }
 
 const TOPIC_TAG_KEYWORDS: Array<{
@@ -156,7 +157,7 @@ export function buildDailyCuriosity(options: DailyCuriosityOptions): DailyCurios
   const negativeTopics = getNegativeTopics(options.stories);
   const dailySalt = hashText(dateKey);
 
-  const ranked = buildTopicPool(options.language, options.submissions)
+  const scored = buildTopicPool(options.language, options.submissions)
     .map((topic) => {
       const seed = CURATED_TOPIC_SEEDS.find((candidate) => candidate.id === topic.id);
       let score = 10;
@@ -187,8 +188,13 @@ export function buildDailyCuriosity(options: DailyCuriosityOptions): DailyCurios
         score,
         tieBreaker,
       };
-    })
+    });
+
+  const ranked = scored
     .sort((left, right) => {
+      if (options.salt) {
+        return hashText(`${left.id}:${options.salt}`) - hashText(`${right.id}:${options.salt}`);
+      }
       if (right.score !== left.score) {
         return right.score - left.score;
       }
@@ -201,7 +207,9 @@ export function buildDailyCuriosity(options: DailyCuriosityOptions): DailyCurios
   const primaryTopicId = topics[0]?.id ?? "daily-fallback";
 
   return {
-    id: `${dateKey}:${options.language}`,
+    id: options.salt
+      ? `${dateKey}:${options.language}:${options.salt}`
+      : `${dateKey}:${options.language}`,
     date: dateKey,
     language: options.language,
     primaryTopicId,

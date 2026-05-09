@@ -4,7 +4,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  Compass,
   CloudCheck,
   GearSix,
   HardDrives,
@@ -17,8 +16,7 @@ import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 
 const navItems = [
   { href: "/", labelKey: "nav.home", icon: House },
-  { href: "/explore", labelKey: "nav.explore", icon: Compass },
-  { href: "/library", labelKey: "nav.library", icon: Books },
+  { href: "/explore", labelKey: "nav.exploreLibrary", icon: Books },
   { href: "/journey", labelKey: "nav.journey", icon: Graph },
   { href: "/settings", labelKey: "nav.settings", icon: GearSix },
 ];
@@ -49,7 +47,7 @@ export function Navigation() {
             className="rounded-xl"
           />
           <span className="font-sans text-lg font-black text-[#2F2B28] dark:text-gray-100">
-            Goose Book
+            {preferences.uiLanguage === "zh" ? "故思书" : "Goose Book"}
           </span>
         </Link>
 
@@ -58,6 +56,9 @@ export function Navigation() {
             const isActive =
               item.href === "/"
                 ? pathname === "/"
+                : item.href === "/explore"
+                ? pathname.startsWith("/explore") ||
+                  pathname.startsWith("/library")
                 : pathname.startsWith(item.href);
 
             const Icon = item.icon;

@@ -7,6 +7,7 @@ const zh: TranslationMap = {
   // Nav
   "nav.home": "首页",
   "nav.explore": "探索",
+  "nav.exploreLibrary": "探索书柜",
   "nav.library": "书柜",
   "nav.journey": "旅程",
   "nav.settings": "设置",
@@ -91,7 +92,7 @@ const zh: TranslationMap = {
   "settings.storageMode": "存储模式",
   "settings.apiStatus": "API 状态",
   "settings.activeProviderModel": "当前 Provider / Model",
-  "settings.lastConnectionTest": "最近连接测试",
+  "settings.lastConnectionTest": "当前 API 有效",
   "settings.apiProfiles": "API Profiles",
   "settings.addProfile": "新增 Profile",
   "settings.profileName": "Profile 名称",
@@ -211,6 +212,7 @@ const en: TranslationMap = {
   // Nav
   "nav.home": "Home",
   "nav.explore": "Explore",
+  "nav.exploreLibrary": "Explore & Library",
   "nav.library": "Library",
   "nav.journey": "Journey",
   "nav.settings": "Settings",
@@ -295,7 +297,7 @@ const en: TranslationMap = {
   "settings.storageMode": "Storage Mode",
   "settings.apiStatus": "API Status",
   "settings.activeProviderModel": "Active Provider / Model",
-  "settings.lastConnectionTest": "Last Connection Test",
+  "settings.lastConnectionTest": "Current API Valid",
   "settings.apiProfiles": "API Profiles",
   "settings.addProfile": "Add Profile",
   "settings.profileName": "Profile Name",

@@ -39,12 +39,11 @@ export default function HomePage() {
     saveDailyCuriosityAction,
     saveDailyDriftStateAction,
     stories,
-    submitTopicSuggestion,
     topicSubmissions,
   } = useStoryStore();
   const [activeTopicId, setActiveTopicId] = useState<string>("");
-  const [topicSuggestion, setTopicSuggestion] = useState("");
-  const [suggestionSaved, setSuggestionSaved] = useState(false);
+  const [activeDailyId, setActiveDailyId] = useState("");
+  const [dailyRefreshSalt, setDailyRefreshSalt] = useState("");
 
   useEffect(() => {
     void Promise.all([
@@ -71,6 +70,16 @@ export default function HomePage() {
   const todayKey = new Date().toISOString().slice(0, 10);
 
   const todaysDaily = useMemo(() => {
+    if (dailyRefreshSalt) {
+      return buildDailyCuriosity({
+        journal,
+        language: storyLanguage,
+        salt: dailyRefreshSalt,
+        stories,
+        submissions: topicSubmissions,
+      });
+    }
+
     const existing = dailyCuriosities.find(
       (entry) => entry.date === todayKey && entry.language === storyLanguage
     );
@@ -83,21 +92,41 @@ export default function HomePage() {
         submissions: topicSubmissions,
       })
     );
-  }, [dailyCuriosities, journal, storyLanguage, stories, todayKey, topicSubmissions]);
+  }, [
+    dailyCuriosities,
+    dailyRefreshSalt,
+    journal,
+    storyLanguage,
+    stories,
+    todayKey,
+    topicSubmissions,
+  ]);
   const todaysDriftState = dailyDriftState.find(
     (entry) => entry.date === todayKey && entry.dailyCuriosityId === todaysDaily.id
   );
 
   useEffect(() => {
+    if (preferences.dailyCuriosityAutoRefresh && !dailyRefreshSalt) {
+      setDailyRefreshSalt(`auto-${todayKey}-${Date.now()}`);
+    }
+  }, [dailyRefreshSalt, preferences.dailyCuriosityAutoRefresh, todayKey]);
+
+  useEffect(() => {
     if (!dailyCuriosities.some((entry) => entry.id === todaysDaily.id)) {
       void saveDailyCuriosityAction(todaysDaily);
     }
-    if (!activeTopicId) {
+    if (activeDailyId !== todaysDaily.id) {
+      setActiveDailyId(todaysDaily.id);
       setActiveTopicId(
         todaysDriftState?.selectedTopicId ?? todaysDaily.primaryTopicId
       );
+      return;
+    }
+    if (!activeTopicId) {
+      setActiveTopicId(todaysDaily.primaryTopicId);
     }
   }, [
+    activeDailyId,
     activeTopicId,
     dailyCuriosities,
     saveDailyCuriosityAction,
@@ -162,17 +191,7 @@ export default function HomePage() {
   };
 
   const handleSwapDaily = () => {
-    const next = alternativeTopics[0] ?? todaysDaily.topics[0];
-    if (next) {
-      setActiveTopicId(next.id);
-    }
-  };
-
-  const handleSubmitSuggestion = async () => {
-    await submitTopicSuggestion(topicSuggestion, storyLanguage);
-    setTopicSuggestion("");
-    setSuggestionSaved(true);
-    window.setTimeout(() => setSuggestionSaved(false), 1800);
+    setDailyRefreshSalt(`manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   };
 
   return (
@@ -191,7 +210,6 @@ export default function HomePage() {
           </p>
         </div>
         <div className="relative hidden min-h-[24rem] lg:block">
-          <div className="absolute inset-6 rounded-[3rem] bg-[#FBB929]/25" />
           <Image
             src="/brand/illustrations/reading-pose.png"
             alt="Goose Book reading illustration"
@@ -214,38 +232,6 @@ export default function HomePage() {
           />
         )}
       </div>
-
-      <section className="mb-8 grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
-        <Link
-          href="/explore"
-        className="block rounded-[1.5rem] bg-[#FBB929] px-6 py-4 text-center font-sans font-black text-[#2F2B28] shadow-[0_14px_28px_rgba(232,155,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00]"
-        >
-          {t("home.startExploring")}
-        </Link>
-
-        <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-          <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
-            {t("home.submitCuriosity")}
-          </div>
-          <input
-            value={topicSuggestion}
-            onChange={(event) => setTopicSuggestion(event.target.value)}
-            placeholder={t("explore.inputPlaceholder")}
-            className="mb-3 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
-          />
-          <button
-            type="button"
-            onClick={() => void handleSubmitSuggestion()}
-            disabled={!topicSuggestion.trim()}
-            className="w-full rounded-xl border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 disabled:opacity-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
-          >
-            {t("general.confirm")}
-          </button>
-          <div className="mt-2 text-xs font-sans text-gray-500 dark:text-gray-400">
-            {suggestionSaved ? t("home.submissionSaved") : t("home.submitCuriosityHint")}
-          </div>
-        </div>
-      </section>
 
       {interestProfile.topTags.length > 0 && (
         <section className="mb-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
@@ -405,6 +391,39 @@ export default function HomePage() {
           <p>{t("home.noStories")}</p>
         </div>
       )}
+
+      <footer className="mt-14 border-t border-[#E8DED8] py-8 font-sans text-sm text-[#7D746D] dark:border-gray-800 dark:text-gray-400">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="font-black text-[#2F2B28] dark:text-gray-100">
+              {preferences.uiLanguage === "zh" ? "故思书" : "Goose Book"}
+            </div>
+            <div className="mt-1">
+              {preferences.uiLanguage === "zh"
+                ? "把好奇心收进一个温暖的故事书柜。"
+                : "A warm shelf for stories grown from curiosity."}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {[
+              ["/explore", preferences.uiLanguage === "zh" ? "探索" : "Explore"],
+              ["/library", preferences.uiLanguage === "zh" ? "书柜" : "Library"],
+              ["/journey", preferences.uiLanguage === "zh" ? "旅程" : "Journey"],
+              ["/profile", preferences.uiLanguage === "zh" ? "个人中心" : "Profile"],
+              ["/privacy", preferences.uiLanguage === "zh" ? "隐私政策" : "Privacy"],
+              ["/terms", preferences.uiLanguage === "zh" ? "用户协议" : "Terms"],
+            ].map(([href, label]) => (
+              <Link
+                key={href}
+                href={href}
+                className="rounded-full border border-transparent px-3 py-1.5 transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:hover:text-gray-100"
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

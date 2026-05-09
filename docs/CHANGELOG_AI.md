@@ -25,6 +25,42 @@
 
 ---
 
+### 2026-05-09 - v0.9.1 Product Corrections
+
+#### Summary
+
+落地 v0.9.1 级别产品修正：合并探索/书柜导航，重整首页 Landing 信息层级与 Footer，改进今日好奇刷新逻辑，重做自定义书柜布局，优化书封、阅读器分页与设置入口，并清理设置页中容易造成困惑的历史、收藏、Export Pro 与 Token 费用展示。
+
+#### Changed Files
+
+- `src/app/page.tsx` / `src/components/home/DailyDrift.tsx` / `src/lib/services/dailyCuriosity.ts` — 首页移除输入入口，新增 Footer，今日好奇支持重新抽取 3 条本地推荐
+- `src/components/layout/Navigation.tsx` / `src/lib/i18n/translations.ts` — 合并探索与书柜导航，品牌名随中英文切换
+- `src/app/explore/page.tsx` / `src/app/library/page.tsx` / `src/components/story/StoryCover.tsx` — 最近生成详情态隐藏输入区，书柜改为左侧自定义书架 + 右侧书籍 Grid，封面改为更接近书籍的渐变版式
+- `src/app/reader/page.tsx` / `src/components/reader/ReaderToolbar.tsx` / `src/components/reader/StreamingMarkdownRenderer.tsx` — 移除推荐层级提示与阅读氛围，增加响应式分页容量、文本对齐、书签侧栏入口，并降低非流式正文闪烁
+- `src/app/settings/page.tsx` / `src/types/user.ts` / `src/lib/storage/localstorage.ts` / `src/lib/stores/preferencesStore.ts` — 设置页通用项新增今日好奇刷新开关，阅读排版改为小白友好选项，Token 改为 tokens，不再显示美元估算
+- `src/components/journey/KnowledgeGraphCanvas.tsx` / `src/components/graph/StoryGraph.tsx` / `src/app/journey/page.tsx` — 裁切图谱长节点详情，并为旅程页三个维度补充说明
+- `src/app/privacy/page.tsx` / `src/app/terms/page.tsx` — 新增隐私政策与用户协议入口
+- `package.json` / `package-lock.json` — 版本升级到 `0.9.1`
+
+#### Key Decisions
+
+- 书柜只保留用户自定义书架作为主要组织模型，自动分类后续应写入已存在的用户书架，而不是生成一堆用户无法理解的系统书架。
+- 今日好奇当前使用本地策展池刷新，不消耗 Token；未来如接 LLM 热点生成，应继续挂在同一个“主动推荐”开关后。
+- 设置页只保留偏好和维护型功能，阅读历史/收藏回到书柜与阅读路径中承载。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- 待执行：本地浏览器验收、Cloudflare Pages 部署验收
+
+#### Remaining Work
+
+- LLM 驱动的节日 / 季节 / 热点今日好奇生成仍可作为后续增强接入。
+
+---
+
 ### 2026-05-09 - Email Magic Link Cloud Sync
 
 #### Summary

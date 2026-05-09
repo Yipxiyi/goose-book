@@ -18,8 +18,6 @@ import {
   summarizeTokenUsage,
 } from "@/lib/services";
 import {
-  clearHistory,
-  clearTokenUsage,
   exportAppData,
   getAllTokenUsage,
   importAppData,
@@ -112,6 +110,7 @@ export default function SettingsPage() {
     preferences,
     refreshStorageMode,
     setDeepExplorationPreferences,
+    setDailyCuriosityAutoRefresh,
     setFontSize,
     setNarrativeStylePreference,
     setPreferredDepth,
@@ -153,8 +152,6 @@ export default function SettingsPage() {
   const [backupPreview, setBackupPreview] = useState<BackupPayload | null>(null);
   const [restoreMode, setRestoreMode] = useState<"merge" | "overwrite">("merge");
   const [restoreMessage, setRestoreMessage] = useState("");
-  const [visibleHistoryCount, setVisibleHistoryCount] = useState(20);
-  const [visibleFavoritesCount, setVisibleFavoritesCount] = useState(12);
   const [batchExportScope, setBatchExportScope] =
     useState<BatchExportScope>("favorites");
   const [batchExportTag, setBatchExportTag] = useState("");
@@ -167,8 +164,6 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>(
     () => getSettingsTabFromLocation() ?? "general"
   );
-  const [clearTokensAlongsideHistory, setClearTokensAlongsideHistory] =
-    useState(false);
   const [styleEditorId, setStyleEditorId] = useState<NarrativeStyle | "new-style">(
     "new-style"
   );
@@ -663,19 +658,6 @@ export default function SettingsPage() {
     setRestoreMessage(t("settings.importSuccess"));
   };
 
-  const handleClearHistory = async () => {
-    await clearHistory();
-    if (clearTokensAlongsideHistory) {
-      await clearTokenUsage();
-      setTokenRecords([]);
-    }
-
-    await loadHistory();
-  };
-
-  const historyItems = history.slice(0, visibleHistoryCount);
-  const favoriteItems = favorites.slice(0, visibleFavoritesCount);
-
   const batchExportCollection = useMemo<ExportCollection>(() => {
     const storyById = new Map(stories.map((story) => [story.id, story]));
 
@@ -1120,14 +1102,38 @@ export default function SettingsPage() {
             ]}
           />
         </div>
+        <div className="mt-6 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/40">
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              checked={preferences.dailyCuriosityAutoRefresh}
+              onChange={(event) =>
+                setDailyCuriosityAutoRefresh(event.target.checked)
+              }
+              className="mt-1"
+            />
+            <span>
+              <span className="block font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                {preferences.uiLanguage === "zh"
+                  ? "进入首页时刷新今日好奇"
+                  : "Refresh Today's Curiosity on home open"}
+              </span>
+              <span className="mt-1 block font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                {preferences.uiLanguage === "zh"
+                  ? "关闭后会使用当天固定推荐；开启后每次进入首页都会从本地策展池重新抽取 3 条，不会额外消耗 Token。"
+                  : "When off, Goose Book keeps the stable daily trio. When on, the home page samples a fresh local trio each time without spending tokens."}
+              </span>
+            </span>
+          </label>
+        </div>
       </section>
 
       <section className={`${tabSectionClass("general")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {preferences.uiLanguage === "zh" ? "阅读排版" : "Reading Typography"}
         </h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          <Field
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <SelectField
             label={preferences.uiLanguage === "zh" ? "正文字体" : "Reading font"}
             value={preferences.readerSettings.font}
             onChange={(value) =>
@@ -1135,8 +1141,24 @@ export default function SettingsPage() {
                 font: value as typeof preferences.readerSettings.font,
               })
             }
+            options={[
+              {
+                value: "system-serif",
+                label: preferences.uiLanguage === "zh" ? "系统宋体" : "System serif",
+              },
+              {
+                value: "system-sans",
+                label: preferences.uiLanguage === "zh" ? "系统黑体" : "System sans",
+              },
+              { value: "noto-serif-sc", label: "Noto Serif SC" },
+              { value: "lxgw-wenkai", label: "LXGW WenKai" },
+              {
+                value: "custom",
+                label: preferences.uiLanguage === "zh" ? "自定义字体" : "Custom font",
+              },
+            ]}
           />
-          <Field
+          <SelectField
             label={preferences.uiLanguage === "zh" ? "行距" : "Line height"}
             value={String(preferences.readerSettings.lineHeight)}
             onChange={(value) =>
@@ -1145,8 +1167,14 @@ export default function SettingsPage() {
                   Number(value) as typeof preferences.readerSettings.lineHeight,
               })
             }
+            options={[
+              { value: "1.4", label: preferences.uiLanguage === "zh" ? "紧凑" : "Compact" },
+              { value: "1.6", label: preferences.uiLanguage === "zh" ? "标准" : "Standard" },
+              { value: "1.8", label: preferences.uiLanguage === "zh" ? "舒展" : "Comfortable" },
+              { value: "2", label: preferences.uiLanguage === "zh" ? "宽松" : "Relaxed" },
+            ]}
           />
-          <Field
+          <SelectField
             label={preferences.uiLanguage === "zh" ? "字距" : "Letter spacing"}
             value={preferences.readerSettings.letterSpacing}
             onChange={(value) =>
@@ -1155,10 +1183,32 @@ export default function SettingsPage() {
                   value as typeof preferences.readerSettings.letterSpacing,
               })
             }
+            options={[
+              { value: "normal", label: preferences.uiLanguage === "zh" ? "标准" : "Standard" },
+              { value: "0.02em", label: preferences.uiLanguage === "zh" ? "稍松" : "Loose" },
+              { value: "0.04em", label: preferences.uiLanguage === "zh" ? "舒展" : "Airy" },
+              { value: "0.06em", label: preferences.uiLanguage === "zh" ? "很宽" : "Wide" },
+            ]}
+          />
+          <SelectField
+            label={preferences.uiLanguage === "zh" ? "对齐方式" : "Text align"}
+            value={preferences.readerSettings.textAlign}
+            onChange={(value) =>
+              setReaderSettings({
+                textAlign:
+                  value as typeof preferences.readerSettings.textAlign,
+              })
+            }
+            options={[
+              { value: "left", label: preferences.uiLanguage === "zh" ? "左对齐" : "Left" },
+              { value: "center", label: preferences.uiLanguage === "zh" ? "居中对齐" : "Center" },
+              { value: "right", label: preferences.uiLanguage === "zh" ? "右对齐" : "Right" },
+              { value: "justify", label: preferences.uiLanguage === "zh" ? "等宽对齐" : "Justify" },
+            ]}
           />
         </div>
         {preferences.readerSettings.font === "custom" && (
-          <div className="mt-4">
+          <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
             <Field
               label="CSS font-family"
               value={preferences.readerSettings.customFontFamily ?? ""}
@@ -1166,8 +1216,21 @@ export default function SettingsPage() {
                 setReaderSettings({ customFontFamily: value })
               }
             />
+            <a
+              href="https://fonts.google.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full border border-[#E8DED8] px-4 py-2 text-center font-sans text-sm font-black text-[#7D746D] hover:border-[#FBB929] hover:text-[#2F2B28]"
+            >
+              {preferences.uiLanguage === "zh" ? "查找字体名称" : "Find fonts"}
+            </a>
           </div>
         )}
+        <p className="mt-3 text-xs font-sans leading-5 text-gray-500 dark:text-gray-400">
+          {preferences.uiLanguage === "zh"
+            ? "自定义字体需要填写 CSS font-family 名称，例如从 Google Fonts 页面复制字体名。设备未安装或页面未加载的字体会自动回退到系统字体。"
+            : "For custom fonts, enter a CSS font-family name, such as one copied from Google Fonts. If the font is unavailable, Goose Book falls back to system fonts."}
+        </p>
       </section>
 
       <section className={`${tabSectionClass("narrative")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
@@ -1484,38 +1547,15 @@ export default function SettingsPage() {
           </div>
 
           <div className="grid gap-4">
-            <Field
-              label={
-                preferences.uiLanguage === "zh"
-                  ? "单次深度生成 Token 上限"
-                  : "Per deep-step token cap"
-              }
-              value={String(preferences.deepExploration.maxTokensPerRequest)}
-              onChange={(value) =>
-                setDeepExplorationPreferences({
-                  maxTokensPerRequest: Number(value) || 2200,
-                })
-              }
-              type="number"
-            />
-            <Field
-              label={
-                preferences.uiLanguage === "zh"
-                  ? "每日提醒阈值"
-                  : "Daily reminder threshold"
-              }
-              value={String(preferences.deepExploration.dailyTokenWarning)}
-              onChange={(value) =>
-                setDeepExplorationPreferences({
-                  dailyTokenWarning: Number(value) || 12000,
-                })
-              }
-              type="number"
-            />
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-300">
               {preferences.uiLanguage === "zh"
-                ? "Reader 会在进入 Gaggle / V-Formation 前展示预计 token，并支持继续、暂停与分章节 / 分支推进。"
-                : "Reader shows the estimated token cost before entering Gaggle or V-Formation, then lets you continue, pause, and deepen chapter by chapter or branch by branch."}
+                ? "深度探索用于 Gaggle 和 V-Formation 这类长篇阅读：系统会先生成目录或分支地图，再让你按章节、按分支继续。Token 上限和提醒阈值由 Goose Book 内部控制，普通用户不需要手动填写。"
+                : "Deep Exploration powers longer Gaggle and V-Formation reads. Goose Book creates an outline or branch map first, then lets you continue chapter by chapter or branch by branch. Token limits and warning thresholds are handled internally."}
+            </div>
+            <div className="rounded-xl border border-goose-200 bg-goose-50 p-4 text-sm font-sans text-goose-800 dark:border-goose-800/30 dark:bg-goose-900/20 dark:text-goose-200">
+              {preferences.uiLanguage === "zh"
+                ? "使用方式：在阅读器里切换到 Gaggle 或 V-Formation，先确认结构，再点击继续下一章或进入某个分支。"
+                : "How to use it: switch to Gaggle or V-Formation in the reader, review the structure, then continue the next chapter or enter a branch."}
             </div>
           </div>
         </div>
@@ -1538,24 +1578,24 @@ export default function SettingsPage() {
           <MetricCard
             label={t("settings.today")}
             primaryValue={tokenSummary.today.totalTokens.toLocaleString()}
-            secondaryValue={`$${tokenSummary.today.estimatedCost.toFixed(4)}`}
+            secondaryValue="tokens"
           />
           <MetricCard
             label={t("settings.thisMonth")}
             primaryValue={tokenSummary.month.totalTokens.toLocaleString()}
-            secondaryValue={`$${tokenSummary.month.estimatedCost.toFixed(4)}`}
+            secondaryValue="tokens"
           />
           <MetricCard
             label={t("settings.total")}
             primaryValue={tokenSummary.total.totalTokens.toLocaleString()}
-            secondaryValue={`$${tokenSummary.total.estimatedCost.toFixed(4)}`}
+            secondaryValue="tokens"
           />
           <MetricCard
             label={
               preferences.uiLanguage === "zh" ? "深度模式" : "Deep mode"
             }
             primaryValue={tokenSummary.deepMode.totalTokens.toLocaleString()}
-            secondaryValue={`$${tokenSummary.deepMode.estimatedCost.toFixed(4)}`}
+            secondaryValue="tokens"
           />
         </div>
       </section>
@@ -1564,17 +1604,14 @@ export default function SettingsPage() {
         <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
-              Export Pro
+              {preferences.uiLanguage === "zh" ? "合集导出" : "Collection export"}
             </h2>
             <p className="mt-2 max-w-2xl text-sm font-sans text-gray-500 dark:text-gray-400">
               {preferences.uiLanguage === "zh"
-                ? "把收藏、标签、学习路径或最近日记整理成长期可读的合集。EPUB 适合通用阅读器，Kindle 请选择 Kindle 友好 EPUB；原生 MOBI 仍保留给未来的服务端转换。"
-                : "Package favorites, tags, learning paths, or recent journal entries into long-form collections. EPUB works well for general readers, while Kindle-friendly EPUB is the current Kindle path. Native MOBI remains a future server-side conversion step."}
+                ? "把收藏、某个标签、学习路径或最近日记整理成一个文件。先选导出范围，再选格式，最后点击导出。"
+                : "Package favorites, a tag, a learning path, or recent journal entries into one file. Choose the scope, choose the format, then export."}
             </p>
           </div>
-          <span className="rounded-full bg-goose-50 px-3 py-1 text-xs font-sans font-semibold text-goose-700 dark:bg-goose-900/20 dark:text-goose-300">
-            v0.6.0
-          </span>
         </div>
 
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
@@ -1742,41 +1779,25 @@ export default function SettingsPage() {
               />
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => void handleBatchExport("markdown")}
-                disabled={isBatchExporting}
-                className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-              >
-                Markdown
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBatchExport("epub")}
-                disabled={isBatchExporting}
-                className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-              >
-                EPUB
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBatchExport("kindle-epub")}
-                disabled={isBatchExporting}
-                className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-              >
-                {preferences.uiLanguage === "zh"
-                  ? "Kindle 友好 EPUB"
-                  : "Kindle-friendly EPUB"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleBatchExport("pdf")}
-                disabled={isBatchExporting}
-                className="rounded-xl bg-goose-500 px-4 py-3 text-sm font-sans text-white transition-colors hover:bg-goose-600 disabled:opacity-50"
-              >
-                PDF
-              </button>
+            <button
+              type="button"
+              onClick={() => void handleBatchExport(batchExportFormat)}
+              disabled={isBatchExporting}
+              className="w-full rounded-xl bg-goose-500 px-4 py-3 text-sm font-sans font-black text-white transition-colors hover:bg-goose-600 disabled:opacity-50"
+            >
+              {isBatchExporting
+                ? preferences.uiLanguage === "zh"
+                  ? "导出中..."
+                  : "Exporting..."
+                : preferences.uiLanguage === "zh"
+                ? "按当前格式导出"
+                : "Export selected format"}
+            </button>
+
+            <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-300">
+              {preferences.uiLanguage === "zh"
+                ? "Markdown 适合二次编辑，EPUB 适合大多数阅读器，Kindle 友好 EPUB 适合导入 Kindle，PDF 适合打印和归档。"
+                : "Markdown is best for editing, EPUB works for most readers, Kindle-friendly EPUB is for Kindle import, and PDF is best for printing or archiving."}
             </div>
 
             {batchExportMessage && (
@@ -1989,94 +2010,6 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className={`${tabSectionClass("reading")} mb-10 grid gap-6 xl:grid-cols-2`}>
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
-              {t("settings.history")}
-            </h2>
-            <div className="flex items-center gap-2 text-sm font-sans text-gray-500 dark:text-gray-400">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={clearTokensAlongsideHistory}
-                  onChange={(event) =>
-                    setClearTokensAlongsideHistory(event.target.checked)
-                  }
-                />
-                {preferences.uiLanguage === "zh"
-                  ? "同时清空 Token 记录"
-                  : "Also clear token records"}
-              </label>
-              <button
-                type="button"
-                onClick={handleClearHistory}
-                className="rounded-lg border border-red-200 px-3 py-2 text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:text-red-300 dark:hover:bg-red-900/20"
-              >
-                {preferences.uiLanguage === "zh" ? "清空历史" : "Clear"}
-              </button>
-            </div>
-          </div>
-          <div className="space-y-3">
-            {historyItems.map((entry) => (
-              <a
-                key={entry.storyId}
-                href={`/reader?id=${entry.storyId}`}
-                className="block rounded-xl border border-gray-200 p-4 transition-colors hover:border-goose-200 dark:border-gray-700 dark:hover:border-goose-700"
-              >
-                <div className="font-semibold text-gray-800 dark:text-gray-100">
-                  {entry.title}
-                </div>
-                <div className="mt-1 text-xs font-sans text-gray-500 dark:text-gray-400">
-                  {new Date(entry.visitedAt).toLocaleDateString(
-                    preferences.uiLanguage === "zh" ? "zh-CN" : "en-US"
-                  )}
-                </div>
-              </a>
-            ))}
-          </div>
-          {history.length > visibleHistoryCount && (
-            <button
-              type="button"
-              onClick={() => setVisibleHistoryCount((count) => count + 20)}
-              className="mt-4 rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-            >
-              {preferences.uiLanguage === "zh" ? "加载更多" : "Load more"}
-            </button>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
-          <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
-            {t("settings.favorites")}
-          </h2>
-          <div className="space-y-3">
-            {favoriteItems.map((story) => (
-              <a
-                key={story.id}
-                href={`/reader?id=${story.id}`}
-                className="block rounded-xl border border-gray-200 p-4 transition-colors hover:border-goose-200 dark:border-gray-700 dark:hover:border-goose-700"
-              >
-                <div className="font-semibold text-gray-800 dark:text-gray-100">
-                  {story.title}
-                </div>
-                <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                  {story.topic}
-                </div>
-              </a>
-            ))}
-          </div>
-          {favorites.length > visibleFavoritesCount && (
-            <button
-              type="button"
-              onClick={() => setVisibleFavoritesCount((count) => count + 12)}
-              className="mt-4 rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-            >
-              {preferences.uiLanguage === "zh" ? "加载更多" : "Load more"}
-            </button>
-          )}
-        </div>
-      </section>
     </div>
   );
 }

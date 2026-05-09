@@ -39,6 +39,7 @@ export interface UserPreferences {
   theme: Theme;
   totalStoriesRead: number;
   totalTimeSpent: number;
+  dailyCuriosityAutoRefresh: boolean;
   deepExploration: DeepExplorationPreferences;
   readerSettings: ReaderSettings;
 }
