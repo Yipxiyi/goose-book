@@ -38,6 +38,7 @@
 - `src/app/manifest.ts` — PWA manifest 改为引用静态资产路径
 - `src/app/icon.tsx` / `src/app/apple-icon.tsx` / `src/app/icon-192/route.tsx` / `src/app/icon-512/route.tsx` / `src/lib/pwa/icon.tsx` — 移除旧动态图标生成入口
 - `public/sw.js` — 更新缓存名并预缓存新的 icon 文件，避免旧缓存继续服务旧图标
+- `cloudflare/pages/_routes.json` — 排除 icon 静态资产路径，让 Pages 直接返回 PNG 文件而不是交给 Worker
 
 #### Key Decisions
 
