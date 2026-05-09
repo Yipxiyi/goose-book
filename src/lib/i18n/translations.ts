@@ -4,6 +4,9 @@ type TranslationKey = string;
 type TranslationMap = Record<TranslationKey, string>;
 
 const zh: TranslationMap = {
+  // App
+  "app.title": "故思书 — 把好奇心变成故事",
+
   // Nav
   "nav.home": "首页",
   "nav.explore": "探索",
@@ -207,6 +210,9 @@ const zh: TranslationMap = {
 };
 
 const en: TranslationMap = {
+  // App
+  "app.title": "Goose Book — Turn curiosity into stories",
+
   // Nav
   "nav.home": "Home",
   "nav.explore": "Explore",

@@ -1,5 +1,5 @@
-const SHELL_CACHE = "goose-book-shell-v0.8.0";
-const RUNTIME_CACHE = "goose-book-runtime-v0.8.0";
+const SHELL_CACHE = "goose-book-shell-v0.8.0-icons";
+const RUNTIME_CACHE = "goose-book-runtime-v0.8.0-icons";
 const SHELL_ROUTES = [
   "/",
   "/explore",
@@ -7,6 +7,13 @@ const SHELL_ROUTES = [
   "/settings",
   "/offline",
   "/manifest.webmanifest",
+  "/favicon.ico",
+  "/favicon-16.png",
+  "/favicon-32.png",
+  "/favicon.png",
+  "/apple-icon.png",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -60,11 +67,13 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (
+    url.pathname.startsWith("/favicon") ||
     url.pathname.startsWith("/icon") ||
     url.pathname.startsWith("/apple-icon") ||
     url.pathname.endsWith(".css") ||
     url.pathname.endsWith(".js") ||
     url.pathname.endsWith(".woff2") ||
+    url.pathname.endsWith(".ico") ||
     url.pathname.endsWith(".png") ||
     url.pathname.endsWith(".svg")
   ) {

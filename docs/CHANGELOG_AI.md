@@ -25,6 +25,27 @@
 
 ---
 
+### 2026-05-09 - Favicon Compatibility And Tab Title
+
+#### Summary
+
+补齐传统 favicon 小尺寸资源，并让网页 Tab 标题按界面语言显示中文 `故思书` 或英文 `Goose Book`。
+
+#### Changed Files
+
+- `public/favicon-16.png` / `public/favicon-32.png` / `public/favicon.ico` — 新增小尺寸 favicon 静态资源
+- `src/app/layout.tsx` — 声明图标 metadata，并加入版本参数破除浏览器 favicon 缓存
+- `src/components/layout/ClientLayout.tsx` / `src/lib/i18n/translations.ts` — 按界面语言同步 `document.title`
+- `public/sw.js` — 预缓存新增图标资源
+
+#### Verification
+
+- 待执行：`npm run lint`
+- 待执行：`npm run build`
+
+---
+
+
 ### 2026-05-08 - v0.8.0 Library Reader Sync Upgrade
 
 #### Summary
