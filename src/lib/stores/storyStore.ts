@@ -18,6 +18,7 @@ import type {
 import {
   deleteBookmark,
   deleteStoryShelf,
+  deleteStory,
   getAllStories,
   getCuriosityJournal,
   getDailyCuriosities,
@@ -87,6 +88,7 @@ interface StoryState {
   saveLearningPathAction: (learningPath: LearningPath) => Promise<void>;
   saveShelfAction: (shelf: StoryShelf) => Promise<void>;
   deleteShelfAction: (shelfId: string) => Promise<void>;
+  deleteStoryAction: (storyId: string) => Promise<void>;
   submitTopicSuggestion: (
     topic: string,
     language: TopicSubmission["language"],
@@ -298,6 +300,33 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     await deleteStoryShelf(shelfId);
     set((state) => ({
       shelves: state.shelves.filter((entry) => entry.id !== shelfId),
+    }));
+  },
+
+  deleteStoryAction: async (storyId) => {
+    await deleteStory(storyId);
+    const updatedShelves = get().shelves.map((shelf) => ({
+      ...shelf,
+      storyIds: shelf.storyIds.filter((id) => id !== storyId),
+      updatedAt: shelf.storyIds.includes(storyId)
+        ? new Date().toISOString()
+        : shelf.updatedAt,
+    }));
+    await Promise.all(
+      updatedShelves
+        .filter((shelf) => get().shelves.some((entry) =>
+          entry.id === shelf.id && entry.storyIds.includes(storyId)
+        ))
+        .map((shelf) => saveStoryShelf(shelf))
+    );
+    set((state) => ({
+      stories: state.stories.filter((entry) => entry.id !== storyId),
+      favorites: state.favorites.filter((entry) => entry.id !== storyId),
+      currentStory:
+        state.currentStory?.id === storyId ? null : state.currentStory,
+      journal: state.journal.filter((entry) => entry.storyId !== storyId),
+      history: state.history.filter((entry) => entry.storyId !== storyId),
+      shelves: updatedShelves,
     }));
   },
 

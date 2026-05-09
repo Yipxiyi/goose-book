@@ -992,3 +992,27 @@
 - `rg -n "ReaderSessionLabel|formatSessionDuration|本次阅读|Session" src/app/reader/page.tsx`
 - `npm run lint`
 - `npm run build`
+
+---
+
+### 2026-05-09 - Library Assignment And Daily Refresh
+
+#### Summary
+
+继续优化探索页和书柜页：故事详情页增加删除图书按钮，并在“所属书架”区域提供选择书架弹框；书柜页增加返回探索入口，故事卡片下方的加入书架控件从原生下拉改为统一圆角弹层样式。首页今日好奇的主动推荐改为每天第一次进入首页时异步刷新一次；当天已刷新后再次进入复用首次刷新结果，只有用户点击“换一组”才会再次生成。
+
+#### Changed Files
+
+- `src/app/explore/page.tsx` — 增加故事删除、详情页加入书架弹框，并同步 story / shelf 归属
+- `src/app/library/page.tsx` — 增加返回探索按钮，重做故事卡片加入书架控件，并同步归属字段
+- `src/components/library/ShelfCard.tsx` — 将旧式原生书架下拉替换为品牌化弹层按钮
+- `src/app/page.tsx` — 今日好奇主动推荐按日期去重，优先复用当天已刷新推荐
+- `src/app/settings/page.tsx` — 同步首页主动推荐设置说明为“每天首次进入异步刷新”
+- `src/lib/stores/storyStore.ts` / `src/lib/storage/indexeddb.ts` — 增加删除故事 action，并清理历史、日记、书签、阅读进度和书架引用
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`
+- Playwright local smoke: settings copy, explore shelf dialog, delete-book button, library back-to-explore button

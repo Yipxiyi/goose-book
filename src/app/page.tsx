@@ -74,6 +74,21 @@ export default function HomePage() {
     preferences.uiLanguage
   );
   const todayKey = new Date().toISOString().slice(0, 10);
+  const dailyBaseId = `${todayKey}:${storyLanguage}`;
+  const todayDailyEntries = useMemo(
+    () =>
+      dailyCuriosities
+        .filter(
+          (entry) => entry.date === todayKey && entry.language === storyLanguage
+        )
+        .sort((left, right) => right.generatedAt.localeCompare(left.generatedAt)),
+    [dailyCuriosities, storyLanguage, todayKey]
+  );
+  const refreshedDaily = todayDailyEntries.find(
+    (entry) => entry.id !== dailyBaseId
+  );
+  const baseDaily = todayDailyEntries.find((entry) => entry.id === dailyBaseId);
+  const hasRefreshedDailyToday = Boolean(refreshedDaily);
 
   const todaysDaily = useMemo(() => {
     if (dailyRefreshSalt) {
@@ -86,11 +101,9 @@ export default function HomePage() {
       });
     }
 
-    const existing = dailyCuriosities.find(
-      (entry) => entry.date === todayKey && entry.language === storyLanguage
-    );
     return (
-      existing ??
+      refreshedDaily ??
+      baseDaily ??
       buildDailyCuriosity({
         journal,
         language: storyLanguage,
@@ -99,12 +112,12 @@ export default function HomePage() {
       })
     );
   }, [
-    dailyCuriosities,
+    baseDaily,
     dailyRefreshSalt,
+    refreshedDaily,
     journal,
     storyLanguage,
     stories,
-    todayKey,
     topicSubmissions,
   ]);
   const todaysDriftState = dailyDriftState.find(
@@ -115,7 +128,8 @@ export default function HomePage() {
     if (
       !preferences.dailyCuriosityAutoRefresh ||
       !isHomeDataLoaded ||
-      !llmConfig?.apiKey
+      !llmConfig?.apiKey ||
+      hasRefreshedDailyToday
     ) {
       return;
     }
@@ -156,6 +170,7 @@ export default function HomePage() {
     isHomeDataLoaded,
     journal,
     llmConfig,
+    hasRefreshedDailyToday,
     preferences.dailyCuriosityAutoRefresh,
     preferences.uiLanguage,
     saveDailyCuriosityAction,

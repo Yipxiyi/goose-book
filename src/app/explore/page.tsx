@@ -60,6 +60,8 @@ export default function ExplorePage() {
     loadShelves,
     shelves,
     updateStory,
+    saveShelfAction,
+    deleteStoryAction,
     setCurrentStory,
     recordVisit,
   } = useStoryStore();
@@ -90,6 +92,7 @@ export default function ExplorePage() {
   const [editColorA, setEditColorA] = useState("#FBB929");
   const [editColorB, setEditColorB] = useState("#6BAA75");
   const [editIcon, setEditIcon] = useState<StoryCoverIcon>("book");
+  const [shelfDialogStory, setShelfDialogStory] = useState<Story | null>(null);
 
   const lang = preferences.uiLanguage;
   const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
@@ -137,6 +140,21 @@ export default function ExplorePage() {
         selectedStory.shelfIds?.includes(shelf.id)
     );
   }, [selectedStory, userShelves]);
+  const shelfDialogJoinedShelfIds = useMemo(() => {
+    if (!shelfDialogStory) {
+      return new Set<string>();
+    }
+
+    return new Set(
+      userShelves
+        .filter(
+          (shelf) =>
+            shelf.storyIds.includes(shelfDialogStory.id) ||
+            shelfDialogStory.shelfIds?.includes(shelf.id)
+        )
+        .map((shelf) => shelf.id)
+    );
+  }, [shelfDialogStory, userShelves]);
 
   // Auto-focus input
   useEffect(() => {
@@ -392,6 +410,48 @@ export default function ExplorePage() {
     setEditingStory(null);
   };
 
+  const handleAddStoryToShelf = async (story: Story, shelfId: string) => {
+    const shelf = userShelves.find((item) => item.id === shelfId);
+    if (!shelf) {
+      return;
+    }
+
+    const now = new Date().toISOString();
+    await saveShelfAction({
+      ...shelf,
+      storyIds: Array.from(new Set([...shelf.storyIds, story.id])),
+      updatedAt: now,
+    });
+    await updateStory({
+      ...story,
+      shelfIds: Array.from(new Set([...(story.shelfIds ?? []), shelfId])),
+      updatedAt: now,
+    });
+    setShelfDialogStory(null);
+  };
+
+  const handleDeleteStory = async (story: Story) => {
+    const confirmed = window.confirm(
+      lang === "zh"
+        ? `确定要删除《${story.title}》吗？这个操作不会删除你的自定义书架。`
+        : `Delete "${story.title}"? Your custom shelves will remain.`
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    await deleteStoryAction(story.id);
+    if (selectedSectionId === story.id) {
+      setSelectedSectionId("new-story");
+    }
+    if (editingStory?.id === story.id) {
+      setEditingStory(null);
+    }
+    if (shelfDialogStory?.id === story.id) {
+      setShelfDialogStory(null);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
@@ -567,18 +627,29 @@ export default function ExplorePage() {
                             }`
                       }
                     />
-                    <StoryDetailMetric
-                      label={lang === "zh" ? "所属书架" : "Shelves"}
-                      value={
-                        selectedStoryShelves.length > 0
-                          ? selectedStoryShelves
-                              .map((shelf) => shelf.title)
-                              .join("、")
-                          : lang === "zh"
-                          ? "未加入书架"
-                          : "Not on a shelf"
-                      }
-                    />
+                    <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-900">
+                      <div className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D] dark:text-gray-400">
+                        {lang === "zh" ? "所属书架" : "Shelves"}
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <div className="line-clamp-2 min-w-0 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                          {selectedStoryShelves.length > 0
+                            ? selectedStoryShelves
+                                .map((shelf) => shelf.title)
+                                .join("、")
+                            : lang === "zh"
+                            ? "未加入书架"
+                            : "Not on a shelf"}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShelfDialogStory(selectedStory)}
+                          className="shrink-0 rounded-full border border-[#FBB929]/70 bg-white px-3 py-1 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:bg-[#FFF5D6] dark:border-[#FBB929]/50 dark:bg-gray-800 dark:text-gray-100"
+                        >
+                          {lang === "zh" ? "选择" : "Choose"}
+                        </button>
+                      </div>
+                    </div>
                   </div>
                   <div className="mt-5 flex flex-wrap gap-3">
                     <button
@@ -596,6 +667,13 @@ export default function ExplorePage() {
                       className="rounded-2xl border border-[#E8DED8] bg-white px-5 py-3 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
                     >
                       {lang === "zh" ? "编辑图书" : "Edit Book"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteStory(selectedStory)}
+                      className="rounded-2xl border border-red-200 bg-white px-5 py-3 font-sans text-sm font-black text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/50 dark:bg-gray-900 dark:text-red-300 dark:hover:bg-red-950/30"
+                    >
+                      {lang === "zh" ? "删除图书" : "Delete Book"}
                     </button>
                   </div>
                 </div>
@@ -930,6 +1008,72 @@ export default function ExplorePage() {
               >
                 {lang === "zh" ? "保存" : "Save"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {shelfDialogStory && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2B28]/45 px-4 py-8 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-[2rem] border border-[#E8DED8] bg-white p-6 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
+                  {lang === "zh" ? "选择书架" : "Choose Shelf"}
+                </div>
+                <h2 className="mt-2 font-sans text-2xl font-black text-[#2F2B28] dark:text-gray-100">
+                  {shelfDialogStory.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShelfDialogStory(null)}
+                className="rounded-full border border-[#E8DED8] px-3 py-1.5 font-sans text-sm font-black text-[#7D746D] hover:border-[#FBB929] dark:border-gray-700 dark:text-gray-300"
+              >
+                {lang === "zh" ? "关闭" : "Close"}
+              </button>
+            </div>
+
+            <div className="mt-5 grid gap-3">
+              {userShelves.length > 0 ? (
+                userShelves.map((shelf) => {
+                  const joined = shelfDialogJoinedShelfIds.has(shelf.id);
+                  return (
+                    <button
+                      key={shelf.id}
+                      type="button"
+                      onClick={() =>
+                        joined
+                          ? undefined
+                          : void handleAddStoryToShelf(shelfDialogStory, shelf.id)
+                      }
+                      disabled={joined}
+                      className={`rounded-2xl border p-4 text-left font-sans transition-all ${
+                        joined
+                          ? "border-[#FBB929] bg-[#FFF5D6] text-[#2F2B28]"
+                          : "border-[#E8DED8] bg-[#F6F1EE] text-[#2F2B28] hover:-translate-y-0.5 hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                      }`}
+                    >
+                      <span className="block font-black">{shelf.title}</span>
+                      <span className="mt-1 block text-xs font-bold text-[#7D746D] dark:text-gray-400">
+                        {joined
+                          ? lang === "zh"
+                            ? "已加入"
+                            : "Already added"
+                          : lang === "zh"
+                          ? "加入这个书架"
+                          : "Add to this shelf"}
+                      </span>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="rounded-2xl border border-dashed border-[#E8DED8] bg-[#F6F1EE] p-5 text-sm font-sans font-bold text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                  {lang === "zh"
+                    ? "还没有自定义书架。先到书柜里创建一个书架。"
+                    : "No custom shelves yet. Create one in Library first."}
+                </div>
+              )}
             </div>
           </div>
         </div>

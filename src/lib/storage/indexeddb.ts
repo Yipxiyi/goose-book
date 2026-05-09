@@ -515,17 +515,20 @@ export async function deleteStoryShelf(id: string): Promise<void> {
 }
 
 export async function deleteStory(id: string): Promise<void> {
-  const mode = await getStorageMode();
-  if (mode === "indexeddb") {
-    const db = await getDB();
-    await db.delete("stories", id);
-    return;
-  }
-
   const data = await readAllData();
   await writeAllData({
     ...data,
     stories: data.stories.filter((story) => story.id !== id),
+    history: data.history.filter((entry) => entry.storyId !== id),
+    journal: data.journal.filter((entry) => entry.storyId !== id),
+    bookmarks: data.bookmarks.filter((entry) => entry.storyId !== id),
+    readingProgress: data.readingProgress.filter(
+      (entry) => entry.storyId !== id
+    ),
+    shelves: data.shelves.map((shelf) => ({
+      ...shelf,
+      storyIds: shelf.storyIds.filter((storyId) => storyId !== id),
+    })),
   });
 }
 

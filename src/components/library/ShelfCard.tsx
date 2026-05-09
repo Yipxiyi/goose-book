@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import type { Story, StoryShelf } from "@/types";
 import { StoryCover } from "@/components/story/StoryCover";
@@ -124,27 +125,36 @@ function ShelfPicker({
   lang: "zh" | "en";
   onPinStoryToShelf: (storyId: string, shelfId: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const availableShelves = shelves.filter((item) => item.id !== currentShelfId);
+
   return (
-    <select
-      value=""
-      onChange={(event) => {
-        if (event.target.value) {
-          onPinStoryToShelf(storyId, event.target.value);
-          event.target.value = "";
-        }
-      }}
-      className="mt-2 w-full rounded-xl border border-[#E8DED8] bg-white px-2 py-1 text-xs font-sans font-bold text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
-    >
-      <option value="">
-        {lang === "zh" ? "加入其他书架" : "Pin to shelf"}
-      </option>
-      {shelves
-        .filter((item) => item.id !== currentShelfId)
-        .map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.title}
-          </option>
-        ))}
-    </select>
+    <div className="relative mt-2">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        className="flex w-full items-center justify-between rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-2 py-1.5 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+      >
+        <span>{lang === "zh" ? "加入其他书架" : "Pin to shelf"}</span>
+        <span className="text-[#E89B00]">⌄</span>
+      </button>
+      {open && (
+        <div className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-20 overflow-hidden rounded-2xl border border-[#E8DED8] bg-white p-1 shadow-[0_18px_38px_rgba(47,43,40,0.14)] dark:border-gray-700 dark:bg-gray-900">
+          {availableShelves.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                onPinStoryToShelf(storyId, item.id);
+                setOpen(false);
+              }}
+              className="block w-full rounded-xl px-3 py-2 text-left font-sans text-xs font-black text-[#2F2B28] transition-colors hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+            >
+              {item.title}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

@@ -1172,8 +1172,8 @@ export default function SettingsPage() {
           </h2>
           <p className="mt-2 text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-400">
             {preferences.uiLanguage === "zh"
-              ? "控制首页“今日好奇”是否在每次进入时主动调用 AI 生成新内容。"
-              : "Control whether Daily Curiosity calls AI for fresh ideas whenever the home page opens."}
+              ? "控制首页“今日好奇”是否每天第一次进入时在后台调用 AI 生成新内容。"
+              : "Control whether Daily Curiosity calls AI in the background on the first home-page visit each day."}
           </p>
         </div>
         <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/40">
@@ -1194,8 +1194,8 @@ export default function SettingsPage() {
               </span>
               <span className="mt-1 block font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
                 {preferences.uiLanguage === "zh"
-                  ? "关闭后首页会保持当天固定推荐；开启后，每次进入首页都会使用已配置的 API Key，根据日期、节庆、季节和最近兴趣生成 3 条新推荐，会额外消耗 Token。"
-                  : "When off, the home page keeps the stable daily trio. When on, each home-page visit uses your configured API key to generate 3 fresh ideas from the date, seasonal cues, holidays, and recent interests, which spends additional tokens."}
+                  ? "关闭后首页会保持当天固定推荐；开启后，每天第一次进入首页会异步使用已配置的 API Key，根据日期、节庆、季节和最近兴趣生成 3 条新推荐。当日再次进入会复用这组结果，除非你点击“换一组”，因此只在刷新时消耗 Token。"
+                  : "When off, the home page keeps the stable daily trio. When on, the first home-page visit each day asynchronously uses your configured API key to generate 3 ideas from the date, seasonal cues, holidays, and recent interests. Later visits reuse that result unless you click Swap, so tokens are only spent on refresh."}
               </span>
             </span>
           </label>
