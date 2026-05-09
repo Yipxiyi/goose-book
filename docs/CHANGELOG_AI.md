@@ -25,6 +25,38 @@
 
 ---
 
+### 2026-05-10 - v0.9.3 Official Sync Production Fix
+
+#### Summary
+
+定位并修复生产环境 `/profile` 仍提示“本地预览未连接官方云同步”的问题：根因是 Cloudflare Pages production/preview 构建环境没有配置 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`，客户端构建时将官方同步配置编译为空。已在 Cloudflare Pages 项目中补齐环境变量，并在代码内增加官方 Supabase publishable 配置兜底，避免直接本地打包部署时再次生成不可登录的生产包。
+
+#### Changed Files
+
+- `src/lib/config/hostedSync.ts` — 新增官方云同步配置入口，支持部署环境变量覆盖和官方 publishable fallback
+- `src/components/sync/CloudSyncPanel.tsx` — 改为复用集中配置，并将未配置提示改为通用可用性提示
+- `tests/unit/hostedSyncConfig.test.ts` — 覆盖无环境变量时使用官方服务、环境变量存在时优先使用部署配置
+- `.gitignore` — 忽略 TypeScript incremental build artifact
+- `package.json` / `package-lock.json` — 版本升级到 `0.9.3`
+
+#### Key Decisions
+
+- Supabase publishable key 是浏览器公开配置，不是 service role secret；数据安全边界继续依赖 Supabase Auth 与 RLS。
+- Cloudflare Pages 环境变量仍保留为主路径，代码内官方配置作为部署兜底，避免静态客户端构建期空值导致线上登录入口不可用。
+
+#### Verification
+
+- Cloudflare API 检查：`goose-book` Pages production/preview 环境均已配置 `NEXT_PUBLIC_SUPABASE_URL` 与 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `npm run test -- tests/unit/hostedSyncConfig.test.ts`
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+- Browser 本地验证：`/profile` 不再出现“当前本地预览未连接官方云同步”，显示“已配置”与邮箱登录云同步入口；切换到云同步后邮箱输入框和发送按钮可用
+
+---
+
 ### 2026-05-09 - Typography Spec Alignment Follow-up
 
 #### Summary

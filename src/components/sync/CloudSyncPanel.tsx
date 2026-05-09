@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
+import { getHostedSyncConfig } from "@/lib/config/hostedSync";
 import {
   getSyncSession,
   mergeAndUploadSnapshot,
@@ -19,7 +20,7 @@ import {
 } from "@/lib/storage/localstorage";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
-import type { SyncProviderConfig, SyncRuntimeSnapshot } from "@/types";
+import type { SyncRuntimeSnapshot } from "@/types";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -29,14 +30,7 @@ interface BeforeInstallPromptEvent extends Event {
   }>;
 }
 
-const HOSTED_SYNC_CONFIG: SyncProviderConfig = {
-  projectUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
-  publishableKey:
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-    "",
-  tableName: "user_snapshots",
-};
+const HOSTED_SYNC_CONFIG = getHostedSyncConfig();
 
 export function CloudSyncPanel() {
   const {
@@ -647,13 +641,13 @@ export function CloudSyncPanel() {
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 font-sans text-sm leading-6 text-amber-800 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
               <div className="font-black">
                 {preferences.uiLanguage === "zh"
-                  ? "当前本地预览未连接官方云同步。"
-                  : "This local preview is not connected to official cloud sync."}
+                  ? "官方云同步暂不可用。"
+                  : "Official cloud sync is temporarily unavailable."}
               </div>
               <div className="mt-1">
                 {preferences.uiLanguage === "zh"
-                  ? "需要在部署环境提供 Supabase URL 和 publishable key 后，邮箱登录邮件才可以发送；现在你仍可以继续使用本地数据。"
-                  : "Sign-in emails can only be sent after the deployment provides the Supabase URL and publishable key. Your local data still works on this device."}
+                  ? "请稍后再尝试邮箱登录；现在你仍可以继续使用本地数据。"
+                  : "Try email sign-in again later. Your local data still works on this device."}
               </div>
             </div>
           )}

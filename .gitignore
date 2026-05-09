@@ -12,6 +12,7 @@ out/
 # Local caches
 .npm-cache/
 .pnpm-store/
+tsconfig.tsbuildinfo
 
 # Tool state
 .wrangler/
