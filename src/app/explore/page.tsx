@@ -4,10 +4,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
 import { StoryBookCard } from "@/components/story/StoryBookCard";
-import {
-  STORY_COVER_ICON_LABELS,
-  STORY_COVER_ICONS,
-} from "@/components/story/StoryCover";
+import { StoryCoverIconPicker } from "@/components/story/StoryCoverIconPicker";
 import { resolveStoryLanguage } from "@/constants";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
@@ -902,24 +899,18 @@ export default function ExplorePage() {
                   </div>
                 </div>
 
-                <label className="block">
-                  <span className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                <div>
+                  <div className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
                     {lang === "zh" ? "封面 Icon" : "Cover Icon"}
-                  </span>
-                  <select
-                    value={editIcon}
-                    onChange={(event) =>
-                      setEditIcon(event.target.value as StoryCoverIcon)
-                    }
-                    className="mt-2 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-                  >
-                    {STORY_COVER_ICONS.map((icon) => (
-                      <option key={icon} value={icon}>
-                        {STORY_COVER_ICON_LABELS[icon][lang]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                  </div>
+                  <div className="mt-2 max-h-48 overflow-y-auto rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
+                    <StoryCoverIconPicker
+                      value={editIcon}
+                      onChange={setEditIcon}
+                      lang={lang}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 

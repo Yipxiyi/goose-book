@@ -933,3 +933,24 @@
 - `npm run lint`
 - `npm run build`
 - 本地浏览器验收：确认顶部导航旧文案消失，探索页显示书柜入口；当前本地浏览器数据为空，详情卡编辑流需在有故事数据时继续手动点验
+
+---
+
+### 2026-05-09 - Cover Icon Picker Polish
+
+#### Summary
+
+按反馈继续优化图书封面编辑体验：封面上的主题 Icon 去掉圆形边框和底座，直接融合在双色渐变封面中；编辑弹框中的封面 Icon 从文字下拉改为专门的图标网格 Picker，只显示图标本体，并扩展为更丰富的主题图标集合。
+
+#### Changed Files
+
+- `src/components/story/StoryCover.tsx` — 去掉封面 Icon 圆形边框，扩展封面 Icon 映射
+- `src/components/story/StoryCoverIconPicker.tsx` — 新增只展示图标的封面 Icon Picker
+- `src/app/explore/page.tsx` — 图书编辑弹框改用 Icon Picker
+- `src/lib/services/coverGenerator.ts` / `src/types/story.ts` — 扩展封面 Icon 类型与主题关键词匹配
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`
