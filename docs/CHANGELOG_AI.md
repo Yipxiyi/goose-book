@@ -25,6 +25,59 @@
 
 ---
 
+### 2026-05-09 - Language-Aware Browser Tab Title
+
+#### Summary
+
+让网页 Tab 标题跟随界面语言偏好变化：中文显示 `故思书 — 把好奇心变成故事`，英文显示 `Goose Book — Turn curiosity into stories`。
+
+#### Changed Files
+
+- `src/lib/i18n/translations.ts` — 新增双语 App 标题文案
+- `src/components/layout/ClientLayout.tsx` — 在偏好加载后同步 `document.title`
+- `src/app/layout.tsx` — 将默认中文静态标题同步为 `故思书`
+
+#### Key Decisions
+
+- 复用现有 `preferences.uiLanguage` 与 i18n 字典，不新增页面级标题状态或额外依赖。
+- 保留静态 metadata 作为首屏默认标题，客户端加载偏好后再同步真实语言标题。
+
+#### Verification
+
+- `npm run lint`
+- `npm run build`
+- 本地浏览器验证：`/settings` 切换界面语言时，Tab 标题在中文与英文之间即时更新
+
+---
+
+### 2026-05-09 - Favicon Compatibility Icons
+
+#### Summary
+
+补齐网页端传统 favicon 小尺寸静态资源，提升浏览器标签页、旧式 favicon 探测和第三方服务抓取的兼容性。
+
+#### Changed Files
+
+- `public/favicon-16.png` — 新增 16x16 PNG favicon
+- `public/favicon-32.png` — 新增 32x32 PNG favicon
+- `public/favicon.ico` — 新增包含 16x16 与 32x32 的 ICO favicon
+- `src/app/layout.tsx` — 在 Next metadata 中声明 ICO、16x16 与 32x32 图标
+- `public/sw.js` — 将新 favicon 加入 PWA 预缓存并更新图标缓存版本
+
+#### Key Decisions
+
+- 沿用现有 `public/favicon.png` 作为唯一源图，避免引入平行品牌资产。
+- 保留 1024x1024、192x192、512x512 和 Apple icon 的既有地址，新增小尺寸地址只做兼容补强。
+
+#### Verification
+
+- `file public/favicon-16.png public/favicon-32.png public/favicon.ico`
+- `npm run lint`
+- `npm run build`
+- `npm run cf:pages:bundle`
+
+---
+
 ### 2026-05-09 - Journey, Settings, Footer, And Sync Polish
 
 #### Summary

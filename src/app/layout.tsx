@@ -5,13 +5,28 @@ import { APP_SITE_URL } from "@/constants";
 
 export const metadata: Metadata = {
   applicationName: "Goose Book",
-  title: "Goose Book — 把好奇心变成故事",
+  title: "故思书 — 把好奇心变成故事",
   description:
     "输入任何好奇的问题，Goose Book 将其转化为引人入胜的故事。支持从 10 秒速览到 2 小时深度探索的五级分层阅读体验。",
   manifest: "/manifest.webmanifest",
   metadataBase: new URL(APP_SITE_URL),
   icons: {
     icon: [
+      {
+        url: "/favicon.ico",
+        sizes: "16x16 32x32",
+        type: "image/x-icon",
+      },
+      {
+        url: "/favicon-32.png",
+        sizes: "32x32",
+        type: "image/png",
+      },
+      {
+        url: "/favicon-16.png",
+        sizes: "16x16",
+        type: "image/png",
+      },
       {
         url: "/favicon.png",
         sizes: "1024x1024",
@@ -26,6 +41,11 @@ export const metadata: Metadata = {
         url: "/icons/icon-512.png",
         sizes: "512x512",
         type: "image/png",
+      },
+    ],
+    shortcut: [
+      {
+        url: "/favicon.ico",
       },
     ],
     apple: [

@@ -21,8 +21,9 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isLoaded) {
       document.documentElement.lang = preferences.uiLanguage;
+      document.title = t("app.title");
     }
-  }, [isLoaded, preferences.uiLanguage]);
+  }, [isLoaded, preferences.uiLanguage, t]);
 
   useEffect(() => {
     if (
