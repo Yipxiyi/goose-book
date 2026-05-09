@@ -1,5 +1,15 @@
 {
   "version": 1,
   "include": ["/*"],
-  "exclude": ["/_next/static/*", "/fonts/*", "/favicon.ico"]
+  "exclude": [
+    "/_next/static/*",
+    "/fonts/*",
+    "/brand/*",
+    "/icons/*",
+    "/apple-icon.png",
+    "/favicon.ico",
+    "/favicon-16.png",
+    "/favicon-32.png",
+    "/favicon.png"
+  ]
 }
