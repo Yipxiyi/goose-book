@@ -4,6 +4,10 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
 import { StoryBookCard } from "@/components/story/StoryBookCard";
+import {
+  STORY_COVER_ICON_LABELS,
+  STORY_COVER_ICONS,
+} from "@/components/story/StoryCover";
 import { resolveStoryLanguage } from "@/constants";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
@@ -12,9 +16,14 @@ import {
   StoryEngine,
   inferTopicTags,
 } from "@/lib/services";
+import { generateStoryCover } from "@/lib/services/coverGenerator";
 import { LAYERS } from "@/constants";
+import type { Story, StoryCoverIcon } from "@/types";
 
 type LayerSelection = "auto" | number;
+
+const RECENT_STORIES_PAGE_SIZE = 5;
+const SHELVES_PAGE_SIZE = 4;
 
 const INSPIRATION_ZH = [
   "为什么天是蓝的？",
@@ -51,6 +60,9 @@ export default function ExplorePage() {
     error,
     addStory,
     loadStories,
+    loadShelves,
+    shelves,
+    updateStory,
     setCurrentStory,
     recordVisit,
   } = useStoryStore();
@@ -74,25 +86,78 @@ export default function ExplorePage() {
   const [selectedLayer, setSelectedLayer] = useState<LayerSelection>("auto");
   const [selectedSectionId, setSelectedSectionId] = useState("new-story");
   const [isOffline, setIsOffline] = useState(false);
+  const [recentStoriesPage, setRecentStoriesPage] = useState(1);
+  const [shelvesPage, setShelvesPage] = useState(1);
+  const [editingStory, setEditingStory] = useState<Story | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editColorA, setEditColorA] = useState("#FBB929");
+  const [editColorB, setEditColorB] = useState("#6BAA75");
+  const [editIcon, setEditIcon] = useState<StoryCoverIcon>("book");
 
   const lang = preferences.uiLanguage;
   const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
   const isUrlInput = /^https?:\/\//i.test(topic.trim());
-  const recentStories = useMemo(() => stories.slice(0, 8), [stories]);
+  const recentStoriesTotalPages = Math.max(
+    1,
+    Math.ceil(stories.length / RECENT_STORIES_PAGE_SIZE)
+  );
+  const recentStories = useMemo(
+    () =>
+      stories.slice(
+        (recentStoriesPage - 1) * RECENT_STORIES_PAGE_SIZE,
+        recentStoriesPage * RECENT_STORIES_PAGE_SIZE
+      ),
+    [recentStoriesPage, stories]
+  );
+  const userShelves = useMemo(
+    () => shelves.filter((shelf) => shelf.generatedBy === "user"),
+    [shelves]
+  );
+  const shelvesTotalPages = Math.max(
+    1,
+    Math.ceil(userShelves.length / SHELVES_PAGE_SIZE)
+  );
+  const paginatedShelves = useMemo(
+    () =>
+      userShelves.slice(
+        (shelvesPage - 1) * SHELVES_PAGE_SIZE,
+        shelvesPage * SHELVES_PAGE_SIZE
+      ),
+    [shelvesPage, userShelves]
+  );
   const selectedStory = useMemo(
     () => stories.find((story) => story.id === selectedSectionId) ?? null,
     [selectedSectionId, stories]
   );
+  const selectedStoryShelves = useMemo(() => {
+    if (!selectedStory) {
+      return [];
+    }
+
+    return userShelves.filter(
+      (shelf) =>
+        shelf.storyIds.includes(selectedStory.id) ||
+        selectedStory.shelfIds?.includes(shelf.id)
+    );
+  }, [selectedStory, userShelves]);
 
   // Auto-focus input
   useEffect(() => {
     inputRef.current?.focus();
-    void loadStories();
+    void Promise.all([loadStories(), loadShelves()]);
     return () => {
       // Clean up generating state on unmount
       setGenerating(false, "");
     };
-  }, [loadStories, preferences.preferredDepth, setGenerating]);
+  }, [loadShelves, loadStories, preferences.preferredDepth, setGenerating]);
+
+  useEffect(() => {
+    setRecentStoriesPage((page) => Math.min(page, recentStoriesTotalPages));
+  }, [recentStoriesTotalPages]);
+
+  useEffect(() => {
+    setShelvesPage((page) => Math.min(page, shelvesTotalPages));
+  }, [shelvesTotalPages]);
 
   // Handle topic from URL
   useEffect(() => {
@@ -302,6 +367,34 @@ export default function ExplorePage() {
     }
   };
 
+  const handleOpenStoryEditor = (story: Story) => {
+    const cover = story.cover ?? generateStoryCover(story);
+    setEditingStory(story);
+    setEditTitle(story.title);
+    setEditColorA(cover.palette[0] ?? "#FBB929");
+    setEditColorB(cover.palette[1] ?? "#6BAA75");
+    setEditIcon(cover.icon);
+  };
+
+  const handleSaveStoryDetails = async () => {
+    if (!editingStory || !editTitle.trim()) {
+      return;
+    }
+
+    const cover = editingStory.cover ?? generateStoryCover(editingStory);
+    await updateStory({
+      ...editingStory,
+      title: editTitle.trim(),
+      cover: {
+        ...cover,
+        palette: [editColorA, editColorB],
+        icon: editIcon,
+      },
+      updatedAt: new Date().toISOString(),
+    });
+    setEditingStory(null);
+  };
+
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
       {/* Header */}
@@ -336,6 +429,55 @@ export default function ExplorePage() {
           </div>
 
           <div className="hidden text-xs font-sans font-bold uppercase tracking-wider text-[#7D746D] lg:mb-3 lg:block">
+            {lang === "zh" ? "书柜" : "Library"}
+          </div>
+          <div className="mb-5 grid gap-3">
+            {paginatedShelves.length > 0 ? (
+              paginatedShelves.map((shelf) => (
+                <button
+                  key={shelf.id}
+                  type="button"
+                  onClick={() => router.push(`/library?shelf=${shelf.id}`)}
+                  className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-3 text-left transition-all hover:-translate-y-0.5 hover:border-[#FBB929]/70 hover:shadow-[0_12px_26px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-800"
+                >
+                  <span className="block truncate font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {shelf.title}
+                  </span>
+                  <span className="mt-1 block text-xs font-sans font-medium text-[#7D746D] dark:text-gray-400">
+                    {shelf.storyIds.length}{" "}
+                    {lang === "zh" ? "本故事" : "stories"}
+                  </span>
+                </button>
+              ))
+            ) : (
+              <button
+                type="button"
+                onClick={() => router.push("/library")}
+                className="rounded-[1.35rem] border border-dashed border-[#E8DED8] bg-white p-3 text-left font-sans text-sm font-semibold text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+              >
+                {lang === "zh"
+                  ? "还没有自定义书架，去创建一个"
+                  : "No custom shelves yet. Create one"}
+              </button>
+            )}
+            {userShelves.length > SHELVES_PAGE_SIZE && (
+              <PaginationControls
+                lang={lang}
+                page={shelvesPage}
+                totalPages={shelvesTotalPages}
+                onPrevious={() =>
+                  setShelvesPage((page) => Math.max(1, page - 1))
+                }
+                onNext={() =>
+                  setShelvesPage((page) =>
+                    Math.min(shelvesTotalPages, page + 1)
+                  )
+                }
+              />
+            )}
+          </div>
+
+          <div className="hidden text-xs font-sans font-bold uppercase tracking-wider text-[#7D746D] lg:mb-3 lg:block">
             {lang === "zh" ? "最近生成" : "Recent Stories"}
           </div>
           <div className="grid gap-3">
@@ -354,6 +496,21 @@ export default function ExplorePage() {
                 }%`}
               />
             ))}
+            {stories.length > RECENT_STORIES_PAGE_SIZE && (
+              <PaginationControls
+                lang={lang}
+                page={recentStoriesPage}
+                totalPages={recentStoriesTotalPages}
+                onPrevious={() =>
+                  setRecentStoriesPage((page) => Math.max(1, page - 1))
+                }
+                onNext={() =>
+                  setRecentStoriesPage((page) =>
+                    Math.min(recentStoriesTotalPages, page + 1)
+                  )
+                }
+              />
+            )}
           </div>
         </aside>
 
@@ -378,13 +535,72 @@ export default function ExplorePage() {
                       {Math.round((selectedStory.readProgress ?? 0) * 100)}%
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => router.push(`/reader?id=${selectedStory.id}`)}
-                    className="mt-5 rounded-2xl bg-[#FBB929] px-5 py-3 font-sans text-sm font-black text-[#2F2B28] shadow-[0_10px_22px_rgba(232,155,0,0.2)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00] active:translate-y-0"
-                  >
-                    {lang === "zh" ? "进入阅读器" : "Open Reader"}
-                  </button>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <StoryDetailMetric
+                      label={lang === "zh" ? "生成时间" : "Generated"}
+                      value={new Date(selectedStory.createdAt).toLocaleString(
+                        lang === "zh" ? "zh-CN" : "en-US",
+                        {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        }
+                      )}
+                    />
+                    <StoryDetailMetric
+                      label={lang === "zh" ? "Token 消耗" : "Token Usage"}
+                      value={
+                        selectedStory.tokenUsage?.totalTokens
+                          ? `${selectedStory.tokenUsage.totalTokens.toLocaleString()} tokens`
+                          : lang === "zh"
+                          ? "暂无记录"
+                          : "No record"
+                      }
+                    />
+                    <StoryDetailMetric
+                      label={lang === "zh" ? "阅读时长" : "Read Time"}
+                      value={
+                        selectedStory.estimatedReadTime >= 60
+                          ? `${Math.round(
+                              selectedStory.estimatedReadTime / 60
+                            )} ${lang === "zh" ? "分钟" : "min"}`
+                          : `${selectedStory.estimatedReadTime} ${
+                              lang === "zh" ? "秒" : "sec"
+                            }`
+                      }
+                    />
+                    <StoryDetailMetric
+                      label={lang === "zh" ? "所属书架" : "Shelves"}
+                      value={
+                        selectedStoryShelves.length > 0
+                          ? selectedStoryShelves
+                              .map((shelf) => shelf.title)
+                              .join("、")
+                          : lang === "zh"
+                          ? "未加入书架"
+                          : "Not on a shelf"
+                      }
+                    />
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        router.push(`/reader?id=${selectedStory.id}`)
+                      }
+                      className="rounded-2xl bg-[#FBB929] px-5 py-3 font-sans text-sm font-black text-[#2F2B28] shadow-[0_10px_22px_rgba(232,155,0,0.2)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00] active:translate-y-0"
+                    >
+                      {lang === "zh" ? "进入阅读器" : "Open Reader"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenStoryEditor(selectedStory)}
+                      className="rounded-2xl border border-[#E8DED8] bg-white px-5 py-3 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                    >
+                      {lang === "zh" ? "编辑图书" : "Edit Book"}
+                    </button>
+                  </div>
                 </div>
               </div>
             </section>
@@ -608,6 +824,182 @@ export default function ExplorePage() {
           )}
         </main>
       </div>
+
+      {editingStory && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2B28]/45 px-4 py-8 backdrop-blur-sm">
+          <div className="max-h-[min(46rem,calc(100vh-4rem))] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-[#E8DED8] bg-white p-6 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
+                  {lang === "zh" ? "编辑图书" : "Edit Book"}
+                </div>
+                <h2 className="mt-2 font-sans text-2xl font-black text-[#2F2B28] dark:text-gray-100">
+                  {lang === "zh" ? "封面与信息" : "Cover and Details"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingStory(null)}
+                className="rounded-full border border-[#E8DED8] px-3 py-1.5 font-sans text-sm font-black text-[#7D746D] hover:border-[#FBB929] dark:border-gray-700 dark:text-gray-300"
+              >
+                {lang === "zh" ? "关闭" : "Close"}
+              </button>
+            </div>
+
+            <div className="mt-6 grid gap-6 md:grid-cols-[9rem_minmax(0,1fr)]">
+              <StoryBookCard
+                story={{
+                  ...editingStory,
+                  title: editTitle || editingStory.title,
+                  cover: {
+                    ...(editingStory.cover ?? generateStoryCover(editingStory)),
+                    palette: [editColorA, editColorB],
+                    icon: editIcon,
+                  },
+                }}
+                selected
+                compactOnly
+              />
+              <div className="space-y-5">
+                <label className="block">
+                  <span className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {lang === "zh" ? "图书名字" : "Book Name"}
+                  </span>
+                  <input
+                    value={editTitle}
+                    onChange={(event) => setEditTitle(event.target.value)}
+                    className="mt-2 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                  />
+                </label>
+
+                <div>
+                  <div className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {lang === "zh" ? "封面渐变颜色" : "Cover Gradient"}
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-3">
+                    <label className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
+                      <span className="block font-sans text-xs font-bold text-[#7D746D]">
+                        {lang === "zh" ? "颜色一" : "Color 1"}
+                      </span>
+                      <input
+                        type="color"
+                        value={editColorA}
+                        onChange={(event) => setEditColorA(event.target.value)}
+                        className="mt-2 h-10 w-full cursor-pointer rounded-xl border-0 bg-transparent p-0"
+                      />
+                    </label>
+                    <label className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
+                      <span className="block font-sans text-xs font-bold text-[#7D746D]">
+                        {lang === "zh" ? "颜色二" : "Color 2"}
+                      </span>
+                      <input
+                        type="color"
+                        value={editColorB}
+                        onChange={(event) => setEditColorB(event.target.value)}
+                        className="mt-2 h-10 w-full cursor-pointer rounded-xl border-0 bg-transparent p-0"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                <label className="block">
+                  <span className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {lang === "zh" ? "封面 Icon" : "Cover Icon"}
+                  </span>
+                  <select
+                    value={editIcon}
+                    onChange={(event) =>
+                      setEditIcon(event.target.value as StoryCoverIcon)
+                    }
+                    className="mt-2 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                  >
+                    {STORY_COVER_ICONS.map((icon) => (
+                      <option key={icon} value={icon}>
+                        {STORY_COVER_ICON_LABELS[icon][lang]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setEditingStory(null)}
+                className="rounded-2xl border border-[#E8DED8] px-5 py-3 font-sans text-sm font-black text-[#7D746D] hover:border-[#FBB929] dark:border-gray-700 dark:text-gray-300"
+              >
+                {lang === "zh" ? "取消" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSaveStoryDetails()}
+                disabled={!editTitle.trim()}
+                className="rounded-2xl bg-[#FBB929] px-5 py-3 font-sans text-sm font-black text-[#2F2B28] shadow-[0_10px_22px_rgba(232,155,0,0.2)] transition-colors hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {lang === "zh" ? "保存" : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StoryDetailMetric({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-900">
+      <div className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D] dark:text-gray-400">
+        {label}
+      </div>
+      <div className="mt-1 line-clamp-2 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function PaginationControls({
+  lang,
+  page,
+  totalPages,
+  onPrevious,
+  onNext,
+}: {
+  lang: "zh" | "en";
+  page: number;
+  totalPages: number;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between rounded-full border border-[#E8DED8] bg-white/80 px-2 py-1.5 font-sans text-xs font-black text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+      <button
+        type="button"
+        onClick={onPrevious}
+        disabled={page <= 1}
+        className="rounded-full px-2 py-1 transition-colors hover:bg-[#F6F1EE] disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-gray-700"
+      >
+        {lang === "zh" ? "上一页" : "Prev"}
+      </button>
+      <span>
+        {page}/{totalPages}
+      </span>
+      <button
+        type="button"
+        onClick={onNext}
+        disabled={page >= totalPages}
+        className="rounded-full px-2 py-1 transition-colors hover:bg-[#F6F1EE] disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-gray-700"
+      >
+        {lang === "zh" ? "下一页" : "Next"}
+      </button>
     </div>
   );
 }

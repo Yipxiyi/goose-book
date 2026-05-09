@@ -63,12 +63,29 @@ export type StoryCoverPattern =
   | "stars"
   | "rings";
 export type StoryCoverIcon =
-  | "goose"
-  | "egg"
+  | "atom"
   | "book"
-  | "moon"
+  | "brain"
+  | "building"
+  | "circuit"
   | "cloud"
-  | "compass";
+  | "compass"
+  | "egg"
+  | "flask"
+  | "globe"
+  | "goose"
+  | "leaf"
+  | "lightning"
+  | "moon"
+  | "music"
+  | "paint"
+  | "planet"
+  | "rocket"
+  | "scales"
+  | "sparkle"
+  | "tree"
+  | "wave"
+  | "wrench";
 export type StoryCoverTitleLayout = "center" | "bottom" | "spine";
 export type StoryCoverEdition =
   | "vintage"

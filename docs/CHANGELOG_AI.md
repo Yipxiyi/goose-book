@@ -859,3 +859,24 @@
 - `npm run build`
 - 本地浏览器逐项验收：桌面与移动宽度下确认设置页不再显示 Cloud Sync & Offline，个人中心显示本地/云同步选择与 Google / Apple 登录，Email 入口不存在
 - Cloudflare Pages 生产部署 `72061c2f` 成功，线上 `https://goose-book.pages.dev/profile?verify=72061c2f` 验证个人中心、Google / Apple 登录入口与 Email 入口移除均正确
+
+---
+
+### 2026-05-09 - Explore Navigation And List Pagination
+
+#### Summary
+
+按产品反馈收敛顶部导航命名：合并后的入口仍指向探索页，但文案从“探索书柜”改为“探索”。探索页侧栏保留书柜功能入口，并将书柜列表放在最近生成上方；书柜列表、最近生成列表以及书柜页故事 Grid 都改为分页展示，避免本地故事变多后无限拉长页面。同时将故事封面改为随机双色渐变 + 主题 Icon，不再在封面内重复显示标题，并在探索页故事详情卡中补充生成时间、Token、阅读时长、所属书架与封面编辑入口。
+
+#### Changed Files
+
+- `src/lib/i18n/translations.ts` — 将中英文导航合并入口文案分别改为“探索”与 `Explore`
+- `src/components/story/StoryCover.tsx` / `src/lib/services/coverGenerator.ts` / `src/types/story.ts` — 封面改为双色渐变与 Phosphor 主题 Icon，扩展可选封面 Icon 类型
+- `src/app/explore/page.tsx` — 加载自定义书架，在最近生成上方展示分页书柜列表，为最近生成增加分页，并支持查看/编辑故事详情、书名、封面颜色与封面 Icon
+- `src/app/library/page.tsx` — 支持从探索页带 `shelf` 参数进入指定书架，并为书柜内故事 Grid 增加分页
+
+#### Verification
+
+- `npm run lint`
+- `npm run build`
+- 本地浏览器验收：确认顶部导航旧文案消失，探索页显示书柜入口；当前本地浏览器数据为空，详情卡编辑流需在有故事数据时继续手动点验

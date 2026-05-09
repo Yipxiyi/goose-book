@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { StoryCover } from "@/components/story/StoryCover";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
@@ -8,12 +9,14 @@ import { useStoryStore } from "@/lib/stores/storyStore";
 import type { Story, StoryShelf } from "@/types";
 
 const ALL_SHELF_ID = "all";
+const STORIES_PAGE_SIZE = 12;
 
 function makeShelfId(title: string): string {
   return `user-${title.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]+/gi, "-")}-${Date.now()}`;
 }
 
 export default function LibraryPage() {
+  const searchParams = useSearchParams();
   const { preferences } = usePreferencesStore();
   const {
     deleteShelfAction,
@@ -26,6 +29,7 @@ export default function LibraryPage() {
   const [selectedShelfId, setSelectedShelfId] = useState(ALL_SHELF_ID);
   const [draftTitle, setDraftTitle] = useState("");
   const [editingShelfId, setEditingShelfId] = useState<string | null>(null);
+  const [storyPage, setStoryPage] = useState(1);
   const lang = preferences.uiLanguage;
 
   useEffect(() => {
@@ -36,6 +40,14 @@ export default function LibraryPage() {
     () => shelves.filter((shelf) => shelf.generatedBy === "user"),
     [shelves]
   );
+
+  useEffect(() => {
+    const shelfId = searchParams.get("shelf");
+    if (shelfId && userShelves.some((shelf) => shelf.id === shelfId)) {
+      setSelectedShelfId(shelfId);
+    }
+  }, [searchParams, userShelves]);
+
   const selectedShelf =
     selectedShelfId === ALL_SHELF_ID
       ? null
@@ -48,6 +60,22 @@ export default function LibraryPage() {
           .map((storyId) => stories.find((story) => story.id === storyId))
           .filter(Boolean) as Story[]
       : [];
+  const storyTotalPages = Math.max(
+    1,
+    Math.ceil(visibleStories.length / STORIES_PAGE_SIZE)
+  );
+  const paginatedStories = visibleStories.slice(
+    (storyPage - 1) * STORIES_PAGE_SIZE,
+    storyPage * STORIES_PAGE_SIZE
+  );
+
+  useEffect(() => {
+    setStoryPage(1);
+  }, [selectedShelfId]);
+
+  useEffect(() => {
+    setStoryPage((page) => Math.min(page, storyTotalPages));
+  }, [storyTotalPages]);
 
   const handleSaveShelf = async () => {
     const title = draftTitle.trim();
@@ -236,19 +264,50 @@ export default function LibraryPage() {
           </div>
 
           {visibleStories.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {visibleStories.map((story) => (
-                <StoryTile
-                  key={story.id}
-                  story={story}
-                  shelves={userShelves}
-                  selectedShelfId={selectedShelf?.id}
-                  lang={lang}
-                  onAddStoryToShelf={handleAddStoryToShelf}
-                  onRemoveStoryFromShelf={handleRemoveStoryFromShelf}
-                />
-              ))}
-            </div>
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {paginatedStories.map((story) => (
+                  <StoryTile
+                    key={story.id}
+                    story={story}
+                    shelves={userShelves}
+                    selectedShelfId={selectedShelf?.id}
+                    lang={lang}
+                    onAddStoryToShelf={handleAddStoryToShelf}
+                    onRemoveStoryFromShelf={handleRemoveStoryFromShelf}
+                  />
+                ))}
+              </div>
+              {visibleStories.length > STORIES_PAGE_SIZE && (
+                <div className="mt-5 flex items-center justify-center gap-3 font-sans text-sm font-black text-[#7D746D] dark:text-gray-300">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStoryPage((page) => Math.max(1, page - 1))
+                    }
+                    disabled={storyPage <= 1}
+                    className="rounded-full border border-[#E8DED8] bg-white px-4 py-2 transition-colors hover:border-[#FBB929] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900"
+                  >
+                    {lang === "zh" ? "上一页" : "Previous"}
+                  </button>
+                  <span>
+                    {storyPage}/{storyTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStoryPage((page) =>
+                        Math.min(storyTotalPages, page + 1)
+                      )
+                    }
+                    disabled={storyPage >= storyTotalPages}
+                    className="rounded-full border border-[#E8DED8] bg-white px-4 py-2 transition-colors hover:border-[#FBB929] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900"
+                  >
+                    {lang === "zh" ? "下一页" : "Next"}
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <div className="rounded-[1.5rem] border border-dashed border-[#E8DED8] bg-white p-8 text-center font-sans text-sm text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
               {lang === "zh"
