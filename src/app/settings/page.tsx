@@ -364,11 +364,21 @@ export default function SettingsPage() {
 
   useEffect(() => {
     const runtime = getSyncRuntimeSnapshot();
+    const hasHostedSyncConfig = Boolean(
+      HOSTED_SYNC_CONFIG.projectUrl && HOSTED_SYNC_CONFIG.publishableKey
+    );
+    const nextRuntime =
+      hasHostedSyncConfig && runtime.status === "unconfigured"
+        ? saveSyncRuntimeSnapshot({
+            status: "ready",
+            lastError: undefined,
+          })
+        : runtime;
     setSyncConfigForm((current) => ({
       ...current,
       ...HOSTED_SYNC_CONFIG,
     }));
-    setSyncRuntime(runtime);
+    setSyncRuntime(nextRuntime);
   }, []);
 
   useEffect(() => {
