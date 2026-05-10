@@ -49,6 +49,7 @@ import {
   updateStoryReadingProgress,
   upsertStoryBookmark,
 } from "@/lib/services/storageRepair";
+import { queueCloudSync } from "@/lib/services/cloudSyncScheduler";
 
 interface StoryState {
   currentStory: Story | null;
@@ -112,6 +113,10 @@ interface StoryState {
   setGeneratingProgress: (progress: number) => void;
   setError: (error: string | null) => void;
   recordVisit: (story: Story) => Promise<void>;
+}
+
+function queueStorySync(reason: string) {
+  queueCloudSync(reason, { mode: "upload" });
 }
 
 export const useStoryStore = create<StoryState>((set, get) => ({
@@ -189,6 +194,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     await saveStory(normalizedStory);
     const journalEntry = buildJournalEntry(normalizedStory);
     await saveCuriosityJournalEntry(journalEntry);
+    queueStorySync("story added");
 
     set((state) => ({
       stories: [normalizedStory, ...state.stories],
@@ -207,6 +213,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     );
     const journalEntry = buildJournalEntry(normalizedStory, existingJournal);
     await saveCuriosityJournalEntry(journalEntry);
+    queueStorySync("story updated");
 
     set((state) => ({
       stories: state.stories.map((item) =>
@@ -248,6 +255,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   saveDailyCuriosityAction: async (dailyCuriosity) => {
     await saveDailyCuriosity(dailyCuriosity);
+    queueStorySync("daily curiosity changed");
     set((state) => ({
       dailyCuriosities: [
         dailyCuriosity,
@@ -258,6 +266,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   saveDailyDriftStateAction: async (dailyDriftState) => {
     await saveDailyDriftState(dailyDriftState);
+    queueStorySync("daily drift changed");
     set((state) => ({
       dailyDriftState: [
         dailyDriftState,
@@ -268,6 +277,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   saveKnowledgeGraphAction: async (knowledgeGraph) => {
     await saveKnowledgeGraph(knowledgeGraph);
+    queueStorySync("knowledge graph changed");
     set((state) => ({
       knowledgeGraphs: [
         knowledgeGraph,
@@ -278,6 +288,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   saveLearningPathAction: async (learningPath) => {
     await saveLearningPath(learningPath);
+    queueStorySync("learning path changed");
     set((state) => ({
       learningPaths: [
         learningPath,
@@ -288,6 +299,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   saveShelfAction: async (shelf) => {
     await saveStoryShelf(shelf);
+    queueStorySync("shelf changed");
     set((state) => ({
       shelves: [
         shelf,
@@ -298,6 +310,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   deleteShelfAction: async (shelfId) => {
     await deleteStoryShelf(shelfId);
+    queueStorySync("shelf deleted");
     set((state) => ({
       shelves: state.shelves.filter((entry) => entry.id !== shelfId),
     }));
@@ -319,6 +332,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
         ))
         .map((shelf) => saveStoryShelf(shelf))
     );
+    queueStorySync("story deleted");
     set((state) => ({
       stories: state.stories.filter((entry) => entry.id !== storyId),
       favorites: state.favorites.filter((entry) => entry.id !== storyId),
@@ -345,6 +359,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       status: "candidate",
     };
     await saveTopicSubmission(entry);
+    queueStorySync("topic suggestion submitted");
     set((state) => ({
       topicSubmissions: [entry, ...state.topicSubmissions],
     }));
@@ -366,6 +381,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     });
     await saveStory(updated);
     const favorites = await getFavoriteStories();
+    queueStorySync("favorite changed");
 
     set((state) => ({
       stories: state.stories.some((item) => item.id === storyId)
@@ -404,6 +420,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       updatedAt: new Date().toISOString(),
     });
     void saveStory(updated);
+    queueStorySync("story layer switched");
 
     set((state) => ({
       stories: state.stories.map((item) =>
@@ -479,6 +496,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     };
     await saveReadingProgress(progress);
     await get().updateStory(updateStoryReadingProgress(story, progress));
+    queueStorySync("reading progress changed");
   },
 
   setGenerating: (isGenerating, content = "") =>
@@ -512,6 +530,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       lastReadAt: new Date().toISOString(),
     });
     await saveCuriosityJournalEntry(journalEntry);
+    queueStorySync("story visited");
 
     set((state) => ({
       history: [entry, ...state.history.filter((item) => item.storyId !== story.id)],

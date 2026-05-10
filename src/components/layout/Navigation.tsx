@@ -10,7 +10,9 @@ import {
   Graph,
   House,
   Books,
+  SpinnerGap,
 } from "@phosphor-icons/react";
+import { useCloudSyncStore } from "@/lib/stores/cloudSyncStore";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 
 const navItems = [
@@ -23,16 +25,22 @@ const navItems = [
 export function Navigation() {
   const pathname = usePathname();
   const { preferences, t } = usePreferencesStore();
+  const { isScheduled, isSyncing, phase } = useCloudSyncStore();
   const isCloudSync = preferences.syncMode === "cloud";
+  const isSyncActive = isCloudSync && (isSyncing || isScheduled);
   const syncLabel =
     preferences.uiLanguage === "zh"
-      ? isCloudSync
+      ? isSyncActive
+        ? "同步中"
+        : isCloudSync
         ? "云同步"
         : "本地"
+      : isSyncActive
+      ? "Syncing"
       : isCloudSync
       ? "Cloud"
       : "Local";
-  const SyncIcon = isCloudSync ? CloudCheck : HardDrives;
+  const SyncIcon = isSyncActive ? SpinnerGap : isCloudSync ? CloudCheck : HardDrives;
 
   return (
     <nav className="sticky top-0 z-40 border-b border-[#E8DED8]/80 bg-[#F6F1EE]/86 backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/82">
@@ -80,15 +88,29 @@ export function Navigation() {
 
           <Link
             href="/profile"
-            className="ml-1 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white/90 p-0 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 sm:w-auto sm:gap-2 sm:px-2.5"
+            className={`ml-1 inline-flex h-10 w-10 items-center justify-center rounded-full border bg-white/90 p-0 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 sm:w-auto sm:gap-2 sm:px-2.5 ${
+              isSyncActive
+                ? "border-[#FBB929] ring-2 ring-[#FBB929]/25"
+                : phase === "error"
+                ? "border-red-300 dark:border-red-800"
+                : "border-[#E8DED8] dark:border-gray-700"
+            }`}
             title={
               preferences.uiLanguage === "zh"
-                ? "进入个人中心"
+                ? isSyncActive
+                  ? "正在同步云端数据"
+                  : "进入个人中心"
+                : isSyncActive
+                ? "Cloud sync is running"
                 : "Open personal center"
             }
             aria-label={
               preferences.uiLanguage === "zh"
-                ? "进入个人中心"
+                ? isSyncActive
+                  ? "正在同步云端数据"
+                  : "进入个人中心"
+                : isSyncActive
+                ? "Cloud sync is running"
                 : "Open personal center"
             }
           >
@@ -110,7 +132,11 @@ export function Navigation() {
                   .toUpperCase()}
             </span>
             <span className="hidden items-center gap-1 sm:inline-flex">
-              <SyncIcon size={15} weight="bold" />
+              <SyncIcon
+                size={15}
+                weight="bold"
+                className={isSyncActive ? "animate-spin" : undefined}
+              />
               {syncLabel}
             </span>
           </Link>

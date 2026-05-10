@@ -185,37 +185,6 @@ export function CloudSyncPanel() {
     [hasSyncConfig, runMergeSync, setSyncMode]
   );
 
-  const syncLocalProfileSnapshot = useCallback(async () => {
-    if (!canRunCloudSync) {
-      return;
-    }
-
-    setIsSyncBusy(true);
-    const nextRuntime = saveSyncRuntimeSnapshot({
-      status: "syncing",
-      lastError: undefined,
-    });
-    setSyncRuntime(nextRuntime);
-
-    try {
-      const result = await uploadLocalSnapshot(HOSTED_SYNC_CONFIG);
-      const session = await getSyncSession(HOSTED_SYNC_CONFIG);
-      await refreshAfterSync(
-        result.uploadedAt,
-        session?.user.email ?? session?.user.id
-      );
-    } catch (error) {
-      const failedRuntime = saveSyncRuntimeSnapshot({
-        status: "error",
-        lastError:
-          error instanceof Error ? error.message : "Profile sync failed",
-      });
-      setSyncRuntime(failedRuntime);
-    } finally {
-      setIsSyncBusy(false);
-    }
-  }, [canRunCloudSync, refreshAfterSync]);
-
   useEffect(() => {
     const runtime = getSyncRuntimeSnapshot();
     const nextRuntime =
@@ -495,7 +464,6 @@ export function CloudSyncPanel() {
     setProfileMessage(
       preferences.uiLanguage === "zh" ? "昵称已保存。" : "Name saved."
     );
-    void syncLocalProfileSnapshot();
   };
 
   const handleAvatarChange = (file: File | undefined) => {
@@ -537,7 +505,6 @@ export function CloudSyncPanel() {
       setProfileMessage(
         preferences.uiLanguage === "zh" ? "头像已保存。" : "Avatar saved."
       );
-      void syncLocalProfileSnapshot();
     };
     reader.onerror = () => {
       setProfileMessage(
@@ -649,7 +616,6 @@ export function CloudSyncPanel() {
                             ? "头像已移除。"
                             : "Avatar removed."
                         );
-                        void syncLocalProfileSnapshot();
                       }}
                       className="rounded-full border border-red-200 bg-white px-4 py-2 text-sm font-sans font-black text-red-700 transition-colors hover:bg-red-50 dark:border-red-800/30 dark:bg-gray-900 dark:text-red-300 dark:hover:bg-red-900/20"
                     >

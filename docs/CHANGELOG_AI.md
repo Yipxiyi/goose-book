@@ -25,6 +25,39 @@
 
 ---
 
+### 2026-05-10 - v0.9.5 Automatic Cloud Sync Queue
+
+#### Summary
+
+按云同步产品方向新增全局自动同步队列：登录云同步后，设置项、故事、书架、阅读进度、收藏、日记、图谱、路径等本地持久化变更会自动排队上传；同步队列带 debounce、离线 pending、串行执行与登录后合并同步。导航栏个人中心入口会订阅同步状态，排队/同步中显示“同步中”与旋转提示。
+
+#### Changed Files
+
+- `src/lib/services/cloudSyncScheduler.ts` — 新增全局云同步 scheduler，统一处理 auth session、debounce、离线恢复、上传与合并
+- `src/lib/stores/cloudSyncStore.ts` — 新增轻量 UI 状态 store，供导航栏展示同步状态
+- `src/components/layout/ClientLayout.tsx` — 应用启动后挂载云同步 scheduler，并在同步完成后刷新本地 stores
+- `src/components/layout/Navigation.tsx` — 云同步入口增加同步中动效和状态文案
+- `src/lib/stores/preferencesStore.ts` / `src/lib/stores/storyStore.ts` — 设置、故事、书架与阅读数据变更后统一触发 `queueCloudSync`
+- `src/components/sync/CloudSyncPanel.tsx` — 个人资料保存改为复用全局同步队列，避免重复上传路径
+- `package.json` / `package-lock.json` — 版本升级到 `0.9.5`
+
+#### Key Decisions
+
+- 自动同步只在 `syncMode === "cloud"` 且存在 Supabase session 时运行；本地模式完全不上传。
+- 高频变更不直接打 Supabase，而是走 debounce 队列，避免设置滑动、阅读进度等操作造成频繁写入。
+- API Key 仍不进入默认云同步 snapshot；安全同步 API Key 需要单独的零知识加密入口和用户设置的同步密码，不能静默加入普通同步。
+
+#### Verification
+
+- `npm run lint` — passed
+- `npm run test` — passed, 14 files / 31 tests
+- `npm run build` — passed
+- `npm run cf:pages:bundle` — passed
+- `git diff --check` — passed
+- Browser local verification on `http://localhost:3001/profile?verify=095` — confirmed profile page loads without stale Supabase warning; switching to cloud mode and saving nickname shows the nav sync entry as “同步中”, then returns to the normal cloud state after the debounce run
+
+---
+
 ### 2026-05-10 - v0.9.4 Profile Cloud Sync
 
 #### Summary

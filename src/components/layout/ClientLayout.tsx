@@ -6,16 +6,62 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Navigation } from "./Navigation";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
+import { startCloudSyncScheduler } from "@/lib/services/cloudSyncScheduler";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
+import { useStoryStore } from "@/lib/stores/storyStore";
 
 export function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { isLoaded, loadPreferences, preferences, setTheme, t } =
+  const { isLoaded, loadPreferences, preferences, refreshStorageMode, setTheme, t } =
     usePreferencesStore();
+  const {
+    loadDailyCuriosities,
+    loadDailyDriftState,
+    loadFavorites,
+    loadHistory,
+    loadJournal,
+    loadKnowledgeGraphs,
+    loadLearningPaths,
+    loadShelves,
+    loadStories,
+    loadTopicSubmissions,
+  } = useStoryStore();
 
   useEffect(() => {
     loadPreferences();
   }, [loadPreferences]);
+
+  useEffect(() => {
+    return startCloudSyncScheduler(async () => {
+      await Promise.all([
+        loadPreferences(),
+        loadStories(),
+        loadHistory(),
+        loadFavorites(),
+        loadJournal(),
+        loadDailyCuriosities(),
+        loadDailyDriftState(),
+        loadTopicSubmissions(),
+        loadKnowledgeGraphs(),
+        loadLearningPaths(),
+        loadShelves(),
+        refreshStorageMode(),
+      ]);
+    });
+  }, [
+    loadDailyCuriosities,
+    loadDailyDriftState,
+    loadFavorites,
+    loadHistory,
+    loadJournal,
+    loadKnowledgeGraphs,
+    loadLearningPaths,
+    loadPreferences,
+    loadShelves,
+    loadStories,
+    loadTopicSubmissions,
+    refreshStorageMode,
+  ]);
 
   // Update html lang attribute when language changes
   useEffect(() => {

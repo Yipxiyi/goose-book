@@ -28,6 +28,7 @@ import {
   upsertNarrativeStylePreset,
   upsertApiProfile,
 } from "@/lib/storage/localstorage";
+import { queueCloudSync } from "@/lib/services/cloudSyncScheduler";
 import { getStorageMode } from "@/lib/storage";
 import { t } from "@/lib/i18n";
 
@@ -141,6 +142,10 @@ function syncRuntimeState(
   };
 }
 
+function queueSettingsSync(reason: string) {
+  queueCloudSync(reason, { mode: "upload" });
+}
+
 export const usePreferencesStore = create<PreferencesState>((set, get) => ({
   preferences: DEFAULT_PREFERENCES,
   apiProfiles: [],
@@ -184,6 +189,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setUILanguage: (lang) => {
     savePreferences({ uiLanguage: lang });
+    queueSettingsSync("ui language changed");
     set((state) => ({
       preferences: { ...state.preferences, uiLanguage: lang },
     }));
@@ -191,6 +197,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setStoryLanguagePreference: (storyLanguagePreference) => {
     savePreferences({ storyLanguagePreference });
+    queueSettingsSync("story language changed");
     set((state) => ({
       preferences: {
         ...state.preferences,
@@ -209,6 +216,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
           : get().preferences.profile.displayName,
     };
     savePreferences({ profile: next });
+    queueSettingsSync("profile changed");
     set((state) => ({
       preferences: {
         ...state.preferences,
@@ -219,6 +227,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setFontSize: (fontSize) => {
     savePreferences({ fontSize });
+    queueSettingsSync("font size changed");
     set((state) => ({
       preferences: { ...state.preferences, fontSize },
     }));
@@ -226,6 +235,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setNarrativeStylePreference: (narrativeStylePreference) => {
     savePreferences({ narrativeStylePreference });
+    queueSettingsSync("narrative style changed");
     set((state) => ({
       preferences: {
         ...state.preferences,
@@ -236,6 +246,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setPreferredDepth: (preferredDepth) => {
     savePreferences({ preferredDepth });
+    queueSettingsSync("preferred depth changed");
     set((state) => ({
       preferences: { ...state.preferences, preferredDepth },
     }));
@@ -243,6 +254,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setTheme: (theme) => {
     savePreferences({ theme });
+    queueSettingsSync("theme changed");
     set((state) => ({
       preferences: { ...state.preferences, theme },
     }));
@@ -251,6 +263,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setDailyCuriosityAutoRefresh: (dailyCuriosityAutoRefresh) => {
     savePreferences({ dailyCuriosityAutoRefresh });
+    queueSettingsSync("daily curiosity setting changed");
     set((state) => ({
       preferences: { ...state.preferences, dailyCuriosityAutoRefresh },
     }));
@@ -258,6 +271,10 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   setSyncMode: (syncMode) => {
     persistSyncMode(syncMode);
+    queueCloudSync("sync mode changed", {
+      mode: syncMode === "cloud" ? "merge" : "upload",
+      immediate: syncMode === "cloud",
+    });
     set((state) => ({
       preferences: { ...state.preferences, syncMode },
     }));
@@ -269,6 +286,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       ...deepExploration,
     };
     savePreferences({ deepExploration: next });
+    queueSettingsSync("deep exploration settings changed");
     set((state) => ({
       preferences: {
         ...state.preferences,
@@ -283,6 +301,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
       ...readerSettings,
     };
     savePreferences({ readerSettings: next });
+    queueSettingsSync("reader settings changed");
     set((state) => ({
       preferences: {
         ...state.preferences,
@@ -293,6 +312,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   saveLLMConfigAction: async (config) => {
     await saveLLMConfig(config);
+    queueSettingsSync("api profile changed");
     const [llmConfig, apiProfiles] = await Promise.all([
       getLLMConfig(),
       getApiProfiles(),
@@ -302,6 +322,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   upsertApiProfileAction: async (profile) => {
     const apiProfiles = await upsertApiProfile(profile);
+    queueSettingsSync("api profile changed");
     const activeProfile =
       apiProfiles.find((candidate) => candidate.isActive) ?? null;
 
@@ -321,6 +342,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   activateApiProfileAction: async (profileId) => {
     const apiProfiles = await activateApiProfile(profileId);
+    queueSettingsSync("api profile activated");
     const activeProfile =
       apiProfiles.find((candidate) => candidate.isActive) ?? null;
 
@@ -340,6 +362,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   deleteApiProfileAction: async (profileId) => {
     const apiProfiles = await deleteApiProfile(profileId);
+    queueSettingsSync("api profile deleted");
     const activeProfile =
       apiProfiles.find((candidate) => candidate.isActive) ?? null;
 
@@ -371,6 +394,8 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
         lastTestedAt: new Date().toISOString(),
         lastTestStatus: result.success ? "success" : "failed",
       });
+    } else {
+      queueSettingsSync("api profile tested");
     }
 
     return result;
@@ -378,11 +403,13 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
 
   upsertNarrativeStylePresetAction: (preset) => {
     const narrativeStylePresets = upsertNarrativeStylePreset(preset);
+    queueSettingsSync("custom narrative style changed");
     set({ narrativeStylePresets });
   },
 
   deleteNarrativeStylePresetAction: (presetId) => {
     const narrativeStylePresets = deleteNarrativeStylePreset(presetId);
+    queueSettingsSync("custom narrative style deleted");
     set({
       narrativeStylePresets,
       preferences:
@@ -395,6 +422,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     });
     if (get().preferences.narrativeStylePreference === presetId) {
       savePreferences({ narrativeStylePreference: undefined });
+      queueSettingsSync("narrative style changed");
     }
   },
 
@@ -402,6 +430,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const current = get().preferences;
     const updated = { totalStoriesRead: current.totalStoriesRead + 1 };
     savePreferences(updated);
+    queueSettingsSync("reading stats changed");
     set((state) => ({
       preferences: { ...state.preferences, ...updated },
     }));
@@ -411,6 +440,7 @@ export const usePreferencesStore = create<PreferencesState>((set, get) => ({
     const current = get().preferences;
     const updated = { totalTimeSpent: current.totalTimeSpent + seconds };
     savePreferences(updated);
+    queueSettingsSync("reading time changed");
     set((state) => ({
       preferences: { ...state.preferences, ...updated },
     }));
