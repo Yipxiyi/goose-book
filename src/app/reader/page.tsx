@@ -1676,8 +1676,8 @@ export default function ReaderPage() {
           <div className="mb-4">
             <GooseMessage tone="quiet">
               {lang === "zh"
-                ? "这里展示的是你书柜里已经存在、并且与当前故事相邻的内容。"
-                : "These are already-generated stories from your library that sit near this one."}
+                ? "这里展示的是你书架里已经存在、并且与当前故事相邻的内容。"
+                : "These are already-generated stories from your shelves that sit near this one."}
             </GooseMessage>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

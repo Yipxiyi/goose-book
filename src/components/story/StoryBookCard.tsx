@@ -30,7 +30,7 @@ export function StoryBookCard({
       <button
         type="button"
         onClick={onClick}
-        className={`group grid w-full grid-cols-[4.25rem_minmax(0,1fr)] items-center gap-3 rounded-[1.35rem] border bg-white p-2 text-left transition-all dark:bg-gray-800 ${
+        className={`group grid w-full grid-cols-[4.25rem_minmax(0,1fr)] items-center gap-3 rounded-[0.85rem] border bg-white p-2 text-left transition-all dark:bg-gray-800 ${
           selected
             ? "border-[#FBB929] shadow-[0_12px_28px_rgba(251,185,41,0.22)]"
             : "border-[#E8DED8] hover:-translate-y-0.5 hover:border-[#FBB929]/70 hover:shadow-[0_12px_26px_rgba(47,43,40,0.08)] dark:border-gray-700"
@@ -58,7 +58,7 @@ export function StoryBookCard({
     <button
       type="button"
       onClick={onClick}
-      className={`group w-full rounded-[1.75rem] border bg-white p-3 text-left transition-all dark:bg-gray-800 ${
+      className={`group w-full rounded-[1.1rem] border bg-white p-3 text-left transition-all dark:bg-gray-800 ${
         selected
           ? "border-[#FBB929] shadow-[0_16px_38px_rgba(251,185,41,0.22)]"
           : "border-[#E8DED8] hover:-translate-y-0.5 hover:border-[#FBB929]/70 hover:shadow-[0_16px_34px_rgba(47,43,40,0.1)] dark:border-gray-700"

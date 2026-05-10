@@ -88,7 +88,7 @@ export function Navigation() {
 
           <Link
             href="/profile"
-            className={`ml-1 inline-flex h-10 w-10 items-center justify-center rounded-full border bg-white/90 p-0 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 sm:w-auto sm:gap-2 sm:px-2.5 ${
+            className={`ml-1 inline-flex min-h-10 w-10 items-center justify-center rounded-full border bg-white/90 p-1 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 sm:w-auto sm:justify-start sm:gap-2 sm:pr-3 ${
               isSyncActive
                 ? "border-[#FBB929] ring-2 ring-[#FBB929]/25"
                 : phase === "error"
@@ -131,7 +131,7 @@ export function Navigation() {
                   .slice(0, 1)
                   .toUpperCase()}
             </span>
-            <span className="hidden items-center gap-1 sm:inline-flex">
+            <span className="hidden items-center gap-1 sm:inline-flex" aria-live="polite">
               <SyncIcon
                 size={15}
                 weight="bold"

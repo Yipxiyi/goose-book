@@ -11,13 +11,14 @@ const zh: TranslationMap = {
   "nav.home": "首页",
   "nav.explore": "探索",
   "nav.exploreLibrary": "探索",
-  "nav.library": "书柜",
+  "nav.library": "书架",
   "nav.journey": "旅程",
   "nav.settings": "设置",
 
   // Home
-  "home.title": "Goose Book",
+  "home.title": "故思书",
   "home.subtitle": "把好奇心变成故事",
+  "home.startJourney": "开启探索之旅",
   "home.dailyCuriosity": "今日好奇",
   "home.dailyPrimary": "主推荐",
   "home.dailyAlternatives": "备用推荐",
@@ -219,13 +220,14 @@ const en: TranslationMap = {
   "nav.home": "Home",
   "nav.explore": "Explore",
   "nav.exploreLibrary": "Explore",
-  "nav.library": "Library",
+  "nav.library": "Shelves",
   "nav.journey": "Journey",
   "nav.settings": "Settings",
 
   // Home
   "home.title": "Goose Book",
   "home.subtitle": "Turn curiosity into stories",
+  "home.startJourney": "Start exploring",
   "home.dailyCuriosity": "Daily Curiosity",
   "home.dailyPrimary": "Primary Pick",
   "home.dailyAlternatives": "Backup Picks",

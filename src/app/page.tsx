@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Sparkle } from "@phosphor-icons/react";
+import { Sparkle } from "@phosphor-icons/react";
 import { DailyDrift } from "@/components/home/DailyDrift";
 import { GooseMessage } from "@/components/goose/GooseMessage";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
@@ -242,8 +242,7 @@ export default function HomePage() {
   const alternativeTopics = todaysDaily.topics.filter(
     (topic) => topic.id !== activeDailyTopic?.id
   );
-  const recentStories = stories.slice(0, 5);
-  const recentHistory = history.slice(0, 5);
+  const recentHistory = history.slice(0, 3);
   const interestProfile = summarizeInterestProfile(journal, stories);
   const shelves = useMemo(() => generateStoryShelves(stories), [stories]);
   const explorationFeed = useMemo(() => {
@@ -301,15 +300,21 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-12 grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(22rem,0.95fr)]">
+      <div className="mb-10 grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(22rem,0.95fr)]">
         <div>
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-bold text-[#7D746D] shadow-[0_12px_28px_rgba(47,43,40,0.06)]">
-            <Sparkle size={16} weight="fill" />
-            {t("home.subtitle")}
-          </div>
           <h1 className="mb-4 max-w-3xl text-5xl font-black leading-[0.95] text-[#2F2B28] dark:text-gray-100 md:text-6xl">
             {t("home.title")}
           </h1>
+          <p className="max-w-2xl font-sans text-xl font-black leading-8 text-[#7D746D] dark:text-gray-300">
+            {t("home.subtitle")}
+          </p>
+          <Link
+            href="/explore"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#FBB929] px-5 py-3 font-sans text-sm font-black text-[#2F2B28] shadow-[0_14px_28px_rgba(232,155,0,0.22)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00] active:translate-y-0"
+          >
+            <Sparkle size={16} weight="fill" />
+            {t("home.startJourney")}
+          </Link>
         </div>
         <div className="relative hidden min-h-[24rem] lg:block">
           <Image
@@ -321,8 +326,10 @@ export default function HomePage() {
             priority
           />
         </div>
+      </div>
 
-        {activeDailyTopic && (
+      {activeDailyTopic && (
+        <div className="mb-8">
           <DailyDrift
             daily={todaysDaily}
             activeTopic={activeDailyTopic}
@@ -334,13 +341,18 @@ export default function HomePage() {
             onSwap={handleSwapDaily}
             onSelect={setActiveTopicId}
           />
-        )}
-      </div>
+        </div>
+      )}
 
       {interestProfile.topTags.length > 0 && (
-        <section className="mb-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-          <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
-            {t("journey.recentFields")}
+        <section className="mb-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+          <div className="mb-4">
+            <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
+              {preferences.uiLanguage === "zh" ? "兴趣线索" : "Interest Signals"}
+            </div>
+            <h2 className="mt-1 font-sans text-xl font-black text-[#2F2B28] dark:text-gray-100">
+              {t("journey.recentFields")}
+            </h2>
           </div>
           <div className="flex flex-wrap gap-2">
             {interestProfile.topTags.slice(0, 4).map((tag) => (
@@ -366,15 +378,15 @@ export default function HomePage() {
             </h2>
             <p className="mt-2 max-w-2xl text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-400">
               {preferences.uiLanguage === "zh"
-                ? "这里会根据你已生成、已阅读的故事和故事里的延伸问题，整理出下一批可能值得探索的主题。数据只来自当前 Goose Book 里的本地书柜与阅读记录。"
-                : "This shelf suggests nearby topics from your generated stories, reading history, and curiosity links. The data comes from your Goose Book library and reading records on this device."}
+                ? "这里会根据你已生成、已阅读的故事和故事里的延伸问题，整理出下一批可能值得探索的主题。数据只来自当前 Goose Book 里的本地书架与阅读记录。"
+                : "This shelf suggests nearby topics from your generated stories, reading history, and curiosity links. The data comes from your Goose Book shelves and reading records on this device."}
             </p>
           </div>
           <Link
             href="/library"
             className="inline-flex w-fit shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[#E8DED8] px-4 py-2 font-sans text-sm font-black text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
           >
-            {preferences.uiLanguage === "zh" ? "打开书柜" : "Open shelf"}
+            {preferences.uiLanguage === "zh" ? "打开书架" : "Open shelves"}
           </Link>
         </div>
         {explorationFeed.length > 0 ? (
@@ -408,10 +420,23 @@ export default function HomePage() {
       </section>
 
       {recentHistory.length > 0 && (
-        <section className="mb-8">
-          <h2 className="mb-4 text-lg font-bold text-gray-700 dark:text-gray-200 font-sans">
-            {t("home.recentReading")}
-          </h2>
+        <section className="mb-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+          <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
+                {preferences.uiLanguage === "zh" ? "继续阅读" : "Continue"}
+              </div>
+              <h2 className="mt-1 font-sans text-xl font-black text-[#2F2B28] dark:text-gray-100">
+                {t("home.recentReading")}
+              </h2>
+            </div>
+            <Link
+              href="/library"
+              className="inline-flex w-fit shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-[#E8DED8] px-4 py-2 font-sans text-sm font-black text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
+            >
+              {preferences.uiLanguage === "zh" ? "全部故事" : "All stories"}
+            </Link>
+          </div>
           <div className="space-y-3">
             {recentHistory.map((entry) => {
               const layer = getLayerByLevel(entry.currentLayer);
@@ -419,7 +444,7 @@ export default function HomePage() {
                 <Link
                   key={entry.storyId}
                   href={`/reader?id=${entry.storyId}`}
-                  className="block rounded-xl border border-gray-100 bg-white p-4 transition-all hover:border-goose-200 hover:shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:hover:border-goose-700"
+                  className="block rounded-[1.1rem] border border-[#E8DED8] bg-[#F6F1EE] p-4 transition-all hover:-translate-y-0.5 hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800"
                 >
                   <div className="mb-1 font-bold text-gray-800 dark:text-gray-100">
                     {entry.title}
@@ -444,46 +469,7 @@ export default function HomePage() {
         </section>
       )}
 
-      {recentStories.length > 0 && (
-        <section>
-          <h2 className="mb-4 text-lg font-bold text-gray-700 dark:text-gray-200 font-sans">
-            {preferences.uiLanguage === "zh" ? "我的故事" : "My Stories"}
-          </h2>
-          <div className="space-y-3">
-            {recentStories.map((story) => {
-              const layer = getLayerByLevel(story.currentLayer);
-              return (
-                <Link
-                  key={story.id}
-                  href={`/reader?id=${story.id}`}
-                  className="block rounded-xl border border-gray-100 bg-white p-4 transition-all hover:border-goose-200 hover:shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:hover:border-goose-700"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="mb-1 font-bold text-gray-800 dark:text-gray-100">
-                        {story.title}
-                      </div>
-                      <div className="flex items-center gap-3 text-sm font-sans text-gray-500 dark:text-gray-400">
-                        <span>
-                          {layer.code} · {layer.readTimeLabel[preferences.uiLanguage]}
-                        </span>
-                        {story.isFavorited && (
-                          <Heart size={16} weight="fill" className="text-[#E89B00]" />
-                        )}
-                      </div>
-                    </div>
-                    <div className="text-xs font-sans text-gray-400 dark:text-gray-500">
-                      {formatRelativeTime(story.createdAt, preferences.uiLanguage)}
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {recentStories.length === 0 && recentHistory.length === 0 && (
+      {stories.length === 0 && recentHistory.length === 0 && (
         <div className="py-12 text-center text-gray-400 dark:text-gray-500">
           <Image
             src="/brand/logo.png"
@@ -498,27 +484,4 @@ export default function HomePage() {
 
     </div>
   );
-}
-
-function formatRelativeTime(dateStr: string, lang: "zh" | "en"): string {
-  const date = new Date(dateStr);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMin = Math.floor(diffMs / 60000);
-  const diffHour = Math.floor(diffMs / 3600000);
-  const diffDay = Math.floor(diffMs / 86400000);
-
-  if (lang === "zh") {
-    if (diffMin < 1) return "刚刚";
-    if (diffMin < 60) return `${diffMin}分钟前`;
-    if (diffHour < 24) return `${diffHour}小时前`;
-    if (diffDay < 7) return `${diffDay}天前`;
-    return date.toLocaleDateString("zh-CN");
-  }
-
-  if (diffMin < 1) return "just now";
-  if (diffMin < 60) return `${diffMin}m ago`;
-  if (diffHour < 24) return `${diffHour}h ago`;
-  if (diffDay < 7) return `${diffDay}d ago`;
-  return date.toLocaleDateString("en-US");
 }

@@ -6,7 +6,7 @@ export function getDailyDriftCopy(
 ): { title: string; eyebrow: string } {
   if (lang === "zh") {
     return {
-      eyebrow: "Today's Drift",
+      eyebrow: "今日漂流",
       title: "Goose 今天带回来的漂流问题",
     };
   }

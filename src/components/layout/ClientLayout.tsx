@@ -147,7 +147,7 @@ function GlobalFooter() {
   return (
     <footer className="border-t border-[#E8DED8] px-4 py-8 font-sans text-sm text-[#7D746D] dark:border-gray-800 dark:text-gray-400 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
           <Image
             src="/brand/favicon.png"
             alt="Goose Book"
@@ -172,7 +172,7 @@ function GlobalFooter() {
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-end sm:gap-3">
           {[
             ["/explore", preferences.uiLanguage === "zh" ? "探索" : "Explore"],
-            ["/library", preferences.uiLanguage === "zh" ? "书柜" : "Library"],
+            ["/library", preferences.uiLanguage === "zh" ? "书架" : "Shelves"],
             ["/journey", preferences.uiLanguage === "zh" ? "旅程" : "Journey"],
             ["/profile", preferences.uiLanguage === "zh" ? "个人中心" : "Profile"],
             ["/privacy", preferences.uiLanguage === "zh" ? "隐私政策" : "Privacy"],

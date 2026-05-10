@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { Plus, X } from "@phosphor-icons/react";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import { StoryCover } from "@/components/story/StoryCover";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
@@ -166,10 +167,10 @@ export default function LibraryPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
-              Library
+              Shelves
             </p>
             <h1 className="mt-2 font-sans text-4xl font-black text-[#2F2B28] dark:text-gray-100">
-              {lang === "zh" ? "书柜" : "Library"}
+              {lang === "zh" ? "书架" : "Shelves"}
             </h1>
             <p className="mt-3 max-w-2xl font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
               {lang === "zh"
@@ -364,6 +365,17 @@ function StoryTile({
   onAddStoryToShelf: (storyId: string, shelfId: string) => Promise<void>;
   onRemoveStoryFromShelf: (storyId: string) => Promise<void>;
 }) {
+  const [isAssignOpen, setIsAssignOpen] = useState(false);
+  const joinedShelves = shelves.filter(
+    (shelf) =>
+      shelf.storyIds.includes(story.id) || story.shelfIds?.includes(shelf.id)
+  );
+  const joinedShelfIds = new Set(joinedShelves.map((shelf) => shelf.id));
+  const availableShelves = shelves.filter(
+    (shelf) => !joinedShelfIds.has(shelf.id)
+  );
+  const canAssignToShelf = !selectedShelfId && availableShelves.length > 0;
+
   return (
     <article className="rounded-[1.25rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] transition-transform hover:-translate-y-0.5 dark:border-gray-800 dark:bg-gray-900">
       <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4">
@@ -387,6 +399,14 @@ function StoryTile({
             />
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
+            {joinedShelves.map((shelf) => (
+              <span
+                key={shelf.id}
+                className="rounded-full border border-[#FBB929]/40 bg-[#FFF5D6] px-2 py-1 text-[0.68rem] font-sans font-bold text-[#8A5B00] dark:border-goose-700 dark:bg-goose-900/20 dark:text-goose-200"
+              >
+                {shelf.title}
+              </span>
+            ))}
             {story.tags.slice(0, 3).map((tag) => (
               <span
                 key={tag}
@@ -398,14 +418,19 @@ function StoryTile({
           </div>
         </div>
       </div>
-      <div className="mt-4 flex flex-col gap-2">
-        {shelves.length > 0 && (
-          <ShelfAssignMenu
-            story={story}
-            shelves={shelves}
-            lang={lang}
-            onAddStoryToShelf={onAddStoryToShelf}
-          />
+      <div className="mt-4 flex items-center justify-between gap-2">
+        {canAssignToShelf ? (
+          <button
+            type="button"
+            onClick={() => setIsAssignOpen(true)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-[#F6F1EE] text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+            aria-label={lang === "zh" ? "加入书架" : "Add to shelf"}
+            title={lang === "zh" ? "加入书架" : "Add to shelf"}
+          >
+            <Plus size={18} weight="bold" />
+          </button>
+        ) : (
+          <div />
         )}
         {selectedShelfId && (
           <button
@@ -417,68 +442,76 @@ function StoryTile({
           </button>
         )}
       </div>
+      {isAssignOpen && (
+        <ShelfAssignDialog
+          story={story}
+          shelves={availableShelves}
+          lang={lang}
+          onClose={() => setIsAssignOpen(false)}
+          onAddStoryToShelf={async (storyId, shelfId) => {
+            await onAddStoryToShelf(storyId, shelfId);
+            setIsAssignOpen(false);
+          }}
+        />
+      )}
     </article>
   );
 }
 
-function ShelfAssignMenu({
+function ShelfAssignDialog({
   story,
   shelves,
   lang,
+  onClose,
   onAddStoryToShelf,
 }: {
   story: Story;
   shelves: StoryShelf[];
   lang: "zh" | "en";
+  onClose: () => void;
   onAddStoryToShelf: (storyId: string, shelfId: string) => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
-  const joinedShelfIds = new Set([
-    ...(story.shelfIds ?? []),
-    ...shelves
-      .filter((shelf) => shelf.storyIds.includes(story.id))
-      .map((shelf) => shelf.id),
-  ]);
-  const availableShelves = shelves.filter(
-    (shelf) => !joinedShelfIds.has(shelf.id)
-  );
-
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        disabled={availableShelves.length === 0}
-        className="flex w-full items-center justify-between rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 text-left font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-      >
-        <span>
-          {availableShelves.length > 0
-            ? lang === "zh"
-              ? "加入书架"
-              : "Add to shelf"
-            : lang === "zh"
-            ? "已在所有书架"
-            : "On all shelves"}
-        </span>
-        <span className="text-[#E89B00]">⌄</span>
-      </button>
-      {open && availableShelves.length > 0 && (
-        <div className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-20 overflow-hidden rounded-2xl border border-[#E8DED8] bg-white p-1 shadow-[0_18px_38px_rgba(47,43,40,0.14)] dark:border-gray-700 dark:bg-gray-900">
-          {availableShelves.map((shelf) => (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2B28]/35 px-4 py-6 backdrop-blur-sm">
+      <div className="w-full max-w-md rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900">
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              {lang === "zh" ? "选择书架" : "Choose shelf"}
+            </div>
+            <h3 className="mt-1 line-clamp-2 font-sans text-xl font-black text-[#2F2B28] dark:text-gray-100">
+              {story.title}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E8DED8] text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
+            aria-label={lang === "zh" ? "关闭" : "Close"}
+          >
+            <X size={16} weight="bold" />
+          </button>
+        </div>
+        <div className="grid gap-2">
+          {shelves.map((shelf) => (
             <button
               key={shelf.id}
               type="button"
-              onClick={() => {
-                void onAddStoryToShelf(story.id, shelf.id);
-                setOpen(false);
-              }}
-              className="block w-full rounded-xl px-3 py-2 text-left font-sans text-xs font-black text-[#2F2B28] transition-colors hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+              onClick={() => void onAddStoryToShelf(story.id, shelf.id)}
+              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 text-left font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
             >
               {shelf.title}
             </button>
           ))}
         </div>
-      )}
+        {shelves.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-[#E8DED8] bg-[#F6F1EE] p-4 text-sm font-sans font-bold text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+            {lang === "zh"
+              ? "这本故事已经在所有书架里。"
+              : "This story is already on every shelf."}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

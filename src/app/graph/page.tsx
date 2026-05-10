@@ -46,7 +46,7 @@ export default function GraphPage() {
             href="/library"
             className="rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
           >
-            {lang === "zh" ? "回到书柜" : "Back to shelf"}
+            {lang === "zh" ? "回到书架" : "Back to shelves"}
           </Link>
           {rootStory && (
             <Link

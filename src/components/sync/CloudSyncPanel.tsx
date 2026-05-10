@@ -19,6 +19,7 @@ import {
   getSyncRuntimeSnapshot,
   saveSyncRuntimeSnapshot,
 } from "@/lib/storage/localstorage";
+import { useCloudSyncStore } from "@/lib/stores/cloudSyncStore";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
 import type { SyncRuntimeSnapshot } from "@/types";
@@ -60,6 +61,9 @@ export function CloudSyncPanel() {
   const [magicLinkSentTo, setMagicLinkSentTo] = useState("");
   const [displayNameDraft, setDisplayNameDraft] = useState("");
   const [profileMessage, setProfileMessage] = useState("");
+  const setCloudSyncState = useCloudSyncStore(
+    (state) => state.setCloudSyncState
+  );
   const autoSyncUserRef = useRef<string | null>(null);
   const resolvedDisplayName =
     preferences.profile.displayName.trim() ||
@@ -135,6 +139,13 @@ export function CloudSyncPanel() {
     }
 
     setIsSyncBusy(true);
+    setCloudSyncState({
+      phase: "syncing",
+      isScheduled: false,
+      isSyncing: true,
+      lastError: undefined,
+      lastReason: "manual merge sync",
+    });
     const nextRuntime = saveSyncRuntimeSnapshot({
       status: "syncing",
       lastError: undefined,
@@ -148,18 +159,39 @@ export function CloudSyncPanel() {
         result.uploadedAt,
         session?.user.email ?? session?.user.id
       );
-      setSyncMode("cloud");
+      setCloudSyncState({
+        phase: "idle",
+        isSyncing: false,
+        lastSyncedAt: result.uploadedAt,
+        userEmail: session?.user.email ?? session?.user.id,
+        lastError: undefined,
+      });
+      if (preferences.syncMode !== "cloud") {
+        setSyncMode("cloud");
+      }
     } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Cloud sync failed";
       const failedRuntime = saveSyncRuntimeSnapshot({
         status: "error",
-        lastError:
-          error instanceof Error ? error.message : "Cloud sync failed",
+        lastError: message,
       });
       setSyncRuntime(failedRuntime);
+      setCloudSyncState({
+        phase: "error",
+        isSyncing: false,
+        lastError: message,
+      });
     } finally {
       setIsSyncBusy(false);
     }
-  }, [hasSyncConfig, refreshAfterSync, setSyncMode]);
+  }, [
+    hasSyncConfig,
+    preferences.syncMode,
+    refreshAfterSync,
+    setCloudSyncState,
+    setSyncMode,
+  ]);
 
   const handleAuthenticatedSession = useCallback(
     async (session: Awaited<ReturnType<typeof getSyncSession>>) => {
@@ -388,6 +420,13 @@ export function CloudSyncPanel() {
 
   const handleUploadLocalSnapshot = async () => {
     setIsSyncBusy(true);
+    setCloudSyncState({
+      phase: "syncing",
+      isScheduled: false,
+      isSyncing: true,
+      lastError: undefined,
+      lastReason: "manual upload sync",
+    });
     const nextRuntime = saveSyncRuntimeSnapshot({
       status: "syncing",
       lastError: undefined,
@@ -401,13 +440,26 @@ export function CloudSyncPanel() {
         result.uploadedAt,
         session?.user.email ?? session?.user.id
       );
+      setCloudSyncState({
+        phase: "idle",
+        isSyncing: false,
+        lastSyncedAt: result.uploadedAt,
+        userEmail: session?.user.email ?? session?.user.id,
+        lastError: undefined,
+      });
     } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Cloud sync failed";
       const failedRuntime = saveSyncRuntimeSnapshot({
         status: "error",
-        lastError:
-          error instanceof Error ? error.message : "Cloud sync failed",
+        lastError: message,
       });
       setSyncRuntime(failedRuntime);
+      setCloudSyncState({
+        phase: "error",
+        isSyncing: false,
+        lastError: message,
+      });
     } finally {
       setIsSyncBusy(false);
     }

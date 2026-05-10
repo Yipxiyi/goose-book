@@ -25,6 +25,36 @@
 
 ---
 
+### 2026-05-10 - v0.9.6 Home, Shelves, And Sync UI Polish
+
+#### Summary
+
+按产品反馈继续打磨首页、导航同步入口与书架页：统一“书架”命名，重排首页 Hero / Daily Drift / 编辑部书架 / 最近阅读的标题体系，移除首页“我的故事”，最近阅读限制为 3 条并提供全部故事入口；书架页全部故事里的加入书架改为图标按钮 + 弹框，选中书架页不再展示加入按钮；个人中心手动同步也会驱动右上角同步动画。
+
+#### Changed Files
+
+- `src/components/layout/Navigation.tsx` — 调整头像与云同步胶囊 padding，并保留同步中动画
+- `src/components/sync/CloudSyncPanel.tsx` — 手动立即同步 / 覆盖云端时同步更新全局 nav 动画状态
+- `src/app/page.tsx` / `src/components/home/DailyDrift.tsx` / `src/lib/services/dailyDrift.ts` — 首页 Hero、Daily Drift 文案语言、section 标题风格与切换动效统一
+- `src/app/library/page.tsx` — 全部故事加入书架改为图标入口和选择弹框，故事卡展示所属书架，选中书架页只保留移出动作
+- `src/components/story/StoryBookCard.tsx` / `src/components/story/StoryCover.tsx` — 对齐探索页最近生成卡片与封面圆角
+- `src/components/layout/ClientLayout.tsx` / `src/app/explore/page.tsx` / `src/app/graph/page.tsx` / `src/app/reader/page.tsx` / `src/lib/i18n/translations.ts` — 统一可见“书柜/Library”命名为“书架/Shelves”
+- `package.json` / `package-lock.json` — 版本升级到 `0.9.6`
+
+#### Verification
+
+- `npm run lint` — passed
+- `npm run test` — passed, 14 files / 31 tests
+- `npm run build` — passed
+- `npm run cf:pages:bundle` — passed
+- `git diff --check` — passed
+- Browser local verification on `http://localhost:3001/?verify=096` — confirmed Chinese Hero title/slogan/CTA, Daily Drift Chinese eyebrow, unified homepage section copy, removed “我的故事”, and footer “书架” label
+- Headless browser English preference check — confirmed Home Hero and Daily Drift switch to English copy
+- Browser local verification on `/library?verify=096` and `/explore?verify=096` — confirmed visible “书架” naming and empty-state routes render without stale “书柜” wording
+- Headless mobile footer check at 390px width — confirmed footer brand block text renders in the mobile layout with favicon/name/slogan/copyright content
+
+---
+
 ### 2026-05-10 - v0.9.5 Automatic Cloud Sync Queue
 
 #### Summary

@@ -218,7 +218,7 @@ export function StoryCover({ story, compact = false }: StoryCoverProps) {
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[0.45rem] border border-white/50 shadow-[0_18px_30px_rgba(47,43,40,0.18)] ${
+      className={`relative overflow-hidden rounded-[0.55rem] border border-white/50 shadow-[0_18px_30px_rgba(47,43,40,0.18)] ${
         compact ? "aspect-[2/3]" : "aspect-[2/3]"
       }`}
       style={{

@@ -495,7 +495,7 @@ export default function ExplorePage() {
           </div>
 
           <div className="hidden text-xs font-sans font-bold uppercase tracking-wider text-[#7D746D] lg:mb-3 lg:block">
-            {lang === "zh" ? "书柜" : "Library"}
+            {lang === "zh" ? "书架" : "Shelves"}
           </div>
           <div className="mb-5 grid gap-3">
             {paginatedShelves.length > 0 ? (
@@ -1079,8 +1079,8 @@ export default function ExplorePage() {
               ) : (
                 <div className="rounded-2xl border border-dashed border-[#E8DED8] bg-[#F6F1EE] p-5 text-sm font-sans font-bold text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
                   {lang === "zh"
-                    ? "还没有自定义书架。先到书柜里创建一个书架。"
-                    : "No custom shelves yet. Create one in Library first."}
+                    ? "还没有自定义书架。先到书架页里创建一个书架。"
+                    : "No custom shelves yet. Create one on the Shelves page first."}
                 </div>
               )}
             </div>
