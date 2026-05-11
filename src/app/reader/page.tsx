@@ -1023,7 +1023,7 @@ export default function ReaderPage() {
               <span>{t("reader.share")}</span>
             </button>
             {showShareMenu && (
-              <div className="absolute left-0 top-full z-10 mt-2 w-72 rounded-2xl border border-[#E8DED8] bg-white p-3 shadow-[0_18px_48px_rgba(47,43,40,0.14)] dark:border-gray-700 dark:bg-gray-900 sm:left-auto sm:right-0">
+              <div className="absolute left-0 top-full z-10 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-[#E8DED8] bg-white p-3 shadow-[0_16px_36px_rgba(47,43,40,0.12)] dark:border-gray-700 dark:bg-gray-900 sm:left-auto sm:right-0">
                 <label className="block font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D] dark:text-gray-400">
                   {lang === "zh" ? "发布层级" : "Publish layer"}
                 </label>

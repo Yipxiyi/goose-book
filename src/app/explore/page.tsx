@@ -484,20 +484,6 @@ export default function ExplorePage() {
             >
               {lang === "zh" ? "问题探索" : "Question Explorer"}
             </button>
-            <div className="min-w-[14rem] rounded-2xl border border-[#E8DED8] bg-white p-3 font-sans shadow-[0_12px_26px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-800 lg:w-full">
-              <button
-                type="button"
-                onClick={() => router.push("/workspace?new=1")}
-                className="w-full rounded-xl bg-[#2F2B28] px-4 py-3 text-sm font-black text-white transition-colors hover:bg-[#3B352F] dark:bg-gray-100 dark:text-gray-950"
-              >
-                Goose Workspace
-              </button>
-              <p className="mt-2 text-xs font-bold leading-5 text-[#7D746D] dark:text-gray-400">
-                {lang === "zh"
-                  ? "用于编辑长篇图书、章节结构、Story Bible 和 AI 写作控制。"
-                  : "Use it for book editing, chapter structure, Story Bible, and AI writing controls."}
-              </p>
-            </div>
             {isGenerating && (
               <button
                 type="button"
@@ -506,6 +492,21 @@ export default function ExplorePage() {
                 {lang === "zh" ? "生成中" : "Generating"}
               </button>
             )}
+          </div>
+
+          <div className="mb-5 rounded-[1.35rem] border border-[#E8DED8] bg-white p-3 font-sans shadow-[0_12px_26px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-800">
+            <button
+              type="button"
+              onClick={() => router.push("/workspace?new=1")}
+              className="w-full rounded-xl bg-[#2F2B28] px-4 py-3 text-sm font-black text-white transition-colors hover:bg-[#3B352F] active:translate-y-px dark:bg-gray-100 dark:text-gray-950"
+            >
+              Goose Workspace
+            </button>
+            <p className="mt-2 text-xs font-bold leading-5 text-[#7D746D] dark:text-gray-400">
+              {lang === "zh"
+                ? "用于编辑长篇图书、章节结构、Story Bible 和 AI 写作控制。"
+                : "Use it for book editing, chapter structure, Story Bible, and AI writing controls."}
+            </p>
           </div>
 
           <div className="hidden text-xs font-sans font-bold uppercase tracking-wider text-[#7D746D] lg:mb-3 lg:block">

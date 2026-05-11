@@ -25,6 +25,37 @@
 
 ---
 
+### 2026-05-12 - v0.16.3 Design Taste Polish
+
+#### Summary
+
+按 Design Taste Frontend 审查落地 0.16 设计语言统一：探索页 Goose Workspace 入口从横向 tab 容器移出，改为独立入口块，避免手机端横向滚动项过高过宽；Reader 分享菜单降低视觉厚度，并增加移动端宽度约束，防止小屏裁切。
+
+#### Changed Files
+
+- `src/app/explore/page.tsx` — 重排 Goose Workspace 入口位置，保持探索页移动端触控稳定
+- `src/app/reader/page.tsx` — 优化分享菜单移动端约束与 Reader 内视觉厚度
+- `package.json` / `package-lock.json` — 版本升级到 `0.16.3`
+
+#### Key Decisions
+
+- 不引入新的视觉系统或动效依赖，严格沿用 Goose Book 的暖色、圆润、贴纸感卡片语言；Reader 内保持更克制的阅读器语气。
+
+#### Verification
+
+- `npm run lint`
+- `npx tsc --noEmit`
+- `npm run build`
+- `npm run test`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+- Playwright visual overflow probe: `mobile-explore overflow=0`, `mobile-profile overflow=0`, `desktop-explore overflow=0`
+
+#### Remaining Work
+
+- Code Review 后提交、推送并确认 Cloudflare Pages 生产部署。
+
 ### 2026-05-12 - v0.16.2 Navigation And Reader UI Cleanup
 
 #### Summary
