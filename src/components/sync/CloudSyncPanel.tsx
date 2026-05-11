@@ -865,7 +865,7 @@ export function CloudSyncPanel() {
       </section>
 
       <section className="rounded-[24px] border border-[#E8DED8] bg-white p-5 shadow-[0_16px_36px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-900">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
           <div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
@@ -904,12 +904,12 @@ export function CloudSyncPanel() {
             />
           </div>
 
-          <div className="flex flex-wrap gap-3 lg:justify-end">
+          <div className="grid gap-3 rounded-[18px] border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
             <button
               type="button"
               onClick={() => void handleInstallApp()}
               disabled={!installPromptEvent || isStandalone}
-              className="rounded-full bg-[#FBB929] px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
+              className="w-full rounded-2xl bg-[#FBB929] px-4 py-3 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
             >
               {isStandalone
                 ? preferences.uiLanguage === "zh"
@@ -921,7 +921,7 @@ export function CloudSyncPanel() {
             </button>
             <a
               href="/offline"
-              className="rounded-full border border-[#E8DED8] bg-white px-4 py-2 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+              className="w-full rounded-2xl border border-[#E8DED8] bg-white px-4 py-3 text-center text-sm font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
             >
               {preferences.uiLanguage === "zh"
                 ? "查看离线页"

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, X } from "@phosphor-icons/react";
+import { CaretLeft, Plus, X } from "@phosphor-icons/react";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import { StoryCover } from "@/components/story/StoryCover";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
@@ -164,6 +164,13 @@ export default function LibraryPage() {
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8 rounded-[2rem] border border-[#E8DED8] bg-white p-6 shadow-[0_18px_48px_rgba(47,43,40,0.08)] dark:border-gray-800 dark:bg-gray-900">
+        <Link
+          href="/explore"
+          className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+        >
+          <CaretLeft size={16} weight="bold" />
+          {lang === "zh" ? "返回" : "Back"}
+        </Link>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
@@ -178,12 +185,6 @@ export default function LibraryPage() {
                 : "Shelves are created and named by you. After stories are generated, you can place them into one or more custom shelves."}
             </p>
           </div>
-          <Link
-            href="/explore"
-            className="w-fit rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-          >
-            {lang === "zh" ? "返回探索" : "Back to Explore"}
-          </Link>
         </div>
       </div>
 
@@ -418,26 +419,27 @@ function StoryTile({
           </div>
         </div>
       </div>
-      <div className="mt-4 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/workspace?storyId=${story.id}`}
-            className="rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+        {canAssignToShelf ? (
+          <button
+            type="button"
+            onClick={() => setIsAssignOpen(true)}
+            className="inline-flex items-center gap-2 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
           >
-            {lang === "zh" ? "写作" : "Write"}
-          </Link>
-          {canAssignToShelf && (
-            <button
-              type="button"
-              onClick={() => setIsAssignOpen(true)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-[#F6F1EE] text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-              aria-label={lang === "zh" ? "加入书架" : "Add to shelf"}
-              title={lang === "zh" ? "加入书架" : "Add to shelf"}
-            >
-              <Plus size={18} weight="bold" />
-            </button>
-          )}
-        </div>
+            <Plus size={17} weight="bold" />
+            {lang === "zh" ? "加入书架" : "Add to shelf"}
+          </button>
+        ) : (
+          <div className="text-xs font-sans font-bold text-[#7D746D] dark:text-gray-400">
+            {joinedShelves.length > 0
+              ? lang === "zh"
+                ? "已归入书架"
+                : "Already shelved"
+              : lang === "zh"
+              ? "先创建书架后再整理"
+              : "Create a shelf to organize"}
+          </div>
+        )}
         {selectedShelfId && (
           <button
             type="button"

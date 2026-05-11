@@ -234,6 +234,7 @@ export default function ReaderPage() {
   const [deepModeNotice, setDeepModeNotice] = useState("");
   const [todayTokenTotal, setTodayTokenTotal] = useState(0);
   const [showExport, setShowExport] = useState(false);
+  const [showShareMenu, setShowShareMenu] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
   const [showReaderSettings, setShowReaderSettings] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -998,7 +999,7 @@ export default function ReaderPage() {
   return (
     <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <button
           type="button"
           onClick={() => router.back()}
@@ -1007,59 +1008,82 @@ export default function ReaderPage() {
           <CaretLeft size={16} weight="bold" />
           {t("reader.back")}
         </button>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-3 py-1 text-xs font-sans text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
-            <ShareNetwork size={15} weight="bold" />
-            <label>{t("reader.share")}</label>
-            <select
-              value={shareState.sharedLayer}
-              onChange={(event) =>
-                setShareState((current) => ({
-                  ...current,
-                  sharedLayer: Number(event.target.value),
-                }))
-              }
-              className="bg-transparent text-gray-700 dark:text-gray-200"
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setShowShareMenu((value) => !value);
+                setShowExport(false);
+              }}
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-3 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+              title={t("reader.share")}
             >
-              {currentStory.layers.map((layer) => (
-                <option key={layer.id} value={layer.level}>
-                  {layer.codeName}
-                </option>
-              ))}
-            </select>
-            {!shareState.shareId ? (
-              <button
-                type="button"
-                onClick={() => setShowPublishDialog(true)}
-                className="font-semibold text-[#E89B00]"
-              >
-                {lang === "zh" ? "发布" : "Publish"}
-              </button>
-            ) : (
-              <button type="button" onClick={handleRevokeShare} className="text-red-500">
-                {shareState.loading ? "..." : t("general.delete")}
-              </button>
+              <ShareNetwork size={18} weight="bold" />
+              <span>{t("reader.share")}</span>
+            </button>
+            {showShareMenu && (
+              <div className="absolute left-0 top-full z-10 mt-2 w-72 rounded-2xl border border-[#E8DED8] bg-white p-3 shadow-[0_18px_48px_rgba(47,43,40,0.14)] dark:border-gray-700 dark:bg-gray-900 sm:left-auto sm:right-0">
+                <label className="block font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D] dark:text-gray-400">
+                  {lang === "zh" ? "发布层级" : "Publish layer"}
+                </label>
+                <select
+                  value={shareState.sharedLayer}
+                  onChange={(event) =>
+                    setShareState((current) => ({
+                      ...current,
+                      sharedLayer: Number(event.target.value),
+                    }))
+                  }
+                  className="mt-2 w-full rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                >
+                  {currentStory.layers.map((layer) => (
+                    <option key={layer.id} value={layer.level}>
+                      {layer.codeName}
+                    </option>
+                  ))}
+                </select>
+                {!shareState.shareId ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPublishDialog(true);
+                      setShowShareMenu(false);
+                    }}
+                    className="mt-3 w-full rounded-xl bg-[#FBB929] px-4 py-2.5 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+                  >
+                    {lang === "zh" ? "发布分享页" : "Publish share page"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleRevokeShare()}
+                    className="mt-3 w-full rounded-xl border border-red-200 px-4 py-2.5 font-sans text-sm font-black text-red-600 transition-colors hover:bg-red-50"
+                  >
+                    {shareState.loading ? "..." : t("general.delete")}
+                  </button>
+                )}
+                <p className="mt-3 text-xs font-sans font-bold leading-5 text-[#7D746D] dark:text-gray-400">
+                  {lang === "zh"
+                    ? "分享发布会创建公开或仅链接可见的阅读页；GooseHub 上架在发布弹框里选择。"
+                    : "Create a public or unlisted reading page; GooseHub listing is selected in the publish dialog."}
+                </p>
+              </div>
             )}
           </div>
           <Link
-            href={`/graph?id=${currentStory.id}`}
-            className="rounded-full border border-[#E8DED8] bg-white px-3 py-2 font-sans text-xs font-black text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
-          >
-            {lang === "zh" ? "宇宙图" : "Graph"}
-          </Link>
-          <Link
             href={`/workspace?storyId=${currentStory.id}`}
-            className="rounded-full border border-[#E8DED8] bg-white px-3 py-2 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            className="inline-flex h-10 items-center rounded-full border border-[#E8DED8] bg-white px-3 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
           >
-            {lang === "zh" ? "写作空间" : "Workspace"}
+            {lang === "zh" ? "编辑故事" : "Edit Story"}
           </Link>
           <button
             type="button"
             onClick={() => void toggleFavorite(currentStory.id)}
-            className={`rounded-full border p-2 transition-colors ${
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
               currentStory.isFavorited
                 ? "border-[#FBB929] bg-[#FBB929]/20 text-[#E89B00]"
-                : "border-[#E8DED8] bg-white text-[#7D746D] hover:text-[#E89B00] dark:border-gray-700 dark:bg-gray-900"
+                : "border-[#E8DED8] bg-white text-[#7D746D] hover:border-[#FBB929] hover:text-[#E89B00] dark:border-gray-700 dark:bg-gray-900"
             }`}
             title={
               currentStory.isFavorited
@@ -1075,14 +1099,17 @@ export default function ReaderPage() {
           <div className="relative">
             <button
               type="button"
-              onClick={() => setShowExport(!showExport)}
-              className="rounded-full border border-[#E8DED8] bg-white p-2 text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900"
+              onClick={() => {
+                setShowExport(!showExport);
+                setShowShareMenu(false);
+              }}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900"
               title={t("reader.export")}
             >
               <Export size={19} weight="bold" />
             </button>
             {showExport && (
-              <div className="absolute right-0 top-full mt-2 bg-white dark:bg-gray-800 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 py-2 z-10 min-w-[180px]">
+              <div className="absolute right-0 top-full z-10 mt-2 min-w-[180px] rounded-xl border border-gray-200 bg-white py-2 shadow-lg dark:border-gray-700 dark:bg-gray-800">
                 <button
                   onClick={() => handleExport("epub")}
                   className="w-full px-4 py-2 text-left text-sm font-sans hover:bg-gray-50 dark:hover:bg-gray-700"
@@ -1764,7 +1791,7 @@ export default function ReaderPage() {
               type="button"
               onClick={() =>
                 router.push(
-                  `/journey?view=current-story&storyId=${currentStory.id}`
+                  `/settings?tab=journey&view=current-story&storyId=${currentStory.id}`
                 )
               }
               className="rounded-full border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 dark:border-goose-700 dark:text-goose-300"

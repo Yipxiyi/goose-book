@@ -125,7 +125,10 @@ test("configures an API profile, generates a story, shares it, opens the public 
     page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()
   ).toBeVisible();
 
-  await page.getByRole("button", { name: /发布|Publish/ }).click();
+  await page.getByRole("button", { name: /分享|Share/ }).click();
+  await page
+    .getByRole("button", { name: /发布分享页|Publish share page/ })
+    .click();
   await page
     .getByRole("dialog")
     .getByLabel(/可见性|Visibility/)

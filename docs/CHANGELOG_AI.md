@@ -25,6 +25,42 @@
 
 ---
 
+### 2026-05-12 - v0.16.2 Navigation And Reader UI Cleanup
+
+#### Summary
+
+落地 0.16 第三批门禁：移除顶栏“写作”入口，将 Goose Workspace 入口放到探索页创建故事区域并补充功能说明；书架页返回按钮改为左侧“返回”，故事卡片移除底部写作按钮并重做加入书架操作；阅读器右上角工具栏统一按钮样式，分享发布入口整合进分享菜单，移除宇宙图入口，并将写作入口命名为“编辑故事”。同时压缩探索页图书详情和编辑弹框在手机端的封面占位，优化个人中心 PWA/离线板块排版，并补齐离线页中英文适配。
+
+#### Changed Files
+
+- `src/components/layout/Navigation.tsx` — 顶栏移除 Workspace 入口
+- `src/app/explore/page.tsx` — 新增 Goose Workspace 入口，优化图书详情移动端布局与编辑入口命名
+- `src/app/library/page.tsx` — 返回按钮左置并重命名，故事卡片移除写作按钮，重做加入书架操作
+- `src/app/reader/page.tsx` — 统一工具栏按钮，分享发布移入菜单，移除宇宙图入口，写作入口更名为编辑故事
+- `src/components/sync/CloudSyncPanel.tsx` — 优化 PWA 安装与离线板块排版
+- `src/app/offline/page.tsx` — 根据系统语言显示中英文，并指向 Settings Journey tab
+- `src/lib/i18n/translations.ts` — 书市更名为书集，Workspace 标签统一
+- `package.json` / `package-lock.json` — 版本升级到 `0.16.2`
+
+#### Key Decisions
+
+- 保留 `/workspace` 和 `/graph` 路由兼容性，但从主导航与 Reader 工具栏移除低频入口，避免新用户路径过载。
+- Goose Workspace 作为长篇编辑工作台从探索页进入，和“从问题生成故事”的轻量生成路径明确区分。
+
+#### Verification
+
+- `npm run lint`
+- `npx tsc --noEmit`
+- `npm run build`
+- `npm run test`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+
+#### Remaining Work
+
+- Code Review 后提交、推送并确认 Cloudflare Pages 生产部署。
+
 ### 2026-05-12 - v0.16.1 Journey Settings Integration
 
 #### Summary

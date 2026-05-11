@@ -482,8 +482,22 @@ export default function ExplorePage() {
                   : "border-gray-200 bg-white text-gray-700 hover:border-goose-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
               }`}
             >
-              {lang === "zh" ? "创建新故事" : "Create New Story"}
+              {lang === "zh" ? "问题探索" : "Question Explorer"}
             </button>
+            <div className="min-w-[14rem] rounded-2xl border border-[#E8DED8] bg-white p-3 font-sans shadow-[0_12px_26px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-800 lg:w-full">
+              <button
+                type="button"
+                onClick={() => router.push("/workspace?new=1")}
+                className="w-full rounded-xl bg-[#2F2B28] px-4 py-3 text-sm font-black text-white transition-colors hover:bg-[#3B352F] dark:bg-gray-100 dark:text-gray-950"
+              >
+                Goose Workspace
+              </button>
+              <p className="mt-2 text-xs font-bold leading-5 text-[#7D746D] dark:text-gray-400">
+                {lang === "zh"
+                  ? "用于编辑长篇图书、章节结构、Story Bible 和 AI 写作控制。"
+                  : "Use it for book editing, chapter structure, Story Bible, and AI writing controls."}
+              </p>
+            </div>
             {isGenerating && (
               <button
                 type="button"
@@ -583,13 +597,13 @@ export default function ExplorePage() {
         <main className="min-w-0">
           {selectedStory && selectedSectionId !== "new-story" && (
             <section className="mb-6 rounded-[2rem] border border-[#E8DED8] bg-white p-6 shadow-[0_20px_44px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-800">
-              <div className="grid gap-5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-5">
                 <StoryBookCard story={selectedStory} selected compactOnly />
-                <div>
+                <div className="min-w-0">
                   <div className="mb-2 text-sm font-sans font-semibold text-[#7D746D] dark:text-gray-400">
                     {lang === "zh" ? "故事信息" : "Story info"}
                   </div>
-                  <h2 className="text-2xl font-black text-[#2F2B28] dark:text-gray-100">
+                  <h2 className="text-xl font-black leading-tight text-[#2F2B28] dark:text-gray-100 sm:text-2xl">
                     {selectedStory.title}
                   </h2>
                   <div className="mt-3 flex flex-wrap gap-2 text-sm font-sans text-[#7D746D] dark:text-gray-300">
@@ -677,7 +691,7 @@ export default function ExplorePage() {
                       }
                       className="rounded-2xl bg-[#2F2B28] px-5 py-3 font-sans text-sm font-black text-white shadow-[0_10px_22px_rgba(47,43,40,0.16)] transition-all hover:-translate-y-0.5 hover:bg-[#3B352F] active:translate-y-0 dark:bg-gray-100 dark:text-gray-950"
                     >
-                      {lang === "zh" ? "进入写作空间" : "Open Workspace"}
+                      {lang === "zh" ? "编辑故事" : "Edit Story"}
                     </button>
                     <button
                       type="button"
@@ -939,7 +953,7 @@ export default function ExplorePage() {
               </button>
             </div>
 
-            <div className="mt-6 grid gap-6 md:grid-cols-[9rem_minmax(0,1fr)]">
+            <div className="mt-6 grid grid-cols-[6.5rem_minmax(0,1fr)] gap-4 md:grid-cols-[9rem_minmax(0,1fr)] md:gap-6">
               <StoryBookCard
                 story={{
                   ...editingStory,

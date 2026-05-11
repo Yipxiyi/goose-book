@@ -10,7 +10,6 @@ import {
   GlobeHemisphereEast,
   House,
   Books,
-  PencilSimpleLine,
   SpinnerGap,
 } from "@phosphor-icons/react";
 import { useCloudSyncStore } from "@/lib/stores/cloudSyncStore";
@@ -19,7 +18,6 @@ import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 const navItems = [
   { href: "/", labelKey: "nav.home", icon: House },
   { href: "/explore", labelKey: "nav.exploreLibrary", icon: Books },
-  { href: "/workspace?new=1", labelKey: "nav.workspace", icon: PencilSimpleLine },
   { href: "/goosehub", labelKey: "nav.goosehub", icon: GlobeHemisphereEast },
   { href: "/settings", labelKey: "nav.settings", icon: GearSix },
 ];
@@ -73,8 +71,6 @@ export function Navigation() {
                 : item.href === "/explore"
                 ? pathname.startsWith("/explore") ||
                   pathname.startsWith("/library")
-                : item.href.startsWith("/workspace")
-                ? pathname.startsWith("/workspace")
                 : item.href === "/goosehub"
                 ? pathname.startsWith("/goosehub") ||
                   pathname.startsWith("/author")
