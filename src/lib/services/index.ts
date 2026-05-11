@@ -18,3 +18,4 @@ export * from "./supabaseSync";
 export * from "./shelfGenerator";
 export * from "./storyGraph";
 export * from "./rabbitHoleEngine";
+export * from "./writingPipeline";

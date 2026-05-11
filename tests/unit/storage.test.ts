@@ -2,13 +2,16 @@
 
 import {
   getAllStories,
+  getBookProjects,
   getHistory,
   getStorageMode,
   getTokenUsageByPeriod,
+  saveBookProject,
   saveHistory,
   saveStory,
   saveTokenUsage,
 } from "@/lib/storage";
+import { createBlankBookProject } from "@/lib/services";
 import type { Story } from "@/types";
 
 const STORY: Story = {
@@ -63,5 +66,26 @@ describe("storage service fallback", () => {
     await expect(getAllStories()).resolves.toHaveLength(1);
     await expect(getHistory()).resolves.toHaveLength(1);
     await expect(getTokenUsageByPeriod("day")).resolves.toHaveLength(1);
+  });
+
+  it("does not let older book project snapshots overwrite newer drafts", async () => {
+    const project = createBlankBookProject("en", "en");
+    const newerProject = {
+      ...project,
+      title: "Newer draft",
+      updatedAt: "2026-05-11T10:00:00.000Z",
+    };
+    const olderProject = {
+      ...project,
+      title: "Older draft",
+      updatedAt: "2026-05-11T09:00:00.000Z",
+    };
+
+    await saveBookProject(newerProject);
+    await saveBookProject(olderProject);
+
+    await expect(getBookProjects()).resolves.toMatchObject([
+      { id: project.id, title: "Newer draft" },
+    ]);
   });
 });

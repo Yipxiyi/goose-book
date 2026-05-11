@@ -25,6 +25,77 @@
 
 ---
 
+### 2026-05-11 - v0.10.0 Goose Workspace And Reader Stability
+
+#### Summary
+
+按 v0.10 spec 开始把 Goose Book 从“生成后阅读”推进到“创作优先”：新增 Goose Workspace 三栏写作空间、图书级 BookProject 数据模型、Story Bible / Writer Memory / 文体写作 pipeline，并把现有故事从 Reader/Explore/Library 入口接入写作空间。同时修复 Reader 章节解析与阅读进度稳定性问题，为长篇章节写作和后续公开出版链路打基础。
+
+#### Changed Files
+
+- `src/types/story.ts` — 新增 Workspace、BookProject、Story Bible、Writer Memory、文体与 pipeline 类型
+- `src/lib/services/writingPipeline.ts` — 新增文体策略、去 AI 味约束、BookProject 创建与 prompt planning
+- `src/lib/storage/indexeddb.ts` / `src/lib/stores/storyStore.ts` — 新增 `bookProjects` 持久化与 Zustand action
+- `src/app/workspace/page.tsx` / `src/components/workspace/*` — 新增三栏 Goose Workspace
+- `src/app/reader/page.tsx` / `src/lib/markdown/chapterParser.ts` / `src/lib/services/storageRepair.ts` — 稳定章节 ID、补齐新增 layer 章节、保护阅读进度恢复
+- `src/app/explore/page.tsx` / `src/app/library/page.tsx` / `src/components/layout/Navigation.tsx` — 增加 Workspace 入口
+- `src/app/settings/page.tsx` — 明确 Settings 仅保留全局默认，当前图书创作参数进入 Workspace
+- `tests/unit/writingPipeline.test.ts` / `tests/unit/chapterParser.test.ts` — 覆盖文体 pipeline 与稳定章节解析
+- `package.json` / `package-lock.json` — 版本升级到 `0.10.0`
+
+#### Key Decisions
+
+- v0.10 不重写现有 story/read flow；以 `BookProject` 作为 Workspace 源数据，现有 story 可一键转换进入 Workspace。
+- Settings 中的叙事风格、阅读深度等保留为快速探索/新书默认值，单本书的文体、语气、节奏、创造性、对白密度和角色密度由 Workspace 管理。
+- Reader 修复优先保持现有结构：稳定 chapter id、补齐新 layer chapter、避免恢复进度前被 page 0 覆盖，不引入新渲染依赖。
+- Code Review 后将 Workspace 自动保存改为本地 draft + debounce 持久化，避免旧 render 快照覆盖新输入；同时移除面向用户暴露的内部 Prompt Preview。
+
+#### Verification
+
+- `npm run lint` — passed
+- `npx tsc --noEmit` — passed
+- `npm run test` — passed, 16 files / 37 tests
+- `npm run build` — passed
+- `npm run cf:pages:bundle` — passed
+- `npm run e2e` — passed, 1 test
+- `git diff --check` — passed
+- Browser check — `/workspace?new=1` renders Workspace panels; `/settings#narrative` renders Workspace migration notice
+
+#### Remaining Work
+
+- v0.10 还需完成 commit/push 与线上部署确认。
+
+---
+
+### 2026-05-11 - PRD Publishing Platform Patch
+
+#### Summary
+
+按产品方向要求对 PRD 进行增量补丁式更新：保留原有知识故事化、分层阅读、BYOK 与云同步上下文，在 PRD 中追加 AI-native Publishing Platform、Goose Workspace、Agent Writing Pipeline、Genre-aware Writing、Anti-AI-Flavor、Reader Stability、Settings 迁移和轻量发布架构方向。新的 v0.10 调整为 Goose Workspace + Reader Stability Upgrade，原 v0.10-v0.13 路线整体顺延到 v0.11-v0.14。
+
+#### Changed Files
+
+- `docs/PRD.md` — 追加产品定位、v0.10 Workspace/Reader 升级、写书 Agent 管线、文体系统、去 AI 味策略、发布平台与 Roadmap Patch
+- `docs/CHANGELOG_AI.md` — 记录本次 PRD 补丁更新
+
+#### Key Decisions
+
+- 保留原 PRD 的章节顺序与历史描述，仅通过补丁段落追加新方向
+- 将 Goose Book 的核心用户身份从 Prompt User 调整为 Writer / Author
+- 明确 Goose Workspace 是创作空间，不是 Chat UI 或 AI Playground
+- 将 GooseHub 长期架构约束为轻量注册表与静态优先发布，而不是重社区数据库
+
+#### Verification
+
+- `sed -n '1,260p' docs/PRD.md`
+- `git diff -- docs/PRD.md docs/CHANGELOG_AI.md`
+
+#### Remaining Work
+
+- 后续实现前仍需把 PRD 新方向同步拆分到 `docs/SPEC.md`、`docs/ARCHITECTURE.md` 和具体 v0.10 任务计划。
+
+---
+
 ### 2026-05-10 - v0.9.6 Home, Shelves, And Sync UI Polish
 
 #### Summary

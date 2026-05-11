@@ -1,0 +1,238 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { v4 as uuid } from "uuid";
+import { ArrowSquareOut, FloppyDisk } from "@phosphor-icons/react";
+import { AgentControlPanel } from "./AgentControlPanel";
+import { ChapterListPanel } from "./ChapterListPanel";
+import { WritingCanvas } from "./WritingCanvas";
+import { touchBookProject } from "@/lib/services/writingPipeline";
+import type { BookChapterDraft, BookProject } from "@/types";
+
+interface WorkspaceShellProps {
+  project: BookProject;
+  lang: "zh" | "en";
+  onSave: (project: BookProject) => Promise<void>;
+}
+
+type ProjectUpdater = (project: BookProject) => BookProject;
+
+const AUTOSAVE_DELAY_MS = 500;
+
+export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
+  const [draftProject, setDraftProject] = useState(project);
+  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">(
+    "saved"
+  );
+  const draftProjectRef = useRef(project);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    const current = draftProjectRef.current;
+    if (project.id !== current.id || project.updatedAt > current.updatedAt) {
+      draftProjectRef.current = project;
+      setDraftProject(project);
+      setSaveStatus("saved");
+    }
+  }, [project]);
+
+  const persistProject = useCallback(
+    (nextProject: BookProject) => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+
+      setSaveStatus("saving");
+      saveChainRef.current = saveChainRef.current
+        .catch(() => undefined)
+        .then(() => onSave(nextProject))
+        .then(() => {
+          if (draftProjectRef.current.updatedAt === nextProject.updatedAt) {
+            setSaveStatus("saved");
+          }
+        })
+        .catch(() => setSaveStatus("error"));
+    },
+    [onSave]
+  );
+
+  const scheduleSave = useCallback(
+    (nextProject: BookProject) => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+      setSaveStatus("saving");
+      saveTimerRef.current = setTimeout(
+        () => persistProject(nextProject),
+        AUTOSAVE_DELAY_MS
+      );
+    },
+    [persistProject]
+  );
+
+  useEffect(
+    () => () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    },
+    []
+  );
+
+  const updateProject = (updater: ProjectUpdater) => {
+    setDraftProject((current) => {
+      const nextProject = touchBookProject(updater(current));
+      draftProjectRef.current = nextProject;
+      scheduleSave(nextProject);
+      return nextProject;
+    });
+  };
+
+  const activeChapter =
+    draftProject.chapters.find(
+      (chapter) => chapter.id === draftProject.activeChapterId
+    ) ??
+    draftProject.chapters[0] ??
+    null;
+
+  const handleAddChapter = () => {
+    updateProject((current) => {
+      const now = new Date().toISOString();
+      const chapter: BookChapterDraft = {
+        id: uuid(),
+        title:
+          lang === "zh"
+            ? `第 ${current.chapters.length + 1} 章`
+            : `Chapter ${current.chapters.length + 1}`,
+        order: current.chapters.length + 1,
+        status: "outline",
+        stage: "chapter-outline",
+        summary: "",
+        content: "",
+        updatedAt: now,
+      };
+
+      return {
+        ...current,
+        chapters: [...current.chapters, chapter],
+        activeChapterId: chapter.id,
+      };
+    });
+  };
+
+  const handleChapterChange = (chapter: BookChapterDraft) => {
+    updateProject((current) => {
+      return {
+        ...current,
+        activeChapterId: chapter.id,
+        chapters: current.chapters.map((item) =>
+          item.id === chapter.id ? chapter : item
+        ),
+      };
+    });
+  };
+
+  return (
+    <main className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8">
+      <header className="mb-6 rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_48px_rgba(47,43,40,0.08)] dark:border-gray-800 dark:bg-gray-900">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <div className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
+              {lang === "zh" ? "Goose Workspace" : "Goose Workspace"}
+            </div>
+            <input
+              value={draftProject.title}
+              onChange={(event) =>
+                updateProject((current) => ({
+                  ...current,
+                  title: event.target.value,
+                }))
+              }
+              className="mt-2 w-full bg-transparent font-sans text-4xl font-black leading-tight text-[#2F2B28] outline-none dark:text-gray-100"
+            />
+            <p className="mt-2 max-w-3xl font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
+              {lang === "zh"
+                ? "这是图书级写作空间。先搭建结构、Story Bible 和作者声音，再逐章推进正文。"
+                : "This is the book-level writing space. Shape the structure, Story Bible, and author voice before drafting chapter by chapter."}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {draftProject.sourceStoryId && (
+              <Link
+                href={`/reader?id=${draftProject.sourceStoryId}`}
+                className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+              >
+                <ArrowSquareOut size={17} weight="bold" />
+                {lang === "zh" ? "打开阅读器" : "Open Reader"}
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => persistProject(draftProjectRef.current)}
+              className="inline-flex items-center gap-2 rounded-full bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+            >
+              <FloppyDisk size={17} weight="bold" />
+              {saveStatus === "error"
+                ? lang === "zh"
+                  ? "保存失败"
+                  : "Save failed"
+                : saveStatus === "saving"
+                ? lang === "zh"
+                  ? "保存中"
+                  : "Saving"
+                : lang === "zh"
+                ? "已自动保存"
+                : "Autosaved"}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="grid gap-6 xl:grid-cols-[20rem_minmax(0,1fr)_24rem]">
+        <ChapterListPanel
+          chapters={draftProject.chapters}
+          activeChapterId={activeChapter?.id}
+          lang={lang}
+          onSelect={(chapterId) =>
+            updateProject((current) => ({
+              ...current,
+              activeChapterId: chapterId,
+            }))
+          }
+          onAddChapter={handleAddChapter}
+        />
+        <WritingCanvas
+          chapter={activeChapter}
+          lang={lang}
+          onChange={handleChapterChange}
+        />
+        <AgentControlPanel
+          project={draftProject}
+          lang={lang}
+          onSettingsChange={(generationSettings) =>
+            updateProject((current) => ({
+              ...current,
+              genre: generationSettings.genre,
+              generationSettings,
+            }))
+          }
+          onBibleChange={(storyBible) =>
+            updateProject((current) => ({
+              ...current,
+              storyBible,
+            }))
+          }
+          onWriterMemoryChange={(writerMemory) =>
+            updateProject((current) => ({
+              ...current,
+              writerMemory,
+            }))
+          }
+        />
+      </div>
+    </main>
+  );
+}

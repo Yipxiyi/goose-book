@@ -139,8 +139,29 @@ function splitMarkdownIntoPages(
       continue;
     }
 
-    for (let index = 0; index < block.length; index += pageCharLimit) {
-      const slice = block.slice(index, index + pageCharLimit).trim();
+    const sentences = block.match(/[^.!?。！？]+[.!?。！？]?/g) ?? [block];
+    let sentencePage = "";
+    for (const sentence of sentences) {
+      const sentenceCandidate = sentencePage
+        ? `${sentencePage}${sentence}`
+        : sentence;
+      if (sentenceCandidate.length <= pageCharLimit) {
+        sentencePage = sentenceCandidate;
+        continue;
+      }
+      if (sentencePage.trim()) {
+        pages.push(sentencePage.trim());
+      }
+      sentencePage = sentence;
+    }
+
+    if (sentencePage.length <= pageCharLimit) {
+      current = sentencePage.trim();
+      continue;
+    }
+
+    for (let index = 0; index < sentencePage.length; index += pageCharLimit) {
+      const slice = sentencePage.slice(index, index + pageCharLimit).trim();
       if (slice) {
         pages.push(slice);
       }
@@ -233,6 +254,7 @@ export default function ReaderPage() {
   const visitedRef = useRef<string | null>(null);
   const savedPageRef = useRef<string>("");
   const readerContextRef = useRef<string>("");
+  const restoredContextRef = useRef<string>("");
   const pauseAfterCurrentStepRef = useRef(false);
 
   const lang = preferences.uiLanguage;
@@ -320,10 +342,12 @@ export default function ReaderPage() {
       return;
     }
     readerContextRef.current = contextKey;
+    restoredContextRef.current = "";
     setReaderPageIndex(currentLayerProgress?.pageIndex ?? 0);
     setActiveChapterId(
       currentLayerProgress?.chapterId ?? activeChaptersForHooks[0]?.id
     );
+    restoredContextRef.current = contextKey;
   }, [
     activeChaptersForHooks,
     currentLayer,
@@ -393,7 +417,13 @@ export default function ReaderPage() {
     [currentStory, shelves, stories]
   );
   useEffect(() => {
-    if (!currentStory || isStreaming || readerPages.length === 0) {
+    const contextKey = `${currentStory?.id ?? ""}:${currentStory?.currentLayer ?? ""}`;
+    if (
+      !currentStory ||
+      isStreaming ||
+      readerPages.length === 0 ||
+      restoredContextRef.current !== contextKey
+    ) {
       return;
     }
 
@@ -1032,6 +1062,12 @@ export default function ReaderPage() {
             className="rounded-full border border-[#E8DED8] bg-white px-3 py-2 font-sans text-xs font-black text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
           >
             {lang === "zh" ? "宇宙图" : "Graph"}
+          </Link>
+          <Link
+            href={`/workspace?storyId=${currentStory.id}`}
+            className="rounded-full border border-[#E8DED8] bg-white px-3 py-2 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+          >
+            {lang === "zh" ? "写作空间" : "Workspace"}
           </Link>
           <button
             type="button"

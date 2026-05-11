@@ -53,7 +53,8 @@
   }
 
   .story-content p {
-    @apply mb-5 leading-relaxed;
+    @apply mb-5;
+    line-height: inherit;
   }
 
   .story-content strong {

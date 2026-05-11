@@ -1,4 +1,3 @@
-import { v4 as uuid } from "uuid";
 import type { StoryChapter, StoryLayer } from "@/types";
 
 const HEADING_PATTERN = /^(#{1,3})\s+(.+)$/gm;
@@ -12,6 +11,10 @@ function slugify(value: string, fallback: string): string {
     .replace(/^-+|-+$/g, "");
 
   return slug || fallback;
+}
+
+function buildChapterId(layer: StoryLayer, anchor: string, order: number): string {
+  return `chapter-${layer.id}-${layer.level}-${order}-${anchor}`;
 }
 
 function estimateReadTime(content: string): number {
@@ -38,16 +41,17 @@ export function parseChaptersFromLayer(layer: StoryLayer): StoryChapter[] {
     return headings.map((match, index) => {
       const next = headings[index + 1];
       const title = match[2].trim();
+      const anchor = slugify(title, `chapter-${layer.level}-${index + 1}`);
       const content = layer.content
         .slice(match.index ?? 0, next?.index ?? layer.content.length)
         .trim();
 
       return {
-        id: uuid(),
+        id: buildChapterId(layer, anchor, index + 1),
         title,
         order: index + 1,
         layerLevel: layer.level,
-        anchor: slugify(title, `chapter-${layer.level}-${index + 1}`),
+        anchor,
         content,
         summary: summarize(content),
         estimatedReadTime: estimateReadTime(content),
@@ -67,7 +71,7 @@ export function parseChaptersFromLayer(layer: StoryLayer): StoryChapter[] {
   }
 
   return (chunks.length > 0 ? chunks : [layer.content]).map((content, index) => ({
-    id: uuid(),
+    id: buildChapterId(layer, `chapter-${layer.level}-${index + 1}`, index + 1),
     title: layer.title || `Chapter ${index + 1}`,
     order: index + 1,
     layerLevel: layer.level,

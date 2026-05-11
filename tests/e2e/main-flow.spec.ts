@@ -98,19 +98,26 @@ test.beforeEach(async ({ page }) => {
 test("configures an API profile, generates a story, shares it, opens the public share page, and exports markdown", async ({
   page,
 }) => {
-  await page.goto("/settings");
+  await page.goto("/settings#api");
 
+  await page.getByRole("button", { name: /新增 Profile|Add Profile/ }).click();
   await page.getByLabel("Profile 名称").fill("E2E Profile");
-  await page.getByLabel("API Key").fill("test-key");
+  await page.getByRole("textbox", { name: "API Key" }).fill("test-key");
   await page.getByRole("button", { name: "测试连接" }).click();
   await expect(page.getByText("连接成功")).toBeVisible();
   await page.getByRole("button", { name: /保存 Profile|Save Profile/ }).click();
 
-  await page.getByRole("link", { name: /探索|Explore/ }).click();
+  await page
+    .getByRole("navigation")
+    .first()
+    .getByRole("link", { name: /^探索$|^Explore$/ })
+    .click();
   await page.getByPlaceholder(/输入问题|Enter a question/).fill("隧道是怎么挖的？");
-  await page.getByRole("button", { name: /生成故事|Generate Story/ }).click();
-  await expect(page.getByText(/推荐层级|Recommended/)).toBeVisible();
-  await page.getByRole("button", { name: /生成 .* 故事|Generate .* Story/ }).click();
+  await page
+    .getByRole("button", {
+      name: /自动评估并生成故事|Auto-pick and generate|生成故事|Generate Story/,
+    })
+    .click();
 
   await expect(page).toHaveURL(/\/reader\?id=/);
   const readerUrl = page.url();

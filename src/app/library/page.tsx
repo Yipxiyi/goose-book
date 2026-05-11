@@ -419,19 +419,25 @@ function StoryTile({
         </div>
       </div>
       <div className="mt-4 flex items-center justify-between gap-2">
-        {canAssignToShelf ? (
-          <button
-            type="button"
-            onClick={() => setIsAssignOpen(true)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-[#F6F1EE] text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-            aria-label={lang === "zh" ? "加入书架" : "Add to shelf"}
-            title={lang === "zh" ? "加入书架" : "Add to shelf"}
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/workspace?storyId=${story.id}`}
+            className="rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
           >
-            <Plus size={18} weight="bold" />
-          </button>
-        ) : (
-          <div />
-        )}
+            {lang === "zh" ? "写作" : "Write"}
+          </Link>
+          {canAssignToShelf && (
+            <button
+              type="button"
+              onClick={() => setIsAssignOpen(true)}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-[#F6F1EE] text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+              aria-label={lang === "zh" ? "加入书架" : "Add to shelf"}
+              title={lang === "zh" ? "加入书架" : "Add to shelf"}
+            >
+              <Plus size={18} weight="bold" />
+            </button>
+          )}
+        </div>
         {selectedShelfId && (
           <button
             type="button"

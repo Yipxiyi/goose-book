@@ -42,6 +42,23 @@ function normalizeProgress(
   return normalized;
 }
 
+function normalizeChapters(story: Story) {
+  const parsedChapters = parseChaptersFromMarkdown(story.layers);
+  const existing = story.chapters ?? [];
+  const existingKeys = new Set(
+    existing.map((chapter) => `${chapter.layerLevel}:${chapter.anchor}`)
+  );
+  const missing = parsedChapters.filter(
+    (chapter) => !existingKeys.has(`${chapter.layerLevel}:${chapter.anchor}`)
+  );
+
+  return [...existing, ...missing].sort((left, right) =>
+    left.layerLevel === right.layerLevel
+      ? left.order - right.order
+      : left.layerLevel - right.layerLevel
+  );
+}
+
 export function normalizeStoryForStorage(story: Story): Story {
   const now = new Date().toISOString();
   const normalized: Story = {
@@ -58,15 +75,10 @@ export function normalizeStoryForStorage(story: Story): Story {
     updatedAt: story.updatedAt ?? story.lastReadAt ?? story.createdAt ?? now,
     readerSettings: story.readerSettings ?? DEFAULT_READER_SETTINGS,
   };
-  const chapters =
-    normalized.chapters && normalized.chapters.length > 0
-      ? normalized.chapters
-      : parseChaptersFromMarkdown(normalized.layers);
-
   return {
     ...normalized,
     cover: normalized.cover ?? generateStoryCover(normalized),
-    chapters,
+    chapters: normalizeChapters(normalized),
     bookmarks: normalized.bookmarks ?? [],
     readingProgressByLayer: normalizeProgress(normalized),
   };

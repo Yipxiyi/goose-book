@@ -139,6 +139,26 @@ export type ReadingFont =
 export type ReadingLineHeight = 1.4 | 1.6 | 1.8 | 2;
 export type ReadingLetterSpacing = "normal" | "0.02em" | "0.04em" | "0.06em";
 export type ReadingTextAlign = "left" | "center" | "right" | "justify";
+export type WritingGenre =
+  | "novel"
+  | "memoir"
+  | "essay"
+  | "biography"
+  | "travel-journal"
+  | "philosophy-notebook"
+  | "children-story"
+  | "literary-fiction";
+export type WritingPipelineStage =
+  | "theme-understanding"
+  | "narrative-planning"
+  | "story-structure"
+  | "character-building"
+  | "chapter-outline"
+  | "draft-writing"
+  | "rewrite-pass"
+  | "humanization-pass"
+  | "continuity-pass";
+export type BookChapterDraftStatus = "outline" | "draft" | "revising" | "complete";
 
 export interface StoryCover {
   algorithm: "procedural-v1";
@@ -241,6 +261,68 @@ export interface ReaderSettings {
   lineHeight: ReadingLineHeight;
   letterSpacing: ReadingLetterSpacing;
   textAlign: ReadingTextAlign;
+}
+
+export interface WorkspaceGenerationSettings {
+  genre: WritingGenre;
+  narrativeStyle?: NarrativeStyle;
+  tone: string;
+  pacing: "quiet" | "balanced" | "page-turner" | "lyrical";
+  creativity: number;
+  dialogueDensity: number;
+  characterDensity: number;
+}
+
+export interface StoryBibleCharacter {
+  id: string;
+  name: string;
+  role: string;
+  notes: string;
+}
+
+export interface StoryBible {
+  premise: string;
+  structure: string;
+  characters: StoryBibleCharacter[];
+  worldNotes: string;
+  narrativeRules: string;
+  timeline: string;
+}
+
+export interface WriterMemory {
+  voiceNotes: string;
+  continuityNotes: string;
+  stylePreferences: string;
+  updatedAt: string;
+}
+
+export interface BookChapterDraft {
+  id: string;
+  title: string;
+  order: number;
+  status: BookChapterDraftStatus;
+  stage: WritingPipelineStage;
+  summary: string;
+  content: string;
+  updatedAt: string;
+}
+
+export interface BookProject {
+  id: string;
+  title: string;
+  subtitle?: string;
+  topic: string;
+  language: StoryLanguageCode;
+  sourceStoryId?: string;
+  cover?: StoryCover;
+  genre: WritingGenre;
+  chapters: BookChapterDraft[];
+  storyBible: StoryBible;
+  writerMemory: WriterMemory;
+  generationSettings: WorkspaceGenerationSettings;
+  activeChapterId?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface DeepExplorationEstimate {

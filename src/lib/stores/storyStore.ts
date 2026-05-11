@@ -2,6 +2,7 @@ import { v4 as uuid } from "uuid";
 import { create } from "zustand";
 import { getLayerByLevel } from "@/constants";
 import type {
+  BookProject,
   CuriosityJournalEntry,
   DailyCuriosity,
   DailyDriftState,
@@ -20,6 +21,7 @@ import {
   deleteStoryShelf,
   deleteStory,
   getAllStories,
+  getBookProjects,
   getCuriosityJournal,
   getDailyCuriosities,
   getDailyDriftState,
@@ -33,6 +35,7 @@ import {
   saveDailyCuriosity,
   saveDailyDriftState,
   saveBookmark,
+  saveBookProject,
   saveHistory,
   saveKnowledgeGraph,
   saveLearningPath,
@@ -40,6 +43,7 @@ import {
   saveStory,
   saveStoryShelf,
   saveTopicSubmission,
+  deleteBookProject,
   type HistoryEntry,
 } from "@/lib/storage";
 import {
@@ -63,6 +67,7 @@ interface StoryState {
   knowledgeGraphs: KnowledgeGraphSnapshot[];
   learningPaths: LearningPath[];
   shelves: StoryShelf[];
+  bookProjects: BookProject[];
   isGenerating: boolean;
   generatingContent: string;
   generatingProgress: number;
@@ -78,6 +83,7 @@ interface StoryState {
   loadKnowledgeGraphs: () => Promise<void>;
   loadLearningPaths: () => Promise<void>;
   loadShelves: () => Promise<void>;
+  loadBookProjects: () => Promise<void>;
   addStory: (story: Story) => Promise<void>;
   updateStory: (story: Story) => Promise<void>;
   submitStoryFeedback: (storyId: string, kind: StoryFeedbackKind) => Promise<void>;
@@ -88,7 +94,9 @@ interface StoryState {
   ) => Promise<void>;
   saveLearningPathAction: (learningPath: LearningPath) => Promise<void>;
   saveShelfAction: (shelf: StoryShelf) => Promise<void>;
+  saveBookProjectAction: (bookProject: BookProject) => Promise<void>;
   deleteShelfAction: (shelfId: string) => Promise<void>;
+  deleteBookProjectAction: (bookProjectId: string) => Promise<void>;
   deleteStoryAction: (storyId: string) => Promise<void>;
   submitTopicSuggestion: (
     topic: string,
@@ -131,6 +139,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   knowledgeGraphs: [],
   learningPaths: [],
   shelves: [],
+  bookProjects: [],
   isGenerating: false,
   generatingContent: "",
   generatingProgress: 0,
@@ -187,6 +196,11 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   loadShelves: async () => {
     const shelves = await getStoryShelves();
     set({ shelves });
+  },
+
+  loadBookProjects: async () => {
+    const bookProjects = await getBookProjects();
+    set({ bookProjects });
   },
 
   addStory: async (story) => {
@@ -308,11 +322,32 @@ export const useStoryStore = create<StoryState>((set, get) => ({
     }));
   },
 
+  saveBookProjectAction: async (bookProject) => {
+    await saveBookProject(bookProject);
+    queueStorySync("book project changed");
+    set((state) => ({
+      bookProjects: [
+        bookProject,
+        ...state.bookProjects.filter((entry) => entry.id !== bookProject.id),
+      ].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
+    }));
+  },
+
   deleteShelfAction: async (shelfId) => {
     await deleteStoryShelf(shelfId);
     queueStorySync("shelf deleted");
     set((state) => ({
       shelves: state.shelves.filter((entry) => entry.id !== shelfId),
+    }));
+  },
+
+  deleteBookProjectAction: async (bookProjectId) => {
+    await deleteBookProject(bookProjectId);
+    queueStorySync("book project deleted");
+    set((state) => ({
+      bookProjects: state.bookProjects.filter(
+        (entry) => entry.id !== bookProjectId
+      ),
     }));
   },
 

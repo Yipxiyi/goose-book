@@ -144,6 +144,12 @@ export async function buildCloudSyncSnapshot(): Promise<CloudSyncSnapshot> {
     exportSettingsSnapshot(),
     exportAppData(),
   ]);
+  const cloudSafeAppData: PersistedAppData = {
+    ...appData,
+    // Workspace memory is private manuscript context. Keep it local until a
+    // dedicated zero-knowledge sync path exists.
+    bookProjects: [],
+  };
 
   return {
     version: 1,
@@ -151,7 +157,7 @@ export async function buildCloudSyncSnapshot(): Promise<CloudSyncSnapshot> {
     preferences: settings.preferences,
     apiProfiles: sanitizeApiProfiles(settings.apiProfiles),
     narrativeStylePresets: settings.narrativeStylePresets,
-    appData,
+    appData: cloudSafeAppData,
   };
 }
 
@@ -318,6 +324,12 @@ export async function mergeRemoteSnapshotIntoLocal(
     shelves: mergeByKey(
       localAppData.shelves,
       snapshot.appData.shelves ?? [],
+      (entry) => entry.id,
+      (entry) => entry.updatedAt
+    ),
+    bookProjects: mergeByKey(
+      localAppData.bookProjects,
+      snapshot.appData.bookProjects ?? [],
       (entry) => entry.id,
       (entry) => entry.updatedAt
     ),

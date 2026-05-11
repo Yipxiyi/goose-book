@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import {
+  createBlankBookProject,
   buildCloudSyncSnapshot,
   mergeRemoteSnapshotIntoLocal,
 } from "@/lib/services";
-import { saveStory } from "@/lib/storage";
+import { saveBookProject, saveStory } from "@/lib/storage";
 import {
   getApiProfiles,
   getNarrativeStylePresets,
@@ -63,6 +64,23 @@ describe("supabase sync helpers", () => {
     expect(snapshot.preferences.profile.avatarDataUrl).toBe(
       "data:image/png;base64,avatar"
     );
+  });
+
+  it("does not upload private workspace writer memory in cloud snapshots", async () => {
+    const project = {
+      ...createBlankBookProject("en", "en"),
+      writerMemory: {
+        voiceNotes: "private voice",
+        continuityNotes: "private continuity",
+        stylePreferences: "private style",
+        updatedAt: "2026-05-11T00:00:00.000Z",
+      },
+    };
+    await saveBookProject(project);
+
+    const snapshot = await buildCloudSyncSnapshot();
+
+    expect(snapshot.appData.bookProjects).toEqual([]);
   });
 
   it("merges remote data into local state while preserving local api keys", async () => {

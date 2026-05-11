@@ -10,6 +10,7 @@ import {
   Graph,
   House,
   Books,
+  PencilSimpleLine,
   SpinnerGap,
 } from "@phosphor-icons/react";
 import { useCloudSyncStore } from "@/lib/stores/cloudSyncStore";
@@ -18,6 +19,7 @@ import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 const navItems = [
   { href: "/", labelKey: "nav.home", icon: House },
   { href: "/explore", labelKey: "nav.exploreLibrary", icon: Books },
+  { href: "/workspace?new=1", labelKey: "nav.workspace", icon: PencilSimpleLine },
   { href: "/journey", labelKey: "nav.journey", icon: Graph },
   { href: "/settings", labelKey: "nav.settings", icon: GearSix },
 ];
@@ -66,6 +68,8 @@ export function Navigation() {
                 : item.href === "/explore"
                 ? pathname.startsWith("/explore") ||
                   pathname.startsWith("/library")
+                : item.href.startsWith("/workspace")
+                ? pathname.startsWith("/workspace")
                 : pathname.startsWith(item.href);
 
             const Icon = item.icon;

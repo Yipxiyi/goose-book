@@ -2,6 +2,7 @@ import { openDB, type IDBPDatabase } from "idb";
 import type {
   CuriosityJournalEntry,
   DailyCuriosity,
+  BookProject,
   KnowledgeGraphSnapshot,
   LearningPath,
   ReadingHistoryEntry,
@@ -17,7 +18,7 @@ import type {
 } from "@/types";
 
 const DB_NAME = "goose-book";
-const DB_VERSION = 7;
+const DB_VERSION = 8;
 const LOCAL_STORAGE_KEY = "goose-book-app-data";
 
 interface PersistedAppData {
@@ -32,6 +33,7 @@ interface PersistedAppData {
   bookmarks: StoryBookmark[];
   readingProgress: StoryReadingProgress[];
   shelves: StoryShelf[];
+  bookProjects: BookProject[];
   storyGraphCache: StoryGraphCacheEntry[];
   dailyDriftState: DailyDriftState[];
 }
@@ -50,6 +52,7 @@ const EMPTY_DATA: PersistedAppData = {
   bookmarks: [],
   readingProgress: [],
   shelves: [],
+  bookProjects: [],
   storyGraphCache: [],
   dailyDriftState: [],
 };
@@ -204,6 +207,18 @@ async function getDB(): Promise<GooseBookDatabase> {
         storyGraphStore.createIndex("by-updatedAt", "updatedAt");
       }
 
+      const bookProjectStore = db.objectStoreNames.contains("bookProjects")
+        ? transaction.objectStore("bookProjects")
+        : db.createObjectStore("bookProjects", {
+            keyPath: "id",
+          });
+      if (!bookProjectStore.indexNames.contains("by-updatedAt")) {
+        bookProjectStore.createIndex("by-updatedAt", "updatedAt");
+      }
+      if (!bookProjectStore.indexNames.contains("by-createdAt")) {
+        bookProjectStore.createIndex("by-createdAt", "createdAt");
+      }
+
       const driftStore = db.objectStoreNames.contains("dailyDriftState")
         ? transaction.objectStore("dailyDriftState")
         : db.createObjectStore("dailyDriftState", {
@@ -242,6 +257,7 @@ function getLocalData(): PersistedAppData {
       bookmarks: parsed.bookmarks ?? [],
       readingProgress: parsed.readingProgress ?? [],
       shelves: parsed.shelves ?? [],
+      bookProjects: parsed.bookProjects ?? [],
       storyGraphCache: parsed.storyGraphCache ?? [],
       dailyDriftState: parsed.dailyDriftState ?? [],
     };
@@ -274,6 +290,7 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       readingProgress,
       shelves,
       storyGraphCache,
+      bookProjects,
       dailyDriftState,
     ] = await Promise.all([
       db.getAllFromIndex("stories", "by-createdAt"),
@@ -288,6 +305,7 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       db.getAllFromIndex("readingProgress", "by-updatedAt"),
       db.getAllFromIndex("shelves", "by-updatedAt"),
       db.getAllFromIndex("storyGraphCache", "by-updatedAt"),
+      db.getAllFromIndex("bookProjects", "by-updatedAt"),
       db.getAllFromIndex("dailyDriftState", "by-date"),
     ]);
 
@@ -304,6 +322,7 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       readingProgress: readingProgress as StoryReadingProgress[],
       shelves: shelves as StoryShelf[],
       storyGraphCache: storyGraphCache as StoryGraphCacheEntry[],
+      bookProjects: bookProjects as BookProject[],
       dailyDriftState: dailyDriftState as DailyDriftState[],
     };
   }
@@ -335,6 +354,7 @@ async function writeAllToMode(
         "readingProgress",
         "shelves",
         "storyGraphCache",
+        "bookProjects",
         "dailyDriftState",
       ],
       "readwrite"
@@ -352,6 +372,7 @@ async function writeAllToMode(
       tx.objectStore("readingProgress").clear(),
       tx.objectStore("shelves").clear(),
       tx.objectStore("storyGraphCache").clear(),
+      tx.objectStore("bookProjects").clear(),
       tx.objectStore("dailyDriftState").clear(),
     ]);
 
@@ -379,6 +400,9 @@ async function writeAllToMode(
       ...data.shelves.map((entry) => tx.objectStore("shelves").put(entry)),
       ...data.storyGraphCache.map((entry) =>
         tx.objectStore("storyGraphCache").put(entry)
+      ),
+      ...data.bookProjects.map((entry) =>
+        tx.objectStore("bookProjects").put(entry)
       ),
       ...data.dailyDriftState.map((entry) =>
         tx.objectStore("dailyDriftState").put(entry)
@@ -668,6 +692,7 @@ export async function importAppData(
     bookmarks: snapshot.bookmarks ?? [],
     readingProgress: snapshot.readingProgress ?? [],
     shelves: snapshot.shelves ?? [],
+    bookProjects: snapshot.bookProjects ?? [],
     storyGraphCache: snapshot.storyGraphCache ?? [],
     dailyDriftState: snapshot.dailyDriftState ?? [],
   };
@@ -766,6 +791,15 @@ export async function importAppData(
                 )
             ),
             ...incoming.shelves,
+          ],
+          bookProjects: [
+            ...current.bookProjects.filter(
+              (entry) =>
+                !incoming.bookProjects.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.bookProjects,
           ],
           storyGraphCache: [
             ...current.storyGraphCache.filter(
@@ -1021,4 +1055,68 @@ export async function getReadingProgress(
   return data.readingProgress
     .filter((entry) => entry.storyId === storyId)
     .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+}
+
+export async function getBookProjects(): Promise<BookProject[]> {
+  const data = await readAllData();
+  return [...data.bookProjects].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt)
+  );
+}
+
+export async function getBookProject(
+  id: string
+): Promise<BookProject | undefined> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    return (await db.get("bookProjects", id)) as BookProject | undefined;
+  }
+
+  const data = await readAllData();
+  return data.bookProjects.find((project) => project.id === id);
+}
+
+export async function saveBookProject(project: BookProject): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    const existing = (await db.get("bookProjects", project.id)) as
+      | BookProject
+      | undefined;
+    if (existing && existing.updatedAt > project.updatedAt) {
+      return;
+    }
+    await db.put("bookProjects", project);
+    return;
+  }
+
+  const data = await readAllData();
+  const existing = data.bookProjects.find((entry) => entry.id === project.id);
+  if (existing && existing.updatedAt > project.updatedAt) {
+    return;
+  }
+
+  await writeAllData({
+    ...data,
+    bookProjects: [
+      ...data.bookProjects.filter((entry) => entry.id !== project.id),
+      project,
+    ],
+  });
+}
+
+export async function deleteBookProject(id: string): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.delete("bookProjects", id);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    bookProjects: data.bookProjects.filter((entry) => entry.id !== id),
+  });
 }
