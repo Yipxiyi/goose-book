@@ -25,6 +25,40 @@
 
 ---
 
+### 2026-05-11 - v0.14.1 Cloud Sync Activity Hotfix
+
+#### Summary
+
+修复线上右上角云同步长期显示“同步中”的问题。根因是 Workspace `bookProjects` 属于本地私有写作上下文，云同步快照已经明确排除它，但 Workspace 自动保存仍会触发云同步；同时导航把 scheduled 状态也展示为 spinning 的同步中，导致排队状态看起来像持续上传。
+
+#### Changed Files
+
+- `src/lib/stores/storyStore.ts` — Workspace book project 保存/删除不再触发云同步；阅读进度同步改为低频 debounce，避免翻页/阅读时持续触发上传
+- `src/components/layout/Navigation.tsx` — scheduled 状态改为“待同步/Queued”，只有真实 `isSyncing` 时才显示旋转图标
+- `package.json` / `package-lock.json` — 版本升级到 `0.14.1`
+
+#### Key Decisions
+
+- `bookProjects` 仍保持本地私有，不进入 Supabase 云同步快照；因此它的自动保存不应触发云端上传。
+- 阅读进度属于可同步数据，但频次应低于正文/书架/设置变更，避免阅读过程中右上角状态频繁闪动。
+- 这不是单纯动画问题；UI 展示错误放大了底层无效同步触发。
+
+#### Verification
+
+- `npx tsc --noEmit`
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- `npm run e2e`
+- `git diff --check`
+
+#### Remaining Work
+
+- 推送并确认 Cloudflare Pages 生产部署。
+
+---
+
 ### 2026-05-11 - v0.14.0 Remix And Open Publishing
 
 #### Summary

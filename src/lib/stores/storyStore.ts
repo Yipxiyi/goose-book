@@ -123,8 +123,8 @@ interface StoryState {
   recordVisit: (story: Story) => Promise<void>;
 }
 
-function queueStorySync(reason: string) {
-  queueCloudSync(reason, { mode: "upload" });
+function queueStorySync(reason: string, debounceMs?: number) {
+  queueCloudSync(reason, { mode: "upload", debounceMs });
 }
 
 export const useStoryStore = create<StoryState>((set, get) => ({
@@ -324,7 +324,6 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   saveBookProjectAction: async (bookProject) => {
     await saveBookProject(bookProject);
-    queueStorySync("book project changed");
     set((state) => ({
       bookProjects: [
         bookProject,
@@ -343,7 +342,6 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   deleteBookProjectAction: async (bookProjectId) => {
     await deleteBookProject(bookProjectId);
-    queueStorySync("book project deleted");
     set((state) => ({
       bookProjects: state.bookProjects.filter(
         (entry) => entry.id !== bookProjectId
@@ -530,8 +528,21 @@ export const useStoryStore = create<StoryState>((set, get) => ({
       updatedAt: new Date().toISOString(),
     };
     await saveReadingProgress(progress);
-    await get().updateStory(updateStoryReadingProgress(story, progress));
-    queueStorySync("reading progress changed");
+    const updated = normalizeStoryForStorage(
+      updateStoryReadingProgress(story, progress)
+    );
+    await saveStory(updated);
+    queueStorySync("reading progress changed", 15000);
+    set((state) => ({
+      stories: state.stories.map((item) =>
+        item.id === storyId ? updated : item
+      ),
+      currentStory:
+        state.currentStory?.id === storyId ? updated : state.currentStory,
+      favorites: state.favorites.map((item) =>
+        item.id === storyId ? updated : item
+      ),
+    }));
   },
 
   setGenerating: (isGenerating, content = "") =>
