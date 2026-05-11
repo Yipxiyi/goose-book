@@ -25,6 +25,46 @@
 
 ---
 
+### 2026-05-11 - v0.11.0 Public Share Pages
+
+#### Summary
+
+按 v0.11 spec 将分享能力从本地文件原型推进为 Cloudflare 可部署的公开发布层：新增 KV-backed share storage、Publish Dialog、公开作者资料、Public Reader 页面、章节导航、分享动作、举报入口和品牌化 OG SVG。公开分享记录只保存发布快照与作者公开信息，不包含 Workspace Writer Memory、私密草稿或 API Key。
+
+#### Changed Files
+
+- `src/lib/server/shareStore.ts` — 线上使用 Cloudflare KV `GOOSE_BOOK_SHARES`，本地保留 fs fallback
+- `src/lib/services/publishing.ts` — 新增发布记录构建、visibility 与作者资料规范化
+- `src/components/publishing/PublishDialog.tsx` — 新增 Reader 发布对话框
+- `src/components/share/PublicReaderShell.tsx` / `src/components/share/AuthorCard.tsx` — 新增安静文学风公开阅读页
+- `src/app/share/[id]/page.tsx` / `src/app/api/shares/*` — 升级公开页面、API 与 OG 输出
+- `wrangler.jsonc` / `wrangler.worker.jsonc` / `scripts/prepare-pages-deploy.mjs` — 添加 KV binding
+- `tests/unit/publishing.test.ts` / `tests/e2e/main-flow.spec.ts` — 覆盖发布元数据和公开分享主流程
+- `package.json` / `package-lock.json` — 版本升级到 `0.11.0`
+
+#### Key Decisions
+
+- v0.11 不引入重社交系统；`public` visibility 先作为 GooseHub v0.12 registry 的输入元数据。
+- 公开记录是 snapshot，不回连 Workspace draft，因此不会泄露 Writer Memory 或私密创作控制。
+- Cloudflare Pages Git 部署和直接部署都通过 `GOOSE_BOOK_SHARES` KV binding 读取分享记录。
+- Code Review 后明确 v0.11 Publish API 不接受 `private` visibility；可撤销 OG 图只使用短缓存，revoked/not found 响应 `no-store`。
+
+#### Verification
+
+- `npm run lint` — passed
+- `npx tsc --noEmit` — passed
+- `npm run test` — passed, 17 files / 40 tests
+- `npm run build` — passed
+- `npm run cf:pages:bundle` — passed
+- `npm run e2e` — passed, 1 test
+- `git diff --check` — passed
+
+#### Remaining Work
+
+- v0.11 还需完成 commit/push 与线上部署确认。
+
+---
+
 ### 2026-05-11 - v0.10.0 Goose Workspace And Reader Stability
 
 #### Summary

@@ -14,6 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { BookmarkPanel } from "@/components/reader/BookmarkPanel";
 import { GooseMessage } from "@/components/goose/GooseMessage";
+import { PublishDialog } from "@/components/publishing/PublishDialog";
 import { ReaderToc } from "@/components/reader/ReaderToc";
 import { ReaderToolbar } from "@/components/reader/ReaderToolbar";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
@@ -233,6 +234,7 @@ export default function ReaderPage() {
   const [deepModeNotice, setDeepModeNotice] = useState("");
   const [todayTokenTotal, setTodayTokenTotal] = useState(0);
   const [showExport, setShowExport] = useState(false);
+  const [showPublishDialog, setShowPublishDialog] = useState(false);
   const [showReaderSettings, setShowReaderSettings] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState("");
@@ -819,40 +821,6 @@ export default function ReaderPage() {
     [currentStory, updateStory, setCurrentStory]
   );
 
-  const handleCreateShare = useCallback(async () => {
-    if (!currentStory) {
-      return;
-    }
-
-    setShareState((current) => ({ ...current, loading: true }));
-    try {
-      const response = await fetch("/api/shares", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          story: currentStory,
-          sharedLayer: shareState.sharedLayer,
-        }),
-      });
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.error ?? "Share failed.");
-      }
-
-      setShareState((current) => ({
-        ...current,
-        loading: false,
-        shareId: payload.id,
-        shareUrl: payload.shareUrl,
-      }));
-    } catch (error) {
-      console.error("Share failed:", error);
-      setShareState((current) => ({ ...current, loading: false }));
-    }
-  }, [currentStory, shareState.sharedLayer]);
-
   const handleRevokeShare = useCallback(async () => {
     if (!shareState.shareId) {
       return;
@@ -1010,6 +978,14 @@ export default function ReaderPage() {
     (currentStory.readingProgressByLayer?.[String(currentStory.currentLayer)]
       ?.progress ?? currentStory.readProgress) * 100
   );
+  const publishLayerLabel =
+    currentStory.layers.find((layer) => layer.level === shareState.sharedLayer)
+      ?.codeName ?? "selected";
+  const publishAuthorDefaults = {
+    id: "local-author",
+    displayName: preferences.profile.displayName || "Goose Book Author",
+    themes: preferences.favoriteTopics,
+  };
 
   return (
     <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
@@ -1046,10 +1022,10 @@ export default function ReaderPage() {
             {!shareState.shareId ? (
               <button
                 type="button"
-                onClick={handleCreateShare}
+                onClick={() => setShowPublishDialog(true)}
                 className="font-semibold text-[#E89B00]"
               >
-                {shareState.loading ? "..." : t("general.confirm")}
+                {lang === "zh" ? "发布" : "Publish"}
               </button>
             ) : (
               <button type="button" onClick={handleRevokeShare} className="text-red-500">
@@ -1914,6 +1890,24 @@ export default function ReaderPage() {
           {currentStory.layers.length} / 5 {lang === "zh" ? "层" : "layers"}
         </div>
       </div>
+      <PublishDialog
+        authorDefaults={publishAuthorDefaults}
+        layerLabel={publishLayerLabel}
+        lang={lang}
+        open={showPublishDialog}
+        sharedLayer={shareState.sharedLayer}
+        story={currentStory}
+        onClose={() => setShowPublishDialog(false)}
+        onPublished={(payload) => {
+          setShareState((current) => ({
+            ...current,
+            loading: false,
+            shareId: payload.id,
+            shareUrl: payload.shareUrl,
+          }));
+          setShowPublishDialog(false);
+        }}
+      />
     </div>
   );
 }

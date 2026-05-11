@@ -125,7 +125,11 @@ test("configures an API profile, generates a story, shares it, opens the public 
     page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "确认" }).click();
+  await page.getByRole("button", { name: /发布|Publish/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /发布|Publish/ })
+    .click();
   const shareLink = page.locator("text=/\\/share\\//").first();
   await expect(shareLink).toBeVisible();
   const shareHrefText = await shareLink.textContent();

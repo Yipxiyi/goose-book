@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   getSharedStoryRecord,
+  isReadableSharedStoryRecord,
   revokeSharedStoryRecord,
 } from "@/lib/server/shareStore";
 
@@ -11,7 +12,7 @@ export async function GET(
   const { id } = await context.params;
   const record = await getSharedStoryRecord(id);
 
-  if (!record || record.revokedAt) {
+  if (!isReadableSharedStoryRecord(record)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 

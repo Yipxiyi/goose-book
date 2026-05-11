@@ -70,6 +70,12 @@ async function main() {
         pages_build_output_dir: ".",
         compatibility_date: "2026-05-07",
         compatibility_flags: ["nodejs_compat", "global_fetch_strictly_public"],
+        kv_namespaces: [
+          {
+            binding: "GOOSE_BOOK_SHARES",
+            id: "f428eba11ecb4d57acaafd9ff7791b4f",
+          },
+        ],
       },
       null,
       2

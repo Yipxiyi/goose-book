@@ -159,6 +159,7 @@ export type WritingPipelineStage =
   | "humanization-pass"
   | "continuity-pass";
 export type BookChapterDraftStatus = "outline" | "draft" | "revising" | "complete";
+export type BookVisibility = "private" | "unlisted" | "public";
 
 export interface StoryCover {
   algorithm: "procedural-v1";
@@ -323,6 +324,46 @@ export interface BookProject {
   activeChapterId?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PublicAuthorProfile {
+  id: string;
+  displayName: string;
+  avatarDataUrl?: string;
+  bio: string;
+  themes: string[];
+}
+
+export interface PublicShareChapter {
+  id: string;
+  title: string;
+  order: number;
+  content: string;
+  estimatedReadTime: number;
+}
+
+export interface PublicShareRecord {
+  id: string;
+  storyId: string;
+  title: string;
+  subtitle?: string;
+  summary: string;
+  sharedLayer: number;
+  content: string;
+  chapters: PublicShareChapter[];
+  narrativeStyle: string;
+  genre: WritingGenre | "knowledge-story";
+  readingTime: number;
+  visibility: BookVisibility;
+  author: PublicAuthorProfile;
+  cover?: StoryCover;
+  sourceUrl?: string;
+  sourceTitle?: string;
+  sourceSite?: string;
+  generatedAt: string;
+  publishedAt: string;
+  createdAt: string;
+  revokedAt?: string;
 }
 
 export interface DeepExplorationEstimate {
