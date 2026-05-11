@@ -67,7 +67,7 @@
 
 #### Remaining Work
 
-- v0.14 还需完成 commit/push 与线上部署确认。
+- v0.14 commit/push 已完成；Cloudflare Pages production deployment `621d28a5` 已 Active，canonical production smoke passed.
 
 ---
 
@@ -109,7 +109,7 @@
 
 #### Remaining Work
 
-- v0.13 还需完成 commit/push 与线上部署确认。
+- v0.13 commit/push 已完成；Cloudflare Pages production deployment `73224a78` 已 Active，production smoke passed.
 
 ---
 
@@ -152,7 +152,7 @@
 
 #### Remaining Work
 
-- v0.12 还需完成 commit/push 与线上部署确认。
+- v0.12 commit/push 已完成；Cloudflare Pages production deployment `3be4438f` 已 Active，production smoke passed.
 
 ---
 
@@ -192,7 +192,7 @@
 
 #### Remaining Work
 
-- v0.11 还需完成 commit/push 与线上部署确认。
+- v0.11 commit/push 已完成；Cloudflare Pages production deployment `1d319aaf` 已 Active，production smoke passed.
 
 ---
 
@@ -234,7 +234,7 @@
 
 #### Remaining Work
 
-- v0.10 还需完成 commit/push 与线上部署确认。
+- v0.10 commit/push 已完成；Cloudflare Pages production deployment 已 Active，production smoke passed.
 
 ---
 
