@@ -25,6 +25,45 @@
 
 ---
 
+### 2026-05-11 - v0.15.2 Promptless Workspace Skills
+
+#### Summary
+
+继续 v0.15 的第三道版本门禁，落地 Goose Skills 的最小可用闭环：Skill Dock 从静态卡片变为真实可点击动作，支持基于当前章节、Story Bible、Character、Lore 和结构信号生成 AI 编辑结果；同时加入本地结构分析，先在无 AI 调用前提示空章节、缺失冲突、章节长度异常、角色记忆和世界设定薄弱等问题。
+
+#### Changed Files
+
+- `src/lib/services/workspaceSkills.ts` — 新增 promptless skill 执行、AI prompt 组装、结果应用和本地结构分析
+- `src/lib/services/index.ts` — 导出 Workspace skill 服务
+- `src/components/workspace/WorkspaceShell.tsx` — 接入 LLMService，处理未配置 API、运行中状态、结果保存和 token 摘要
+- `src/components/workspace/AgentControlPanel.tsx` — Skill Dock 变为按钮，并新增 Structure Signals 面板
+- `tests/unit/workspaceSkills.test.ts` — 覆盖章节改写、结构类 skill 记忆写入和结构分析
+- `tests/e2e/workspace.spec.ts` — 覆盖结构分析面板和未配置 API 的 skill 状态
+- `package.json` / `package-lock.json` — 版本升级到 `0.15.2`
+
+#### Key Decisions
+
+- 0.15.2 只做 promptless skill 的最短闭环，不做插件市场、技能编排器或复杂 diff 编辑器。
+- 改写类技能会更新当前章节；结构类技能写入 Writer Memory / Story Bible，避免直接覆盖正文。
+- 本地结构分析先提供低成本信号，AI 的深度结构诊断通过 `Fix Pacing` 等 skill 进入 continuity memory。
+- Code Review 后修正异步 LLM 返回覆盖用户期间编辑的问题：skill 结果以局部 patch 合并到最新草稿。
+
+#### Verification
+
+- `npx tsc --noEmit`
+- `npm run lint`
+- `npm run test`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+- Code Review follow-up covered stale async skill overwrite, heuristic structure wording / negated conflict detection, and incomplete API profile guard.
+
+#### Remaining Work
+
+- 推送并确认 Cloudflare Pages 生产部署。
+
+---
+
 ### 2026-05-11 - v0.15.1 Workspace Preview And Version Compare
 
 #### Summary

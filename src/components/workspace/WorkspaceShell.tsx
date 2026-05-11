@@ -11,6 +11,12 @@ import { WorkspaceReaderPreview } from "./WorkspaceReaderPreview";
 import { PublishDialog } from "@/components/publishing/PublishDialog";
 import { LineagePanel } from "@/components/remix/LineagePanel";
 import {
+  executeWorkspaceSkill,
+  LLMService,
+  mergeWorkspaceSkillResult,
+} from "@/lib/services";
+import { usePreferencesStore } from "@/lib/stores/preferencesStore";
+import {
   createWorkspaceVersionSnapshot,
   createStoryFromBookProject,
   deleteBookChapter,
@@ -21,7 +27,12 @@ import {
   syncOutlineWithChapters,
   touchBookProject,
 } from "@/lib/services/writingPipeline";
-import type { BookChapterDraft, BookProject, PublicShareRecord } from "@/types";
+import type {
+  BookChapterDraft,
+  BookProject,
+  LLMConfig,
+  PublicShareRecord,
+} from "@/types";
 
 interface WorkspaceShellProps {
   project: BookProject;
@@ -33,12 +44,15 @@ type ProjectUpdater = (project: BookProject) => BookProject;
 
 export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
   const initialProject = normalizeBookProject(project);
+  const llmConfig = usePreferencesStore((state) => state.llmConfig);
   const [draftProject, setDraftProject] = useState(initialProject);
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishedShare, setPublishedShare] = useState<{
     shareUrl: string;
     title: string;
   } | null>(null);
+  const [runningSkillId, setRunningSkillId] = useState<string | null>(null);
+  const [skillMessage, setSkillMessage] = useState("");
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">(
     "saved"
   );
@@ -217,6 +231,50 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     });
   };
 
+  const handleRunSkill = async (skillId: string) => {
+    if (!hasUsableLLMConfig(llmConfig)) {
+      setSkillMessage(
+        lang === "zh"
+          ? "请先在设置里配置并启用 API Profile。"
+          : "Set up and activate an API profile in Settings first."
+      );
+      return;
+    }
+
+    setRunningSkillId(skillId);
+    setSkillMessage(lang === "zh" ? "Goose 正在处理..." : "Goose is working...");
+    try {
+      const result = await executeWorkspaceSkill({
+        project: draftProjectRef.current,
+        skillId,
+        activeChapterId: draftProjectRef.current.activeChapterId,
+        lang,
+        llm: new LLMService(llmConfig),
+      });
+
+      const mergedProject = mergeWorkspaceSkillResult(
+        draftProjectRef.current,
+        result
+      );
+      draftProjectRef.current = mergedProject;
+      setDraftProject(mergedProject);
+      scheduleSave(mergedProject);
+      setSkillMessage(
+        `${result.message} · ${result.usage.inputTokens}/${result.usage.outputTokens} tokens`
+      );
+    } catch (error) {
+      setSkillMessage(
+        error instanceof Error
+          ? error.message
+          : lang === "zh"
+          ? "技能执行失败，请稍后重试。"
+          : "Skill failed. Try again."
+      );
+    } finally {
+      setRunningSkillId(null);
+    }
+  };
+
   return (
     <main
       className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8"
@@ -345,6 +403,9 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           onProjectChange={(nextProject) => updateProject(() => nextProject)}
           onCreateSnapshot={handleCreateSnapshot}
           onRestoreSnapshot={handleRestoreSnapshot}
+          onRunSkill={handleRunSkill}
+          runningSkillId={runningSkillId}
+          skillMessage={skillMessage}
         />
       </div>
       <WorkspaceReaderPreview
@@ -376,5 +437,13 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         }}
       />
     </main>
+  );
+}
+
+function hasUsableLLMConfig(llmConfig: LLMConfig | null): llmConfig is LLMConfig {
+  return Boolean(
+    llmConfig?.apiKey.trim() &&
+      llmConfig.endpoint.trim() &&
+      llmConfig.model.trim()
   );
 }

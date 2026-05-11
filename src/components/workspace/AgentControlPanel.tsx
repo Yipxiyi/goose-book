@@ -11,6 +11,7 @@ import {
   WRITING_GENRES,
   WRITING_PIPELINE_STAGES,
 } from "@/lib/services/writingPipeline";
+import { analyzeWorkspaceStructure } from "@/lib/services/workspaceSkills";
 import type {
   BookChapterDraft,
   BookProject,
@@ -34,6 +35,9 @@ interface AgentControlPanelProps {
   onProjectChange: (project: BookProject) => void;
   onCreateSnapshot: () => void;
   onRestoreSnapshot: (snapshotId: string) => void;
+  onRunSkill: (skillId: string) => void;
+  runningSkillId?: string | null;
+  skillMessage?: string;
 }
 
 const loreTypes: Array<{ value: WorkspaceLoreEntryType; zh: string; en: string }> = [
@@ -54,6 +58,9 @@ export function AgentControlPanel({
   onProjectChange,
   onCreateSnapshot,
   onRestoreSnapshot,
+  onRunSkill,
+  runningSkillId,
+  skillMessage,
 }: AgentControlPanelProps) {
   const updateProject = (nextProject: BookProject) => onProjectChange(nextProject);
   const [compareSnapshotId, setCompareSnapshotId] = useState("");
@@ -67,6 +74,10 @@ export function AgentControlPanel({
         ? compareWorkspaceVersions(compareSnapshot.payload, project, lang)
         : null,
     [compareSnapshot, project, lang]
+  );
+  const structureIssues = useMemo(
+    () => analyzeWorkspaceStructure(project).slice(0, 5),
+    [project]
   );
 
   const addCharacter = () => {
@@ -475,22 +486,64 @@ export function AgentControlPanel({
         </div>
       </Panel>
 
+      <Panel title={lang === "zh" ? "结构分析" : "Structure Signals"}>
+        <div className="space-y-2">
+          {structureIssues.map((issue) => (
+            <div
+              key={`${issue.type}-${issue.chapterId ?? "project"}`}
+              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                  {issue.title}
+                </span>
+                <span className="rounded-full bg-white px-2 py-1 font-sans text-[0.65rem] font-black uppercase tracking-[0.08em] text-[#7D746D] dark:bg-gray-900">
+                  {issue.severity}
+                </span>
+              </div>
+              <p className="mt-1 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                {issue.detail}
+              </p>
+            </div>
+          ))}
+          {structureIssues.length === 0 && (
+            <EmptyState>
+              {lang === "zh"
+                ? "启发式扫描暂无明显信号；深度判断请运行结构类技能。"
+                : "No heuristic signals found; run a structure skill for deeper judgment."}
+            </EmptyState>
+          )}
+        </div>
+      </Panel>
+
       <Panel title={lang === "zh" ? "Goose Skills" : "Goose Skills"}>
+        {skillMessage && (
+          <p className="rounded-2xl border border-[#E8DED8] bg-[#FFF5D6] p-3 font-sans text-xs leading-5 text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+            {skillMessage}
+          </p>
+        )}
         <div className="grid gap-2">
           {project.skillDock.map((skill) => (
-            <div
+            <button
               key={skill.id}
-              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 text-left dark:border-gray-700 dark:bg-gray-800"
+              type="button"
+              onClick={() => onRunSkill(skill.id)}
+              disabled={Boolean(runningSkillId)}
+              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 text-left transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] disabled:cursor-wait disabled:opacity-70 dark:border-gray-700 dark:bg-gray-800"
               title={skill.description[lang]}
             >
               <span className="flex items-center gap-2 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
                 <Sparkle size={14} weight="bold" />
-                {skill.label[lang]}
+                {runningSkillId === skill.id
+                  ? lang === "zh"
+                    ? "处理中"
+                    : "Running"
+                  : skill.label[lang]}
               </span>
               <span className="mt-1 block font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
                 {skill.description[lang]}
               </span>
-            </div>
+            </button>
           ))}
         </div>
       </Panel>

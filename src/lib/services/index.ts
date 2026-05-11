@@ -23,3 +23,4 @@ export * from "./shelfGenerator";
 export * from "./storyGraph";
 export * from "./rabbitHoleEngine";
 export * from "./writingPipeline";
+export * from "./workspaceSkills";
