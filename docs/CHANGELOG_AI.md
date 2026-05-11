@@ -25,6 +25,39 @@
 
 ---
 
+### 2026-05-11 - v0.15.3 Workspace Design And UX Pass
+
+#### Summary
+
+调用 `design-taste-frontend` 后做一次 Workspace 设计语言与 UX 统一审查。重点不是重做视觉，而是消除右侧控制栏的后台式长滚动，把写作控制分成世界、技能、规划、版本四个可切换分区，让用户按写作心智进入功能。
+
+#### Changed Files
+
+- `src/components/workspace/AgentControlPanel.tsx` — 增加分区切换，将世界构建、AI 技能、规划设置、版本历史拆成独立工作面；补充更明确的按钮 active feedback
+- `tests/e2e/workspace.spec.ts` — 更新 Workspace E2E，覆盖分区切换后的技能和版本入口
+- `package.json` / `package-lock.json` — 版本升级到 `0.15.3`
+
+#### Key Decisions
+
+- 遵守 `docs/DESIGN.md` / `docs/BRAND.md` 的温暖、圆润、阅读品牌方向，同时保留 Workspace 的安静长文写作属性。
+- 不引入新动效库，不增加视觉噪声；用轻量 segmented control 解决信息架构问题。
+- 默认落在「世界」分区，因为 v0.15 的核心是结构、角色、设定和图谱，而不是把 AI 技能放成第一屏。
+
+#### Verification
+
+- `npx tsc --noEmit`
+- `npm run lint`
+- `npm run test`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+
+#### Remaining Work
+
+- 推送并确认 Cloudflare Pages 生产部署。
+
+---
+
 ### 2026-05-11 - v0.15.2 Promptless Workspace Skills
 
 #### Summary

@@ -64,6 +64,9 @@ export function AgentControlPanel({
 }: AgentControlPanelProps) {
   const updateProject = (nextProject: BookProject) => onProjectChange(nextProject);
   const [compareSnapshotId, setCompareSnapshotId] = useState("");
+  const [activeSection, setActiveSection] = useState<
+    "world" | "skills" | "plan" | "versions"
+  >("world");
   const compareSnapshot =
     project.versionHistory.find((snapshot) => snapshot.id === compareSnapshotId) ??
     project.versionHistory[0] ??
@@ -258,6 +261,31 @@ export function AgentControlPanel({
         </h2>
       </div>
 
+      <div className="grid grid-cols-4 gap-1 rounded-[1.25rem] border border-[#E8DED8] bg-[#F6F1EE] p-1 dark:border-gray-700 dark:bg-gray-800">
+        <InspectorTab
+          active={activeSection === "world"}
+          label={lang === "zh" ? "世界" : "World"}
+          onClick={() => setActiveSection("world")}
+        />
+        <InspectorTab
+          active={activeSection === "skills"}
+          label={lang === "zh" ? "技能" : "Skills"}
+          onClick={() => setActiveSection("skills")}
+        />
+        <InspectorTab
+          active={activeSection === "plan"}
+          label={lang === "zh" ? "规划" : "Plan"}
+          onClick={() => setActiveSection("plan")}
+        />
+        <InspectorTab
+          active={activeSection === "versions"}
+          label={lang === "zh" ? "版本" : "Versions"}
+          onClick={() => setActiveSection("versions")}
+        />
+      </div>
+
+      {activeSection === "plan" && (
+        <>
       <Panel title={lang === "zh" ? "基础设置" : "Controls"}>
         <SelectField
           label={lang === "zh" ? "文体" : "Genre"}
@@ -332,7 +360,11 @@ export function AgentControlPanel({
           }
         />
       </Panel>
+        </>
+      )}
 
+      {activeSection === "world" && (
+        <>
       <Panel title={lang === "zh" ? "动态大纲" : "Dynamic Outline"}>
         <div className="space-y-2">
           {project.outline.map((node) => (
@@ -515,7 +547,10 @@ export function AgentControlPanel({
           )}
         </div>
       </Panel>
+        </>
+      )}
 
+      {activeSection === "skills" && (
       <Panel title={lang === "zh" ? "Goose Skills" : "Goose Skills"}>
         {skillMessage && (
           <p className="rounded-2xl border border-[#E8DED8] bg-[#FFF5D6] p-3 font-sans text-xs leading-5 text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
@@ -547,7 +582,9 @@ export function AgentControlPanel({
           ))}
         </div>
       </Panel>
+      )}
 
+      {activeSection === "versions" && (
       <Panel title={lang === "zh" ? "版本历史" : "Version History"}>
         <button
           type="button"
@@ -618,7 +655,9 @@ export function AgentControlPanel({
           </div>
         )}
       </Panel>
+      )}
 
+      {activeSection === "plan" && (
       <Panel title={lang === "zh" ? "Pipeline" : "Pipeline"}>
         <div className="space-y-2">
           {WRITING_PIPELINE_STAGES.map((stage, index) => (
@@ -636,6 +675,7 @@ export function AgentControlPanel({
           ))}
         </div>
       </Panel>
+      )}
     </aside>
   );
 }
@@ -660,6 +700,30 @@ function getGraphTypeForLore(
 
 function emptyText(lang: "zh" | "en") {
   return lang === "zh" ? "还没有内容。" : "Nothing here yet.";
+}
+
+function InspectorTab({
+  active,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`min-w-0 rounded-2xl px-2 py-2 font-sans text-xs font-black transition-all active:scale-[0.98] ${
+        active
+          ? "bg-white text-[#2F2B28] shadow-[0_8px_18px_rgba(47,43,40,0.08)] dark:bg-gray-900 dark:text-gray-100"
+          : "text-[#7D746D] hover:bg-white/70 hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-900/70"
+      }`}
+    >
+      {label}
+    </button>
+  );
 }
 
 function compareWorkspaceVersions(
@@ -775,7 +839,7 @@ function IconButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors ${
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all active:scale-[0.96] ${
         danger
           ? "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-300"
           : "border-[#E8DED8] text-[#7D746D] hover:border-[#FBB929] hover:bg-white hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
