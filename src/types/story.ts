@@ -346,6 +346,19 @@ export interface WriterMemory {
   updatedAt: string;
 }
 
+export type WorkspaceOutlineNodeType = "part" | "chapter" | "scene";
+
+export interface WorkspaceOutlineNode {
+  id: string;
+  type: WorkspaceOutlineNodeType;
+  title: string;
+  summary: string;
+  order: number;
+  parentId?: string;
+  chapterId?: string;
+  updatedAt: string;
+}
+
 export interface BookChapterDraft {
   id: string;
   title: string;
@@ -355,6 +368,110 @@ export interface BookChapterDraft {
   summary: string;
   content: string;
   updatedAt: string;
+}
+
+export interface WorkspaceCharacterProfile {
+  id: string;
+  name: string;
+  role: string;
+  age?: string;
+  appearance: string;
+  occupation: string;
+  fears: string;
+  desires: string;
+  motivations: string;
+  flaws: string;
+  speechStyle: string;
+  relationships: string;
+  arc: string;
+  secrets: string;
+  development: string;
+  updatedAt: string;
+}
+
+export type WorkspaceLoreEntryType =
+  | "world-rule"
+  | "timeline"
+  | "location"
+  | "faction"
+  | "theme"
+  | "constraint";
+
+export interface WorkspaceLoreEntry {
+  id: string;
+  type: WorkspaceLoreEntryType;
+  title: string;
+  body: string;
+  updatedAt: string;
+}
+
+export type WorkspaceStoryGraphNodeType =
+  | "character"
+  | "location"
+  | "organization"
+  | "event"
+  | "theme";
+
+export interface WorkspaceStoryGraphNode {
+  id: string;
+  type: WorkspaceStoryGraphNodeType;
+  label: string;
+  notes: string;
+}
+
+export interface WorkspaceStoryGraphEdge {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  label: string;
+}
+
+export interface WorkspaceStoryGraph {
+  nodes: WorkspaceStoryGraphNode[];
+  edges: WorkspaceStoryGraphEdge[];
+  updatedAt: string;
+}
+
+export type WorkspaceSkillCategory =
+  | "structure"
+  | "writing"
+  | "character"
+  | "editing";
+
+export interface WorkspaceSkillPreset {
+  id: string;
+  category: WorkspaceSkillCategory;
+  label: {
+    zh: string;
+    en: string;
+  };
+  description: {
+    zh: string;
+    en: string;
+  };
+}
+
+export interface WorkspaceSnapshotPayload {
+  title: string;
+  subtitle?: string;
+  topic: string;
+  genre: WritingGenre;
+  chapters: BookChapterDraft[];
+  outline: WorkspaceOutlineNode[];
+  characters: WorkspaceCharacterProfile[];
+  lore: WorkspaceLoreEntry[];
+  storyBible: StoryBible;
+  writerMemory: WriterMemory;
+  storyGraph: WorkspaceStoryGraph;
+  generationSettings: WorkspaceGenerationSettings;
+  activeChapterId?: string;
+}
+
+export interface WorkspaceVersionSnapshot {
+  id: string;
+  label: string;
+  createdAt: string;
+  payload: WorkspaceSnapshotPayload;
 }
 
 export interface BookProject {
@@ -367,8 +484,14 @@ export interface BookProject {
   cover?: StoryCover;
   genre: WritingGenre;
   chapters: BookChapterDraft[];
+  outline: WorkspaceOutlineNode[];
+  characters: WorkspaceCharacterProfile[];
+  lore: WorkspaceLoreEntry[];
   storyBible: StoryBible;
   writerMemory: WriterMemory;
+  storyGraph: WorkspaceStoryGraph;
+  skillDock: WorkspaceSkillPreset[];
+  versionHistory: WorkspaceVersionSnapshot[];
   remixAttribution?: RemixAttribution;
   remixPermission?: RemixPermission;
   sharedUniverse?: SharedUniverseMetadata;

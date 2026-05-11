@@ -10,7 +10,14 @@ import { WritingCanvas } from "./WritingCanvas";
 import { PublishDialog } from "@/components/publishing/PublishDialog";
 import { LineagePanel } from "@/components/remix/LineagePanel";
 import {
+  createWorkspaceVersionSnapshot,
   createStoryFromBookProject,
+  deleteBookChapter,
+  duplicateBookChapter,
+  moveBookChapter,
+  normalizeBookProject,
+  restoreWorkspaceVersionSnapshot,
+  syncOutlineWithChapters,
   touchBookProject,
 } from "@/lib/services/writingPipeline";
 import type { BookChapterDraft, BookProject, PublicShareRecord } from "@/types";
@@ -23,10 +30,9 @@ interface WorkspaceShellProps {
 
 type ProjectUpdater = (project: BookProject) => BookProject;
 
-const AUTOSAVE_DELAY_MS = 500;
-
 export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
-  const [draftProject, setDraftProject] = useState(project);
+  const initialProject = normalizeBookProject(project);
+  const [draftProject, setDraftProject] = useState(initialProject);
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishedShare, setPublishedShare] = useState<{
     shareUrl: string;
@@ -35,15 +41,17 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">(
     "saved"
   );
-  const draftProjectRef = useRef(project);
+  const draftProjectRef = useRef(initialProject);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const hasPendingSaveRef = useRef(false);
 
   useEffect(() => {
     const current = draftProjectRef.current;
     if (project.id !== current.id || project.updatedAt > current.updatedAt) {
-      draftProjectRef.current = project;
-      setDraftProject(project);
+      const normalizedProject = normalizeBookProject(project);
+      draftProjectRef.current = normalizedProject;
+      setDraftProject(normalizedProject);
       setSaveStatus("saved");
     }
   }, [project]);
@@ -54,6 +62,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
+      hasPendingSaveRef.current = false;
 
       setSaveStatus("saving");
       saveChainRef.current = saveChainRef.current
@@ -73,28 +82,52 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     (nextProject: BookProject) => {
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
       }
+      hasPendingSaveRef.current = false;
       setSaveStatus("saving");
-      saveTimerRef.current = setTimeout(
-        () => persistProject(nextProject),
-        AUTOSAVE_DELAY_MS
-      );
+      saveChainRef.current = saveChainRef.current
+        .catch(() => undefined)
+        .then(() => onSave(nextProject))
+        .then(() => {
+          if (draftProjectRef.current.updatedAt === nextProject.updatedAt) {
+            setSaveStatus("saved");
+          }
+        })
+        .catch(() => setSaveStatus("error"));
     },
-    [persistProject]
+    [onSave]
   );
 
-  useEffect(
-    () => () => {
+  const flushPendingSave = useCallback(() => {
+    if (!hasPendingSaveRef.current) {
+      return;
+    }
+    persistProject(draftProjectRef.current);
+  }, [persistProject]);
+
+  useEffect(() => {
+    return () => {
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
       }
-    },
-    []
-  );
+      if (hasPendingSaveRef.current) {
+        hasPendingSaveRef.current = false;
+        const pendingProject = draftProjectRef.current;
+        saveChainRef.current = saveChainRef.current
+          .catch(() => undefined)
+          .then(() => onSave(pendingProject))
+          .catch(() => undefined);
+      }
+    };
+  }, [onSave]);
 
   const updateProject = (updater: ProjectUpdater) => {
     setDraftProject((current) => {
-      const nextProject = touchBookProject(updater(current));
+      const nextProject = normalizeBookProject(
+        syncOutlineWithChapters(touchBookProject(updater(current)))
+      );
       draftProjectRef.current = nextProject;
       scheduleSave(nextProject);
       return nextProject;
@@ -126,28 +159,68 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         updatedAt: now,
       };
 
-      return {
+      return syncOutlineWithChapters({
         ...current,
         chapters: [...current.chapters, chapter],
         activeChapterId: chapter.id,
-      };
+      });
     });
   };
 
   const handleChapterChange = (chapter: BookChapterDraft) => {
     updateProject((current) => {
-      return {
+      return syncOutlineWithChapters({
         ...current,
         activeChapterId: chapter.id,
         chapters: current.chapters.map((item) =>
           item.id === chapter.id ? chapter : item
         ),
+      });
+    });
+  };
+
+  const handleDuplicateChapter = (chapterId: string) => {
+    updateProject((current) => duplicateBookChapter(current, chapterId, lang));
+  };
+
+  const handleMoveChapter = (chapterId: string, direction: "up" | "down") => {
+    updateProject((current) => moveBookChapter(current, chapterId, direction));
+  };
+
+  const handleDeleteChapter = (chapterId: string) => {
+    updateProject((current) => deleteBookChapter(current, chapterId, lang));
+  };
+
+  const handleCreateSnapshot = () => {
+    updateProject((current) => {
+      const snapshot = createWorkspaceVersionSnapshot(
+        current,
+        lang === "zh"
+          ? `快照 ${current.versionHistory.length + 1}`
+          : `Snapshot ${current.versionHistory.length + 1}`
+      );
+
+      return {
+        ...current,
+        versionHistory: [snapshot, ...current.versionHistory].slice(0, 12),
       };
     });
   };
 
+  const handleRestoreSnapshot = (snapshotId: string) => {
+    updateProject((current) => {
+      const snapshot = current.versionHistory.find((item) => item.id === snapshotId);
+      return snapshot
+        ? syncOutlineWithChapters(restoreWorkspaceVersionSnapshot(current, snapshot))
+        : current;
+    });
+  };
+
   return (
-    <main className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8">
+    <main
+      className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8"
+      onBlurCapture={flushPendingSave}
+    >
       <header className="mb-6 rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_48px_rgba(47,43,40,0.08)] dark:border-gray-800 dark:bg-gray-900">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
@@ -237,6 +310,9 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
             }))
           }
           onAddChapter={handleAddChapter}
+          onDuplicateChapter={handleDuplicateChapter}
+          onMoveChapter={handleMoveChapter}
+          onDeleteChapter={handleDeleteChapter}
         />
         <WritingCanvas
           chapter={activeChapter}
@@ -265,6 +341,9 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
               writerMemory,
             }))
           }
+          onProjectChange={(nextProject) => updateProject(() => nextProject)}
+          onCreateSnapshot={handleCreateSnapshot}
+          onRestoreSnapshot={handleRestoreSnapshot}
         />
       </div>
       <PublishDialog

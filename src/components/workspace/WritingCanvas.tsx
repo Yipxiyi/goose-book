@@ -1,4 +1,4 @@
-import type { BookChapterDraft } from "@/types";
+import type { BookChapterDraft, BookChapterDraftStatus } from "@/types";
 
 interface WritingCanvasProps {
   chapter: BookChapterDraft | null;
@@ -34,9 +34,27 @@ export function WritingCanvas({ chapter, lang, onChange }: WritingCanvasProps) {
             className="mt-2 w-full bg-transparent font-sans text-3xl font-black leading-tight text-[#2F2B28] outline-none dark:text-gray-100"
           />
         </div>
-        <span className="w-fit rounded-full border border-[#FBB929]/50 bg-[#FFF5D6] px-3 py-1 font-sans text-xs font-black uppercase tracking-[0.08em] text-[#8A5B00]">
-          {chapter.status}
-        </span>
+        <label className="w-fit">
+          <span className="sr-only">
+            {lang === "zh" ? "章节状态" : "Chapter status"}
+          </span>
+          <select
+            value={chapter.status}
+            onChange={(event) =>
+              onChange({
+                ...chapter,
+                status: event.target.value as BookChapterDraftStatus,
+                updatedAt: new Date().toISOString(),
+              })
+            }
+            className="rounded-full border border-[#FBB929]/50 bg-[#FFF5D6] px-3 py-1 font-sans text-xs font-black uppercase tracking-[0.08em] text-[#8A5B00] outline-none"
+          >
+            <option value="outline">{lang === "zh" ? "大纲" : "Outline"}</option>
+            <option value="draft">{lang === "zh" ? "草稿" : "Draft"}</option>
+            <option value="revising">{lang === "zh" ? "重写中" : "Revising"}</option>
+            <option value="complete">{lang === "zh" ? "完成" : "Complete"}</option>
+          </select>
+        </label>
       </div>
 
       <label className="mb-4 block">

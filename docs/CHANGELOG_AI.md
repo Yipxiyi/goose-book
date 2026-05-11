@@ -25,6 +25,44 @@
 
 ---
 
+### 2026-05-11 - v0.15.0 Goose Workspace Foundation
+
+#### Summary
+
+按 v0.15 spec 拆分后的第一道版本门禁，先落地 Goose Workspace 的结构化基础层：章节结构操作、动态大纲、Character Studio、Lore、Story Graph、技能 Dock 与版本快照。AI 技能真实执行、复杂结构分析和移动预览留到后续 `0.15.x`，避免单次变更过大。
+
+#### Changed Files
+
+- `docs/goose-book-versioned-specs/goose-book-v0.15-goose-workspace-spec.md` — 纳入 v0.15 规格文档
+- `src/types/story.ts` — 扩展 Workspace outline / character / lore / graph / skill / version snapshot 类型
+- `src/lib/services/writingPipeline.ts` — 新增 Workspace 归一化、章节复制/删除/移动、快照创建/恢复与默认技能 Dock
+- `src/lib/stores/storyStore.ts` — 读取和保存 BookProject 时补齐新 Workspace 字段，兼容旧草稿
+- `src/components/workspace/*` — Workspace UI 增加章节操作、状态编辑、Character Studio、Lore、Story Graph、技能 Dock、版本历史
+- `package.json` / `package-lock.json` — 版本升级到 `0.15.0`
+
+#### Key Decisions
+
+- 0.15 spec 过大，拆成多个可部署版本；`0.15.0` 只做本地结构化工作台基础，不引入新依赖，不接入新的 AI 调用面。
+- 章节重排先用明确的上下移动按钮实现，满足结构编辑门禁；拖拽排序留给后续 UX 增强。
+- Workspace 仍保持本地私有，不进入现有 Supabase 云同步快照。
+
+#### Verification
+
+- `npx tsc --noEmit`
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- `npm run e2e`
+- Workspace E2E covers chapter add/duplicate/move/delete, Character Studio, Lore, Story Graph, and version snapshot creation.
+- Code Review follow-up covered autosave loss on navigation, full snapshot restore, outline synchronization, character field integrity, and duplicate chapter ordering.
+
+#### Remaining Work
+
+- commit/push 与线上部署确认。
+
+---
+
 ### 2026-05-11 - v0.14.1 Cloud Sync Activity Hotfix
 
 #### Summary

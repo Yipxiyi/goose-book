@@ -10,6 +10,7 @@ import type {
   RemixType,
   WritingGenre,
 } from "@/types";
+import { normalizeBookProject } from "./writingPipeline";
 
 const REMIXABLE_PERMISSIONS: RemixPermission[] = [
   "remix-allowed",
@@ -154,7 +155,7 @@ export function createBookProjectFromPublicShare(
         .join("\n")
     : "";
 
-  return {
+  return normalizeBookProject({
     id: uuid(),
     title: `${record.title} Remix`,
     subtitle: record.subtitle,
@@ -198,5 +199,5 @@ export function createBookProjectFromPublicShare(
     activeChapterId: chapters[0]?.id,
     createdAt: now,
     updatedAt: now,
-  };
+  });
 }

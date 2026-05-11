@@ -3,8 +3,15 @@ import {
   buildAntiAIFlavorInstruction,
   buildWritingPipelinePrompt,
   createBookProjectFromStory,
+  createWorkspaceVersionSnapshot,
+  deleteBookChapter,
+  duplicateBookChapter,
   createStoryFromBookProject,
   getWritingGenreStrategy,
+  moveBookChapter,
+  normalizeBookProject,
+  restoreWorkspaceVersionSnapshot,
+  syncOutlineWithChapters,
 } from "@/lib/services";
 import type { Story } from "@/types";
 
@@ -64,6 +71,8 @@ describe("writing pipeline", () => {
     expect(project.sourceStoryId).toBe("story-1");
     expect(project.title).toBe("How do tunnels get built?");
     expect(project.chapters).toHaveLength(2);
+    expect(project.outline).toHaveLength(2);
+    expect(project.skillDock.length).toBeGreaterThan(0);
     expect(project.storyBible.premise).toBe("A journey underground");
     expect(project.generationSettings.narrativeStyle).toBe("story");
   });
@@ -104,5 +113,107 @@ describe("writing pipeline", () => {
     expect(story.layers[0].content).toContain("## Survey");
     expect(story.remixAttribution?.sourceShareId).toBe("share-1");
     expect(story.parentStoryId).toBe("story-1");
+  });
+
+  it("normalizes legacy workspace drafts and supports chapter operations", () => {
+    const project = createBookProjectFromStory(makeStory());
+    const legacyProject = {
+      ...project,
+      outline: undefined,
+      characters: undefined,
+      lore: undefined,
+      storyGraph: undefined,
+      skillDock: undefined,
+      versionHistory: undefined,
+    };
+
+    const normalized = normalizeBookProject(legacyProject as typeof project);
+    const projectWithCustomOutline = {
+      ...normalized,
+      outline: [
+        ...normalized.outline,
+        {
+          id: "part-1",
+          type: "part" as const,
+          title: "Part One",
+          summary: "Custom structure",
+          order: 0,
+          updatedAt: "2026-05-11T00:00:00.000Z",
+        },
+      ],
+    };
+    const duplicated = duplicateBookChapter(
+      projectWithCustomOutline,
+      normalized.chapters[0]!.id,
+      "en"
+    );
+    const moved = moveBookChapter(duplicated, duplicated.chapters[1]!.id, "down");
+    const deleted = deleteBookChapter(moved, moved.chapters[0]!.id, "en");
+
+    expect(normalized.outline).toHaveLength(2);
+    expect(duplicated.chapters).toHaveLength(3);
+    expect(duplicated.chapters[1]?.title).toBe("Survey Copy");
+    expect(moved.chapters.map((chapter) => chapter.order)).toEqual([1, 2, 3]);
+    expect(deleted.chapters).toHaveLength(2);
+    expect(deleted.outline.some((node) => node.id === "part-1")).toBe(true);
+  });
+
+  it("keeps dynamic outline aligned with chapter edits", () => {
+    const project = createBookProjectFromStory(makeStory());
+    const renamed = syncOutlineWithChapters({
+      ...project,
+      chapters: project.chapters.map((chapter) =>
+        chapter.id === project.chapters[0]!.id
+          ? {
+              ...chapter,
+              title: "New Survey",
+              summary: "A renamed goal",
+            }
+          : chapter
+      ),
+    });
+
+    expect(
+      renamed.outline.find((node) => node.chapterId === project.chapters[0]!.id)
+    ).toMatchObject({
+      title: "New Survey",
+      summary: "A renamed goal",
+    });
+  });
+
+  it("captures and restores workspace version snapshots", () => {
+    const project = createBookProjectFromStory(makeStory());
+    project.generationSettings = {
+      ...project.generationSettings,
+      pacing: "lyrical",
+      creativity: 0.8,
+    };
+    project.activeChapterId = project.chapters[1]?.id;
+    const snapshot = createWorkspaceVersionSnapshot(project, "Before edit");
+    const edited = {
+      ...project,
+      title: "Edited title",
+      generationSettings: {
+        ...project.generationSettings,
+        pacing: "page-turner" as const,
+        creativity: 0.1,
+      },
+      activeChapterId: project.chapters[0]?.id,
+      chapters: [
+        {
+          ...project.chapters[0]!,
+          title: "Edited chapter",
+        },
+      ],
+    };
+
+    const restored = restoreWorkspaceVersionSnapshot(edited, snapshot);
+
+    expect(snapshot.label).toBe("Before edit");
+    expect(restored.title).toBe(project.title);
+    expect(restored.chapters[0]?.title).toBe("Survey");
+    expect(restored.generationSettings.pacing).toBe("lyrical");
+    expect(restored.generationSettings.creativity).toBe(0.8);
+    expect(restored.activeChapterId).toBe(project.chapters[1]?.id);
   });
 });

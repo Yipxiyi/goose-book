@@ -1,10 +1,21 @@
 import {
+  ArrowCounterClockwise,
+  GitBranch,
+  Plus,
+  Sparkle,
+  Trash,
+} from "@phosphor-icons/react";
+import {
   WRITING_GENRES,
   WRITING_PIPELINE_STAGES,
 } from "@/lib/services/writingPipeline";
 import type {
   BookProject,
   StoryBible,
+  WorkspaceCharacterProfile,
+  WorkspaceLoreEntry,
+  WorkspaceLoreEntryType,
+  WorkspaceStoryGraphNodeType,
   WorkspaceGenerationSettings,
   WriterMemory,
   WritingGenre,
@@ -16,7 +27,19 @@ interface AgentControlPanelProps {
   onSettingsChange: (settings: WorkspaceGenerationSettings) => void;
   onBibleChange: (storyBible: StoryBible) => void;
   onWriterMemoryChange: (writerMemory: WriterMemory) => void;
+  onProjectChange: (project: BookProject) => void;
+  onCreateSnapshot: () => void;
+  onRestoreSnapshot: (snapshotId: string) => void;
 }
+
+const loreTypes: Array<{ value: WorkspaceLoreEntryType; zh: string; en: string }> = [
+  { value: "world-rule", zh: "世界规则", en: "World Rule" },
+  { value: "timeline", zh: "时间线", en: "Timeline" },
+  { value: "location", zh: "地点", en: "Location" },
+  { value: "faction", zh: "组织", en: "Faction" },
+  { value: "theme", zh: "主题", en: "Theme" },
+  { value: "constraint", zh: "写作约束", en: "Constraint" },
+];
 
 export function AgentControlPanel({
   project,
@@ -24,7 +47,179 @@ export function AgentControlPanel({
   onSettingsChange,
   onBibleChange,
   onWriterMemoryChange,
+  onProjectChange,
+  onCreateSnapshot,
+  onRestoreSnapshot,
 }: AgentControlPanelProps) {
+  const updateProject = (nextProject: BookProject) => onProjectChange(nextProject);
+
+  const addCharacter = () => {
+    const now = new Date().toISOString();
+    const character: WorkspaceCharacterProfile = {
+      id: crypto.randomUUID(),
+      name: lang === "zh" ? "未命名角色" : "Unnamed Character",
+      role: lang === "zh" ? "角色定位" : "Role",
+      appearance: "",
+      occupation: "",
+      fears: "",
+      desires: "",
+      motivations: "",
+      flaws: "",
+      speechStyle: "",
+      relationships: "",
+      arc: "",
+      secrets: "",
+      development: "",
+      updatedAt: now,
+    };
+
+    updateProject({
+      ...project,
+      characters: [...project.characters, character],
+      storyGraph: {
+        ...project.storyGraph,
+        nodes: [
+          ...project.storyGraph.nodes,
+          {
+            id: `character-${character.id}`,
+            type: "character",
+            label: character.name,
+            notes: character.role,
+          },
+        ],
+        updatedAt: now,
+      },
+    });
+  };
+
+  const updateCharacter = (
+    characterId: string,
+    patch: Partial<WorkspaceCharacterProfile>
+  ) => {
+    const now = new Date().toISOString();
+    const characters = project.characters.map((character) =>
+      character.id === characterId
+        ? { ...character, ...patch, updatedAt: now }
+        : character
+    );
+    const updatedCharacter = characters.find((character) => character.id === characterId);
+
+    updateProject({
+      ...project,
+      characters,
+      storyGraph: {
+        ...project.storyGraph,
+        nodes: project.storyGraph.nodes.map((node) =>
+          node.id === `character-${characterId}` && updatedCharacter
+            ? {
+                ...node,
+                label: updatedCharacter.name || updatedCharacter.role,
+                notes: [updatedCharacter.role, updatedCharacter.arc]
+                  .filter(Boolean)
+                  .join(" - "),
+              }
+            : node
+        ),
+        updatedAt: now,
+      },
+    });
+  };
+
+  const removeCharacter = (characterId: string) => {
+    updateProject({
+      ...project,
+      characters: project.characters.filter((character) => character.id !== characterId),
+      storyGraph: {
+        ...project.storyGraph,
+        nodes: project.storyGraph.nodes.filter(
+          (node) => node.id !== `character-${characterId}`
+        ),
+        edges: project.storyGraph.edges.filter(
+          (edge) =>
+            edge.sourceId !== `character-${characterId}` &&
+            edge.targetId !== `character-${characterId}`
+        ),
+        updatedAt: new Date().toISOString(),
+      },
+    });
+  };
+
+  const addLore = () => {
+    const now = new Date().toISOString();
+    const entry: WorkspaceLoreEntry = {
+      id: crypto.randomUUID(),
+      type: "world-rule",
+      title: lang === "zh" ? "新设定" : "New Lore",
+      body: "",
+      updatedAt: now,
+    };
+
+    updateProject({
+      ...project,
+      lore: [...project.lore, entry],
+    });
+  };
+
+  const updateLore = (entryId: string, patch: Partial<WorkspaceLoreEntry>) => {
+    const now = new Date().toISOString();
+    const lore = project.lore.map((entry) =>
+      entry.id === entryId ? { ...entry, ...patch, updatedAt: now } : entry
+    );
+    const updatedEntry = lore.find((entry) => entry.id === entryId);
+    const graphNodeId = `lore-${entryId}`;
+    const graphType = getGraphTypeForLore(updatedEntry?.type);
+    const nodes = project.storyGraph.nodes.some((node) => node.id === graphNodeId)
+      ? project.storyGraph.nodes
+          .map((node) =>
+            node.id === graphNodeId && updatedEntry && graphType
+              ? {
+                  ...node,
+                  type: graphType,
+                  label: updatedEntry.title,
+                  notes: updatedEntry.body,
+                }
+              : node
+          )
+          .filter((node) => node.id !== graphNodeId || Boolean(graphType))
+      : updatedEntry && graphType
+      ? [
+          ...project.storyGraph.nodes,
+          {
+            id: graphNodeId,
+            type: graphType,
+            label: updatedEntry.title,
+            notes: updatedEntry.body,
+          },
+        ]
+      : project.storyGraph.nodes;
+
+    updateProject({
+      ...project,
+      lore,
+      storyGraph: {
+        ...project.storyGraph,
+        nodes,
+        updatedAt: now,
+      },
+    });
+  };
+
+  const removeLore = (entryId: string) => {
+    updateProject({
+      ...project,
+      lore: project.lore.filter((entry) => entry.id !== entryId),
+      storyGraph: {
+        ...project.storyGraph,
+        nodes: project.storyGraph.nodes.filter((node) => node.id !== `lore-${entryId}`),
+        edges: project.storyGraph.edges.filter(
+          (edge) =>
+            edge.sourceId !== `lore-${entryId}` && edge.targetId !== `lore-${entryId}`
+        ),
+        updatedAt: new Date().toISOString(),
+      },
+    });
+  };
+
   return (
     <aside className="space-y-4 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
       <div>
@@ -36,87 +231,64 @@ export function AgentControlPanel({
         </h2>
       </div>
 
-      <SelectField
-        label={lang === "zh" ? "文体" : "Genre"}
-        value={project.generationSettings.genre}
-        onChange={(value) =>
-          onSettingsChange({
-            ...project.generationSettings,
-            genre: value as WritingGenre,
-          })
-        }
-        options={WRITING_GENRES.map((genre) => ({
-          value: genre.id,
-          label: genre.label[lang],
-        }))}
-      />
-
-      <SelectField
-        label={lang === "zh" ? "节奏" : "Pacing"}
-        value={project.generationSettings.pacing}
-        onChange={(value) =>
-          onSettingsChange({
-            ...project.generationSettings,
-            pacing: value as WorkspaceGenerationSettings["pacing"],
-          })
-        }
-        options={[
-          { value: "quiet", label: lang === "zh" ? "安静" : "Quiet" },
-          { value: "balanced", label: lang === "zh" ? "平衡" : "Balanced" },
-          { value: "page-turner", label: lang === "zh" ? "推进感" : "Page-turner" },
-          { value: "lyrical", label: lang === "zh" ? "抒情" : "Lyrical" },
-        ]}
-      />
-
-      <Field
-        label={lang === "zh" ? "语气" : "Tone"}
-        value={project.generationSettings.tone}
-        onChange={(tone) =>
-          onSettingsChange({
-            ...project.generationSettings,
-            tone,
-          })
-        }
-      />
-
-      <RangeField
-        label={lang === "zh" ? "创造性" : "Creativity"}
-        value={project.generationSettings.creativity}
-        onChange={(creativity) =>
-          onSettingsChange({
-            ...project.generationSettings,
-            creativity,
-          })
-        }
-      />
-      <RangeField
-        label={lang === "zh" ? "对白密度" : "Dialogue Density"}
-        value={project.generationSettings.dialogueDensity}
-        onChange={(dialogueDensity) =>
-          onSettingsChange({
-            ...project.generationSettings,
-            dialogueDensity,
-          })
-        }
-      />
-      <RangeField
-        label={lang === "zh" ? "角色密度" : "Character Density"}
-        value={project.generationSettings.characterDensity}
-        onChange={(characterDensity) =>
-          onSettingsChange({
-            ...project.generationSettings,
-            characterDensity,
-          })
-        }
-      />
+      <Panel title={lang === "zh" ? "基础设置" : "Controls"}>
+        <SelectField
+          label={lang === "zh" ? "文体" : "Genre"}
+          value={project.generationSettings.genre}
+          onChange={(value) =>
+            onSettingsChange({
+              ...project.generationSettings,
+              genre: value as WritingGenre,
+            })
+          }
+          options={WRITING_GENRES.map((genre) => ({
+            value: genre.id,
+            label: genre.label[lang],
+          }))}
+        />
+        <SelectField
+          label={lang === "zh" ? "节奏" : "Pacing"}
+          value={project.generationSettings.pacing}
+          onChange={(value) =>
+            onSettingsChange({
+              ...project.generationSettings,
+              pacing: value as WorkspaceGenerationSettings["pacing"],
+            })
+          }
+          options={[
+            { value: "quiet", label: lang === "zh" ? "安静" : "Quiet" },
+            { value: "balanced", label: lang === "zh" ? "平衡" : "Balanced" },
+            { value: "page-turner", label: lang === "zh" ? "推进感" : "Page-turner" },
+            { value: "lyrical", label: lang === "zh" ? "抒情" : "Lyrical" },
+          ]}
+        />
+        <Field
+          label={lang === "zh" ? "语气" : "Tone"}
+          value={project.generationSettings.tone}
+          onChange={(tone) =>
+            onSettingsChange({
+              ...project.generationSettings,
+              tone,
+            })
+          }
+        />
+        <RangeField
+          label={lang === "zh" ? "创造性" : "Creativity"}
+          value={project.generationSettings.creativity}
+          onChange={(creativity) =>
+            onSettingsChange({
+              ...project.generationSettings,
+              creativity,
+            })
+          }
+        />
+      </Panel>
 
       <Panel title={lang === "zh" ? "Story Bible" : "Story Bible"}>
         <TextArea
           label={lang === "zh" ? "核心前提" : "Premise"}
           value={project.storyBible.premise}
-          onChange={(premise) =>
-            onBibleChange({ ...project.storyBible, premise })
-          }
+          onChange={(premise) => onBibleChange({ ...project.storyBible, premise })}
         />
         <TextArea
           label={lang === "zh" ? "结构" : "Structure"}
@@ -134,29 +306,211 @@ export function AgentControlPanel({
         />
       </Panel>
 
-      <Panel title={lang === "zh" ? "Writer Memory" : "Writer Memory"}>
-        <TextArea
-          label={lang === "zh" ? "作者声音" : "Voice"}
-          value={project.writerMemory.voiceNotes}
-          onChange={(voiceNotes) =>
-            onWriterMemoryChange({
-              ...project.writerMemory,
-              voiceNotes,
-              updatedAt: new Date().toISOString(),
-            })
-          }
-        />
-        <TextArea
-          label={lang === "zh" ? "连续性" : "Continuity"}
-          value={project.writerMemory.continuityNotes}
-          onChange={(continuityNotes) =>
-            onWriterMemoryChange({
-              ...project.writerMemory,
-              continuityNotes,
-              updatedAt: new Date().toISOString(),
-            })
-          }
-        />
+      <Panel title={lang === "zh" ? "动态大纲" : "Dynamic Outline"}>
+        <div className="space-y-2">
+          {project.outline.map((node) => (
+            <div
+              key={node.id}
+              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
+            >
+              <div className="font-sans text-xs font-black uppercase tracking-[0.08em] text-[#7D746D]">
+                {node.type}
+              </div>
+              <div className="mt-1 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                {node.order}. {node.title}
+              </div>
+              {node.summary && (
+                <p className="mt-1 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                  {node.summary}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel
+        title={lang === "zh" ? "Character Studio" : "Character Studio"}
+        actionLabel={lang === "zh" ? "新增角色" : "Add character"}
+        onAction={addCharacter}
+      >
+        <div className="space-y-3">
+          {project.characters.map((character) => (
+            <div
+              key={character.id}
+              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <Field
+                  label={lang === "zh" ? "姓名" : "Name"}
+                  value={character.name}
+                  onChange={(name) => updateCharacter(character.id, { name })}
+                />
+                <IconButton
+                  label={lang === "zh" ? "删除角色" : "Delete character"}
+                  onClick={() => removeCharacter(character.id)}
+                  danger
+                >
+                  <Trash size={14} weight="bold" />
+                </IconButton>
+              </div>
+              <Field
+                label={lang === "zh" ? "角色定位" : "Role"}
+                value={character.role}
+                onChange={(role) => updateCharacter(character.id, { role })}
+              />
+              <TextArea
+                label={lang === "zh" ? "动机" : "Motivations"}
+                value={character.motivations}
+                onChange={(motivations) =>
+                  updateCharacter(character.id, { motivations })
+                }
+              />
+              <TextArea
+                label={lang === "zh" ? "缺陷" : "Flaws"}
+                value={character.flaws}
+                onChange={(flaws) => updateCharacter(character.id, { flaws })}
+              />
+              <TextArea
+                label={lang === "zh" ? "人物弧光" : "Character arc"}
+                value={character.arc}
+                onChange={(arc) => updateCharacter(character.id, { arc })}
+              />
+              <TextArea
+                label={lang === "zh" ? "对白风格" : "Speech style"}
+                value={character.speechStyle}
+                onChange={(speechStyle) =>
+                  updateCharacter(character.id, { speechStyle })
+                }
+              />
+            </div>
+          ))}
+          {project.characters.length === 0 && <EmptyState>{emptyText(lang)}</EmptyState>}
+        </div>
+      </Panel>
+
+      <Panel
+        title={lang === "zh" ? "Lore" : "Lore"}
+        actionLabel={lang === "zh" ? "新增设定" : "Add lore"}
+        onAction={addLore}
+      >
+        <div className="space-y-3">
+          {project.lore.map((entry) => (
+            <div
+              key={entry.id}
+              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <SelectField
+                  label={lang === "zh" ? "类型" : "Type"}
+                  value={entry.type}
+                  onChange={(type) =>
+                    updateLore(entry.id, { type: type as WorkspaceLoreEntryType })
+                  }
+                  options={loreTypes.map((item) => ({
+                    value: item.value,
+                    label: lang === "zh" ? item.zh : item.en,
+                  }))}
+                />
+                <IconButton
+                  label={lang === "zh" ? "删除设定" : "Delete lore"}
+                  onClick={() => removeLore(entry.id)}
+                  danger
+                >
+                  <Trash size={14} weight="bold" />
+                </IconButton>
+              </div>
+              <Field
+                label={lang === "zh" ? "标题" : "Title"}
+                value={entry.title}
+                onChange={(title) => updateLore(entry.id, { title })}
+              />
+              <TextArea
+                label={lang === "zh" ? "内容" : "Body"}
+                value={entry.body}
+                onChange={(body) => updateLore(entry.id, { body })}
+              />
+            </div>
+          ))}
+          {project.lore.length === 0 && <EmptyState>{emptyText(lang)}</EmptyState>}
+        </div>
+      </Panel>
+
+      <Panel title={lang === "zh" ? "Story Graph" : "Story Graph"}>
+        <div className="grid grid-cols-2 gap-2">
+          <Metric label={lang === "zh" ? "节点" : "Nodes"} value={project.storyGraph.nodes.length} />
+          <Metric label={lang === "zh" ? "关系" : "Edges"} value={project.storyGraph.edges.length} />
+        </div>
+        <div className="space-y-2">
+          {project.storyGraph.nodes.slice(0, 8).map((node) => (
+            <div
+              key={node.id}
+              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
+            >
+              <div className="flex items-center gap-2 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                <GitBranch size={14} weight="bold" />
+                {node.label}
+              </div>
+              <div className="mt-1 font-sans text-[0.7rem] font-black uppercase tracking-[0.08em] text-[#7D746D]">
+                {node.type}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel title={lang === "zh" ? "Goose Skills" : "Goose Skills"}>
+        <div className="grid gap-2">
+          {project.skillDock.map((skill) => (
+            <div
+              key={skill.id}
+              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 text-left dark:border-gray-700 dark:bg-gray-800"
+              title={skill.description[lang]}
+            >
+              <span className="flex items-center gap-2 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                <Sparkle size={14} weight="bold" />
+                {skill.label[lang]}
+              </span>
+              <span className="mt-1 block font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                {skill.description[lang]}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel title={lang === "zh" ? "版本历史" : "Version History"}>
+        <button
+          type="button"
+          onClick={onCreateSnapshot}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+        >
+          <Plus size={16} weight="bold" />
+          {lang === "zh" ? "创建快照" : "Create Snapshot"}
+        </button>
+        <div className="space-y-2">
+          {project.versionHistory.map((snapshot) => (
+            <button
+              key={snapshot.id}
+              type="button"
+              onClick={() => onRestoreSnapshot(snapshot.id)}
+              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 text-left font-sans transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800"
+            >
+              <span>
+                <span className="block text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                  {snapshot.label}
+                </span>
+                <span className="block text-xs text-[#7D746D] dark:text-gray-400">
+                  {new Date(snapshot.createdAt).toLocaleString()}
+                </span>
+              </span>
+              <ArrowCounterClockwise size={16} weight="bold" />
+            </button>
+          ))}
+          {project.versionHistory.length === 0 && (
+            <EmptyState>{lang === "zh" ? "还没有快照。" : "No snapshots yet."}</EmptyState>
+          )}
+        </div>
       </Panel>
 
       <Panel title={lang === "zh" ? "Pipeline" : "Pipeline"}>
@@ -176,26 +530,112 @@ export function AgentControlPanel({
           ))}
         </div>
       </Panel>
-
-      <Panel title={lang === "zh" ? "当前阶段" : "Current Stage"}>
-        <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
-          {project.chapters.find(
-            (chapter) => chapter.id === project.activeChapterId
-          )?.stage ?? "chapter-outline"}
-        </p>
-      </Panel>
     </aside>
   );
 }
 
-function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+function getGraphTypeForLore(
+  type?: WorkspaceLoreEntryType
+): WorkspaceStoryGraphNodeType | null {
+  if (type === "location") {
+    return "location";
+  }
+  if (type === "faction") {
+    return "organization";
+  }
+  if (type === "theme") {
+    return "theme";
+  }
+  if (type === "timeline") {
+    return "event";
+  }
+  return null;
+}
+
+function emptyText(lang: "zh" | "en") {
+  return lang === "zh" ? "还没有内容。" : "Nothing here yet.";
+}
+
+function Panel({
+  title,
+  children,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  children: React.ReactNode;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
   return (
     <section className="rounded-[1.25rem] border border-[#E8DED8] bg-[#FEFCF9] p-3 dark:border-gray-700 dark:bg-gray-950">
-      <h3 className="mb-3 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
-        {title}
-      </h3>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+          {title}
+        </h3>
+        {onAction && actionLabel && (
+          <button
+            type="button"
+            onClick={onAction}
+            aria-label={actionLabel}
+            title={actionLabel}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+          >
+            <Plus size={14} weight="bold" />
+          </button>
+        )}
+      </div>
       <div className="space-y-3">{children}</div>
     </section>
+  );
+}
+
+function EmptyState({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="rounded-2xl border border-dashed border-[#E8DED8] p-3 font-sans text-xs leading-5 text-[#7D746D] dark:border-gray-700 dark:text-gray-400">
+      {children}
+    </p>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
+      <div className="font-sans text-[0.7rem] font-black uppercase tracking-[0.08em] text-[#7D746D]">
+        {label}
+      </div>
+      <div className="mt-1 font-sans text-2xl font-black text-[#2F2B28] dark:text-gray-100">
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function IconButton({
+  children,
+  label,
+  danger,
+  onClick,
+}: {
+  children: React.ReactNode;
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors ${
+        danger
+          ? "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-300"
+          : "border-[#E8DED8] text-[#7D746D] hover:border-[#FBB929] hover:bg-white hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -209,12 +649,12 @@ function Field({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="block">
+    <label className="block min-w-0 flex-1">
       <span className="font-sans text-xs font-black text-[#7D746D]">{label}</span>
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-sm text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+        className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
       />
     </label>
   );
@@ -235,7 +675,7 @@ function TextArea({
       <textarea
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 h-24 w-full resize-none rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm leading-6 text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+        className="mt-1 h-24 w-full resize-none rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm leading-6 text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
       />
     </label>
   );
@@ -253,12 +693,12 @@ function SelectField({
   options: Array<{ value: string; label: string }>;
 }) {
   return (
-    <label className="block">
+    <label className="block min-w-0 flex-1">
       <span className="font-sans text-xs font-black text-[#7D746D]">{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+        className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

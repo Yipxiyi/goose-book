@@ -53,6 +53,7 @@ import {
   updateStoryReadingProgress,
   upsertStoryBookmark,
 } from "@/lib/services/storageRepair";
+import { normalizeBookProject } from "@/lib/services/writingPipeline";
 import { queueCloudSync } from "@/lib/services/cloudSyncScheduler";
 
 interface StoryState {
@@ -199,7 +200,7 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   },
 
   loadBookProjects: async () => {
-    const bookProjects = await getBookProjects();
+    const bookProjects = (await getBookProjects()).map(normalizeBookProject);
     set({ bookProjects });
   },
 
@@ -323,11 +324,12 @@ export const useStoryStore = create<StoryState>((set, get) => ({
   },
 
   saveBookProjectAction: async (bookProject) => {
-    await saveBookProject(bookProject);
+    const normalizedProject = normalizeBookProject(bookProject);
+    await saveBookProject(normalizedProject);
     set((state) => ({
       bookProjects: [
-        bookProject,
-        ...state.bookProjects.filter((entry) => entry.id !== bookProject.id),
+        normalizedProject,
+        ...state.bookProjects.filter((entry) => entry.id !== normalizedProject.id),
       ].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
     }));
   },

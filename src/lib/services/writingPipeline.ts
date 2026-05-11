@@ -7,9 +7,15 @@ import type {
   StoryLayer,
   StoryBible,
   UserPreferences,
+  WorkspaceCharacterProfile,
   WriterMemory,
   WritingGenre,
   WritingPipelineStage,
+  WorkspaceLoreEntry,
+  WorkspaceOutlineNode,
+  WorkspaceSkillPreset,
+  WorkspaceStoryGraph,
+  WorkspaceVersionSnapshot,
   WorkspaceGenerationSettings,
 } from "@/types";
 
@@ -139,6 +145,63 @@ export const WRITING_PIPELINE_STAGES: Array<{
   },
 ];
 
+export const WORKSPACE_SKILL_PRESETS: WorkspaceSkillPreset[] = [
+  {
+    id: "generate-outline",
+    category: "structure",
+    label: { zh: "生成大纲", en: "Generate Outline" },
+    description: {
+      zh: "把主题整理成章节结构和推进节奏。",
+      en: "Turn the premise into chapter structure and pacing beats.",
+    },
+  },
+  {
+    id: "fix-pacing",
+    category: "structure",
+    label: { zh: "修正节奏", en: "Fix Pacing" },
+    description: {
+      zh: "检查拖沓、跳跃和缺少冲突的位置。",
+      en: "Check for drag, jumps, and missing conflict.",
+    },
+  },
+  {
+    id: "humanize-prose",
+    category: "writing",
+    label: { zh: "人味润色", en: "Humanize Prose" },
+    description: {
+      zh: "减少模板感，保留作者声音。",
+      en: "Reduce template texture while preserving author voice.",
+    },
+  },
+  {
+    id: "create-character",
+    category: "character",
+    label: { zh: "创建角色", en: "Create Character" },
+    description: {
+      zh: "生成可持续发展的角色档案。",
+      en: "Create a durable character profile.",
+    },
+  },
+  {
+    id: "improve-dialogue",
+    category: "character",
+    label: { zh: "改善对白", en: "Improve Dialogue" },
+    description: {
+      zh: "强化角色语气和对白张力。",
+      en: "Sharpen voice and tension in dialogue.",
+    },
+  },
+  {
+    id: "remove-repetition",
+    category: "editing",
+    label: { zh: "去除重复", en: "Remove Repetition" },
+    description: {
+      zh: "找出重复表达、重复解释和弱转场。",
+      en: "Find repeated phrasing, explanations, and weak transitions.",
+    },
+  },
+];
+
 const DEFAULT_GENERATION_SETTINGS: WorkspaceGenerationSettings = {
   genre: "essay",
   tone: "warm, curious, authored",
@@ -147,6 +210,16 @@ const DEFAULT_GENERATION_SETTINGS: WorkspaceGenerationSettings = {
   dialogueDensity: 0.25,
   characterDensity: 0.35,
 };
+
+type WorkspaceExpansionFields =
+  | "outline"
+  | "characters"
+  | "lore"
+  | "storyGraph"
+  | "skillDock"
+  | "versionHistory";
+type NormalizableBookProject = Omit<BookProject, WorkspaceExpansionFields> &
+  Partial<Pick<BookProject, WorkspaceExpansionFields>>;
 
 export function getWritingGenreStrategy(genre: WritingGenre) {
   return WRITING_GENRES.find((item) => item.id === genre) ?? WRITING_GENRES[2];
@@ -207,6 +280,19 @@ function buildDefaultStoryBible(story?: Story): StoryBible {
   };
 }
 
+function buildOutlineFromChapters(chapters: BookChapterDraft[]): WorkspaceOutlineNode[] {
+  const now = new Date().toISOString();
+  return chapters.map((chapter) => ({
+    id: `outline-${chapter.id}`,
+    type: "chapter",
+    title: chapter.title,
+    summary: chapter.summary,
+    order: chapter.order,
+    chapterId: chapter.id,
+    updatedAt: now,
+  }));
+}
+
 function buildDefaultWriterMemory(): WriterMemory {
   return {
     voiceNotes:
@@ -214,6 +300,38 @@ function buildDefaultWriterMemory(): WriterMemory {
     continuityNotes: "",
     stylePreferences: buildAntiAIFlavorInstruction(),
     updatedAt: new Date().toISOString(),
+  };
+}
+
+function buildDefaultStoryGraph(
+  characters: WorkspaceCharacterProfile[] = [],
+  lore: WorkspaceLoreEntry[] = []
+): WorkspaceStoryGraph {
+  const now = new Date().toISOString();
+  const characterNodes = characters.map((character) => ({
+    id: `character-${character.id}`,
+    type: "character" as const,
+    label: character.name || character.role,
+    notes: [character.role, character.arc].filter(Boolean).join(" - "),
+  }));
+  const loreNodes = lore
+    .filter((entry) => ["location", "faction", "theme"].includes(entry.type))
+    .map((entry) => ({
+      id: `lore-${entry.id}`,
+      type:
+        entry.type === "location"
+          ? ("location" as const)
+          : entry.type === "faction"
+          ? ("organization" as const)
+          : ("theme" as const),
+      label: entry.title,
+      notes: entry.body,
+    }));
+
+  return {
+    nodes: [...characterNodes, ...loreNodes],
+    edges: [],
+    updatedAt: now,
   };
 }
 
@@ -257,6 +375,7 @@ export function createBookProjectFromStory(
     ? "literary-fiction"
     : "essay";
   const chapters = chaptersFromStory(story);
+  const outline = buildOutlineFromChapters(chapters);
 
   return {
     id: uuid(),
@@ -268,8 +387,14 @@ export function createBookProjectFromStory(
     cover: story.cover,
     genre,
     chapters,
+    outline,
+    characters: [],
+    lore: [],
     storyBible: buildDefaultStoryBible(story),
     writerMemory: buildDefaultWriterMemory(),
+    storyGraph: buildDefaultStoryGraph(),
+    skillDock: WORKSPACE_SKILL_PRESETS,
+    versionHistory: [],
     generationSettings: {
       ...DEFAULT_GENERATION_SETTINGS,
       genre,
@@ -297,6 +422,7 @@ export function createBlankBookProject(
     content: "",
     updatedAt: now,
   };
+  const outline = buildOutlineFromChapters([chapter]);
 
   return {
     id: uuid(),
@@ -305,12 +431,213 @@ export function createBlankBookProject(
     language,
     genre: "essay",
     chapters: [chapter],
+    outline,
+    characters: [],
+    lore: [],
     storyBible: buildDefaultStoryBible(),
     writerMemory: buildDefaultWriterMemory(),
+    storyGraph: buildDefaultStoryGraph(),
+    skillDock: WORKSPACE_SKILL_PRESETS,
+    versionHistory: [],
     generationSettings: DEFAULT_GENERATION_SETTINGS,
     activeChapterId: chapter.id,
     createdAt: now,
     updatedAt: now,
+  };
+}
+
+export function normalizeBookProject(project: NormalizableBookProject): BookProject {
+  const legacyProject = project;
+  const chapters = [...legacyProject.chapters].sort(
+    (left, right) => left.order - right.order
+  );
+  const outline =
+    legacyProject.outline && legacyProject.outline.length > 0
+      ? legacyProject.outline
+      : buildOutlineFromChapters(chapters);
+  const characters = legacyProject.characters ?? [];
+  const lore = legacyProject.lore ?? [];
+
+  return syncOutlineWithChapters({
+    ...legacyProject,
+    chapters,
+    outline,
+    characters,
+    lore,
+    storyGraph: legacyProject.storyGraph ?? buildDefaultStoryGraph(characters, lore),
+    skillDock:
+      legacyProject.skillDock && legacyProject.skillDock.length > 0
+        ? legacyProject.skillDock
+        : WORKSPACE_SKILL_PRESETS,
+    versionHistory: legacyProject.versionHistory ?? [],
+  });
+}
+
+export function syncOutlineWithChapters(project: BookProject): BookProject {
+  const existingByChapter = new Map(
+    project.outline
+      .filter((node) => node.chapterId)
+      .map((node) => [node.chapterId, node])
+  );
+  const customNodes = project.outline.filter((node) => !node.chapterId);
+  const now = new Date().toISOString();
+  const chapterNodes = project.chapters.map((chapter) => {
+    const existing = existingByChapter.get(chapter.id);
+    return {
+      id: existing?.id ?? `outline-${chapter.id}`,
+      type: "chapter" as const,
+      title: chapter.title,
+      summary: chapter.summary,
+      order: chapter.order,
+      chapterId: chapter.id,
+      updatedAt:
+        existing?.title === chapter.title && existing?.summary === chapter.summary
+          ? existing.updatedAt
+          : now,
+    };
+  });
+
+  return {
+    ...project,
+    outline: [...customNodes, ...chapterNodes].sort(
+      (left, right) => left.order - right.order
+    ),
+  };
+}
+
+export function duplicateBookChapter(
+  project: BookProject,
+  chapterId: string,
+  uiLanguage: "zh" | "en"
+): BookProject {
+  const source = project.chapters.find((chapter) => chapter.id === chapterId);
+  if (!source) {
+    return project;
+  }
+  const now = new Date().toISOString();
+  const sortedChapters = [...project.chapters].sort(
+    (left, right) => left.order - right.order
+  );
+  const sourceIndex = sortedChapters.findIndex((chapter) => chapter.id === chapterId);
+  const nextChapter: BookChapterDraft = {
+    ...source,
+    id: uuid(),
+    title:
+      uiLanguage === "zh"
+        ? `${source.title} 副本`
+        : `${source.title} Copy`,
+    order: source.order + 1,
+    updatedAt: now,
+  };
+  const chapters = [...sortedChapters];
+  chapters.splice(sourceIndex + 1, 0, nextChapter);
+
+  return syncOutlineWithChapters({
+    ...project,
+    chapters: chapters.map((chapter, index) => ({
+      ...chapter,
+      order: index + 1,
+    })),
+    activeChapterId: nextChapter.id,
+  });
+}
+
+export function moveBookChapter(
+  project: BookProject,
+  chapterId: string,
+  direction: "up" | "down"
+): BookProject {
+  const chapters = [...project.chapters].sort(
+    (left, right) => left.order - right.order
+  );
+  const index = chapters.findIndex((chapter) => chapter.id === chapterId);
+  const targetIndex = direction === "up" ? index - 1 : index + 1;
+  if (index < 0 || targetIndex < 0 || targetIndex >= chapters.length) {
+    return project;
+  }
+
+  const [chapter] = chapters.splice(index, 1);
+  chapters.splice(targetIndex, 0, chapter);
+
+  return syncOutlineWithChapters({
+    ...project,
+    chapters: chapters.map((item, nextIndex) => ({
+      ...item,
+      order: nextIndex + 1,
+    })),
+  });
+}
+
+export function deleteBookChapter(
+  project: BookProject,
+  chapterId: string,
+  uiLanguage: "zh" | "en"
+): BookProject {
+  if (project.chapters.length <= 1) {
+    return project;
+  }
+  const chapters = project.chapters
+    .filter((chapter) => chapter.id !== chapterId)
+    .sort((left, right) => left.order - right.order)
+    .map((chapter, index) => ({
+      ...chapter,
+      order: index + 1,
+    }));
+  const activeChapterId =
+    project.activeChapterId === chapterId
+      ? chapters[0]?.id
+      : project.activeChapterId;
+
+  return syncOutlineWithChapters({
+    ...project,
+    chapters:
+      chapters.length > 0
+        ? chapters
+        : createBlankBookProject(project.language, uiLanguage).chapters,
+    activeChapterId,
+  });
+}
+
+export function createWorkspaceVersionSnapshot(
+  project: BookProject,
+  label: string
+): WorkspaceVersionSnapshot {
+  return {
+    id: uuid(),
+    label,
+    createdAt: new Date().toISOString(),
+    payload: {
+      title: project.title,
+      subtitle: project.subtitle,
+      topic: project.topic,
+      genre: project.genre,
+      chapters: project.chapters,
+      outline: project.outline,
+      characters: project.characters,
+      lore: project.lore,
+      storyBible: project.storyBible,
+      writerMemory: project.writerMemory,
+      storyGraph: project.storyGraph,
+      generationSettings: project.generationSettings,
+      activeChapterId: project.activeChapterId,
+    },
+  };
+}
+
+export function restoreWorkspaceVersionSnapshot(
+  project: BookProject,
+  snapshot: WorkspaceVersionSnapshot
+): BookProject {
+  return {
+    ...project,
+    ...snapshot.payload,
+    activeChapterId:
+      snapshot.payload.activeChapterId &&
+      snapshot.payload.chapters.some(
+        (chapter) => chapter.id === snapshot.payload.activeChapterId
+      )
+        ? snapshot.payload.activeChapterId
+        : snapshot.payload.chapters[0]?.id,
   };
 }
 

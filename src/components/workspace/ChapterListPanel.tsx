@@ -1,4 +1,4 @@
-import { Plus } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, Copy, Plus, Trash } from "@phosphor-icons/react";
 import type { BookChapterDraft } from "@/types";
 
 interface ChapterListPanelProps {
@@ -7,6 +7,9 @@ interface ChapterListPanelProps {
   lang: "zh" | "en";
   onSelect: (chapterId: string) => void;
   onAddChapter: () => void;
+  onDuplicateChapter: (chapterId: string) => void;
+  onMoveChapter: (chapterId: string, direction: "up" | "down") => void;
+  onDeleteChapter: (chapterId: string) => void;
 }
 
 export function ChapterListPanel({
@@ -15,7 +18,12 @@ export function ChapterListPanel({
   lang,
   onSelect,
   onAddChapter,
+  onDuplicateChapter,
+  onMoveChapter,
+  onDeleteChapter,
 }: ChapterListPanelProps) {
+  const orderedChapters = [...chapters].sort((left, right) => left.order - right.order);
+
   return (
     <aside className="rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-24 lg:self-start">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -38,35 +46,100 @@ export function ChapterListPanel({
         </button>
       </div>
       <div className="space-y-2">
-        {chapters.map((chapter) => {
+        {orderedChapters.map((chapter, index) => {
           const active = chapter.id === activeChapterId;
           return (
-            <button
+            <div
               key={chapter.id}
-              type="button"
-              onClick={() => onSelect(chapter.id)}
               className={`w-full rounded-2xl border p-3 text-left transition-colors ${
                 active
                   ? "border-[#FBB929] bg-[#FFF5D6]"
                   : "border-[#E8DED8] bg-[#F6F1EE] hover:border-[#FBB929]/70 dark:border-gray-700 dark:bg-gray-800"
               }`}
             >
-              <div className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
-                {chapter.order}. {chapter.title}
+              <button
+                type="button"
+                onClick={() => onSelect(chapter.id)}
+                className="block w-full text-left"
+              >
+                <div className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                  {chapter.order}. {chapter.title}
+                </div>
+                <div className="mt-1 flex flex-wrap gap-2 font-sans text-[0.7rem] font-bold uppercase tracking-[0.08em] text-[#7D746D] dark:text-gray-400">
+                  <span>{chapter.status}</span>
+                  <span>{chapter.stage}</span>
+                </div>
+                {chapter.summary && (
+                  <p className="mt-2 line-clamp-2 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                    {chapter.summary}
+                  </p>
+                )}
+              </button>
+              <div className="mt-3 flex items-center gap-1">
+                <IconButton
+                  label={lang === "zh" ? "上移章节" : "Move chapter up"}
+                  disabled={index === 0}
+                  onClick={() => onMoveChapter(chapter.id, "up")}
+                >
+                  <ArrowUp size={14} weight="bold" />
+                </IconButton>
+                <IconButton
+                  label={lang === "zh" ? "下移章节" : "Move chapter down"}
+                  disabled={index === orderedChapters.length - 1}
+                  onClick={() => onMoveChapter(chapter.id, "down")}
+                >
+                  <ArrowDown size={14} weight="bold" />
+                </IconButton>
+                <IconButton
+                  label={lang === "zh" ? "复制章节" : "Duplicate chapter"}
+                  onClick={() => onDuplicateChapter(chapter.id)}
+                >
+                  <Copy size={14} weight="bold" />
+                </IconButton>
+                <IconButton
+                  label={lang === "zh" ? "删除章节" : "Delete chapter"}
+                  disabled={orderedChapters.length <= 1}
+                  danger
+                  onClick={() => onDeleteChapter(chapter.id)}
+                >
+                  <Trash size={14} weight="bold" />
+                </IconButton>
               </div>
-              <div className="mt-1 flex flex-wrap gap-2 font-sans text-[0.7rem] font-bold uppercase tracking-[0.08em] text-[#7D746D] dark:text-gray-400">
-                <span>{chapter.status}</span>
-                <span>{chapter.stage}</span>
-              </div>
-              {chapter.summary && (
-                <p className="mt-2 line-clamp-2 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
-                  {chapter.summary}
-                </p>
-              )}
-            </button>
+            </div>
           );
         })}
       </div>
     </aside>
+  );
+}
+
+function IconButton({
+  children,
+  label,
+  disabled,
+  danger,
+  onClick,
+}: {
+  children: React.ReactNode;
+  label: string;
+  disabled?: boolean;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+        danger
+          ? "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
+          : "border-[#E8DED8] text-[#7D746D] hover:border-[#FBB929] hover:bg-white hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
