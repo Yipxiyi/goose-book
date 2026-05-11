@@ -240,6 +240,7 @@ export default function ReaderPage() {
   const [feedbackMessage, setFeedbackMessage] = useState("");
   const [shareState, setShareState] = useState<{
     loading: boolean;
+    revokeToken?: string;
     shareId?: string;
     shareUrl?: string;
     sharedLayer: number;
@@ -829,14 +830,21 @@ export default function ReaderPage() {
     setShareState((current) => ({ ...current, loading: true }));
     await fetch(`/api/shares/${shareState.shareId}`, {
       method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        revokeToken: shareState.revokeToken,
+      }),
     });
     setShareState({
       loading: false,
+      revokeToken: undefined,
       shareId: undefined,
       shareUrl: undefined,
       sharedLayer: shareState.sharedLayer,
     });
-  }, [shareState.shareId, shareState.sharedLayer]);
+  }, [shareState.revokeToken, shareState.shareId, shareState.sharedLayer]);
 
   const handleSelectChapter = useCallback(
     (chapter: StoryChapter) => {
@@ -984,7 +992,7 @@ export default function ReaderPage() {
   const publishAuthorDefaults = {
     id: "local-author",
     displayName: preferences.profile.displayName || "Goose Book Author",
-    themes: preferences.favoriteTopics,
+    themes: [],
   };
 
   return (
@@ -1902,6 +1910,7 @@ export default function ReaderPage() {
           setShareState((current) => ({
             ...current,
             loading: false,
+            revokeToken: payload.revokeToken,
             shareId: payload.id,
             shareUrl: payload.shareUrl,
           }));

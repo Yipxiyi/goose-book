@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BookmarkSimple, Flag, ShareNetwork } from "@phosphor-icons/react/dist/ssr";
 import { AuthorCard } from "./AuthorCard";
 import { APP_SITE_URL } from "@/constants/appRuntime";
@@ -135,12 +136,18 @@ export function PublicReaderShell({ record }: PublicReaderShellProps) {
           <AuthorCard author={record.author} />
           <section className="rounded-2xl border border-[#E8DED8] bg-white p-5">
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
-              Related
+              GooseHub
             </div>
             <p className="mt-3 font-sans text-sm leading-6 text-[#7D746D]">
-              More public Goose Book recommendations will appear here as the
-              GooseHub registry comes online.
+              Public editions marked for discovery are indexed as metadata,
+              with links back to their reading pages.
             </p>
+            <Link
+              href="/goosehub"
+              className="mt-4 inline-flex rounded-full bg-[#FFF5D6] px-4 py-2 font-sans text-sm font-black text-[#2F2B28]"
+            >
+              Open GooseHub
+            </Link>
           </section>
           <a
             href={`mailto:abuse@goose-book.pages.dev?subject=${encodeURIComponent(

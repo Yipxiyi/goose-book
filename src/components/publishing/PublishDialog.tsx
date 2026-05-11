@@ -17,7 +17,9 @@ interface PublishDialogProps {
   sharedLayer: number;
   story: Story;
   onClose: () => void;
-  onPublished: (payload: PublicShareRecord & { shareUrl: string }) => void;
+  onPublished: (
+    payload: PublicShareRecord & { revokeToken: string; shareUrl: string }
+  ) => void;
 }
 
 export function PublishDialog({
@@ -157,8 +159,8 @@ export function PublishDialog({
         </h2>
         <p className="mt-3 font-sans text-sm leading-6 text-[#7D746D]">
           {lang === "zh"
-            ? `将当前 ${layerLabel} 层发布为安静的公开阅读页。Workspace 记忆和私密草稿不会被包含。`
-            : `Publish the selected ${layerLabel} layer as a calm public reading page. Private workspace memory and drafts are not included.`}
+            ? `将当前 ${layerLabel} 层发布为安静的公开阅读页。Public 会进入 GooseHub 元数据索引；仅链接可见不会上架。Workspace 记忆和私密草稿不会被包含。`
+            : `Publish the selected ${layerLabel} layer as a calm public reading page. Public editions are indexed in GooseHub metadata; unlisted editions stay link-only. Private workspace memory and drafts are not included.`}
         </p>
 
         <div className="mt-6 grid gap-4">
@@ -177,7 +179,7 @@ export function PublishDialog({
                 {lang === "zh" ? "仅链接可见" : "Unlisted"}
               </option>
               <option value="public">
-                {lang === "zh" ? "公开" : "Public"}
+                {lang === "zh" ? "公开上架 GooseHub" : "Public on GooseHub"}
               </option>
             </select>
           </label>

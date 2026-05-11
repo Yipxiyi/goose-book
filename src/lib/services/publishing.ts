@@ -84,6 +84,7 @@ export function buildPublicShareRecord(
     chapters,
     narrativeStyle: input.story.narrativeStyleName ?? input.story.narrativeStyle,
     genre: "knowledge-story",
+    language: input.story.language,
     readingTime: targetLayer.readTime,
     visibility: normalizeVisibility(input.visibility),
     author: normalizeAuthorProfile(input.author),

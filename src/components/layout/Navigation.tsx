@@ -8,6 +8,7 @@ import {
   GearSix,
   HardDrives,
   Graph,
+  GlobeHemisphereEast,
   House,
   Books,
   PencilSimpleLine,
@@ -20,6 +21,7 @@ const navItems = [
   { href: "/", labelKey: "nav.home", icon: House },
   { href: "/explore", labelKey: "nav.exploreLibrary", icon: Books },
   { href: "/workspace?new=1", labelKey: "nav.workspace", icon: PencilSimpleLine },
+  { href: "/goosehub", labelKey: "nav.goosehub", icon: GlobeHemisphereEast },
   { href: "/journey", labelKey: "nav.journey", icon: Graph },
   { href: "/settings", labelKey: "nav.settings", icon: GearSix },
 ];
@@ -70,6 +72,9 @@ export function Navigation() {
                   pathname.startsWith("/library")
                 : item.href.startsWith("/workspace")
                 ? pathname.startsWith("/workspace")
+                : item.href === "/goosehub"
+                ? pathname.startsWith("/goosehub") ||
+                  pathname.startsWith("/author")
                 : pathname.startsWith(item.href);
 
             const Icon = item.icon;

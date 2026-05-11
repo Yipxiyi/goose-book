@@ -76,6 +76,7 @@ describe("publishing", () => {
     expect(record.id).toBe("share-1");
     expect(record.visibility).toBe("public");
     expect(record.author.displayName).toBe("A Writer");
+    expect(record.language).toBe("en");
     expect(record.summary).toContain("Libraries feel alive");
     expect(record.chapters).toHaveLength(2);
     expect(JSON.stringify(record)).not.toContain("apiKey");

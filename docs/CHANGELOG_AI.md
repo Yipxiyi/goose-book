@@ -25,6 +25,49 @@
 
 ---
 
+### 2026-05-11 - v0.12.0 GooseHub Registry
+
+#### Summary
+
+按 v0.12 spec 新增 GooseHub metadata-first 公共注册表：公开发布为 `public` 的 Goose Book 会进入可搜索索引，GooseHub 只保存标题、简介、作者、标签、语言、版本、阅读时长和阅读/API bundle 链接，不保存 Workspace 草稿、Writer Memory、API Key 或公开正文副本。新增 GooseHub 发现页、作者页、registry API，并让 v0.11 已存在的 public shares 可从 share KV 反推 metadata，避免发布后索引缺口。
+
+#### Changed Files
+
+- `src/types/story.ts` — 新增 `GooseHubRegistryEntry`，并为 public share record 补充语言字段
+- `src/lib/services/goosehubRegistry.ts` — 新增 public share 到 registry metadata 的构建、校验与搜索逻辑
+- `src/lib/server/registryStore.ts` — 新增 KV-backed registry store，本地 fs fallback，并兼容从既有 public shares 反推索引
+- `src/app/goosehub/page.tsx` / `src/app/api/goosehub/route.ts` — 新增 GooseHub 发现页与 JSON API
+- `src/app/author/[id]/page.tsx` / `src/components/goosehub/*` — 新增作者页、搜索框和 registry book card
+- `src/lib/server/shareStore.ts` / `src/lib/services/publishing.ts` — 发布与撤销时同步 registry metadata
+- `src/components/publishing/PublishDialog.tsx` / `src/components/share/PublicReaderShell.tsx` / `src/components/layout/Navigation.tsx` — 增加 GooseHub 可见性说明、公共入口和阅读页跳转
+- `tests/unit/goosehubRegistry.test.ts` / `tests/unit/publishing.test.ts` / `tests/e2e/main-flow.spec.ts` — 覆盖 metadata-only、public/unlisted 边界、搜索和 public 发布后出现在 GooseHub 的主流程
+- `package.json` / `package-lock.json` — 版本升级到 `0.12.0`
+
+#### Key Decisions
+
+- v0.12 不做社交 feed、不做重内容平台；GooseHub 是低成本 registry，不是中心化全文数据库。
+- `public` 才进入 GooseHub；`unlisted` 仍只是链接可见，不参与发现。
+- Registry entry 会剥离作者头像 data URL，只保留作者公开文本 metadata，避免大块资产或潜在私密资料进入索引。
+- 为兼容 v0.11 线上已有 public share，registry list 会合并 `registry:` key 与 `share:` key 反推 metadata；新发布仍优先写入 `registry:` metadata key。
+- Code Review 后为撤销分享增加发布时能力 token，公开 API 不返回 token hash；registry 合并以当前 share 状态为准，撤销/降级可见性不会被旧 metadata 覆盖。
+- Public 发布默认不再把全局 favoriteTopics 带入作者主题，避免用户兴趣偏好意外进入 GooseHub tags。
+
+#### Verification
+
+- `npx tsc --noEmit` — passed
+- `npm run lint` — passed
+- `npm run test` — passed, 19 files / 44 tests
+- `npm run build` — passed
+- `npm run cf:pages:bundle` — passed
+- `npm run e2e` — passed, 1 test covering public publish → `/share/*` → `/goosehub`
+- `git diff --check` — passed
+
+#### Remaining Work
+
+- v0.12 还需完成 commit/push 与线上部署确认。
+
+---
+
 ### 2026-05-11 - v0.11.0 Public Share Pages
 
 #### Summary

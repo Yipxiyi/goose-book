@@ -7,6 +7,7 @@ import {
   isPubliclyReadableVisibility,
   type PublishStoryInput,
 } from "@/lib/services/publishing";
+import { syncRegistryEntryFromShare } from "@/lib/server/registryStore";
 import type { PublicShareRecord } from "@/types";
 
 interface ShareKVNamespace {
@@ -21,6 +22,19 @@ interface ShareCloudflareEnv {
 const STORE_DIR = path.join(process.cwd(), ".goose-book-data");
 const STORE_FILE = path.join(STORE_DIR, "shared-stories.json");
 const KV_PREFIX = "share:";
+
+async function hashShareToken(token: string): Promise<string> {
+  const bytes = new TextEncoder().encode(token);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function createShareRevokeToken() {
+  return `${crypto.randomUUID()}.${uuid()}`;
+}
 
 async function getShareKV(): Promise<ShareKVNamespace | null> {
   try {
@@ -69,12 +83,17 @@ async function putSharedStoryRecord(record: PublicShareRecord) {
 
 export async function createSharedStoryRecord(
   input: PublishStoryInput
-): Promise<PublicShareRecord> {
+): Promise<{ record: PublicShareRecord; revokeToken: string }> {
   assertPublishableShare(input);
 
-  const record = buildPublicShareRecord(uuid(), input);
+  const revokeToken = createShareRevokeToken();
+  const record = {
+    ...buildPublicShareRecord(uuid(), input),
+    revokeTokenHash: await hashShareToken(revokeToken),
+  };
   await putSharedStoryRecord(record);
-  return record;
+  await syncRegistryEntryFromShare(record);
+  return { record, revokeToken };
 }
 
 export async function getSharedStoryRecord(id: string) {
@@ -98,10 +117,24 @@ export function isReadableSharedStoryRecord(
   );
 }
 
-export async function revokeSharedStoryRecord(id: string) {
+export async function verifyShareRevokeToken(
+  record: PublicShareRecord,
+  token?: string
+) {
+  if (!record.revokeTokenHash || !token) {
+    return false;
+  }
+
+  return (await hashShareToken(token)) === record.revokeTokenHash;
+}
+
+export async function revokeSharedStoryRecord(id: string, token?: string) {
   const record = await getSharedStoryRecord(id);
   if (!record) {
     return null;
+  }
+  if (!(await verifyShareRevokeToken(record, token))) {
+    throw new Error("Unauthorized share revoke.");
   }
 
   const revokedRecord = {
@@ -109,5 +142,6 @@ export async function revokeSharedStoryRecord(id: string) {
     revokedAt: new Date().toISOString(),
   };
   await putSharedStoryRecord(revokedRecord);
+  await syncRegistryEntryFromShare(revokedRecord);
   return revokedRecord;
 }

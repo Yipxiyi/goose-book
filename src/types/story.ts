@@ -353,6 +353,7 @@ export interface PublicShareRecord {
   chapters: PublicShareChapter[];
   narrativeStyle: string;
   genre: WritingGenre | "knowledge-story";
+  language: StoryLanguageCode;
   readingTime: number;
   visibility: BookVisibility;
   author: PublicAuthorProfile;
@@ -363,7 +364,30 @@ export interface PublicShareRecord {
   generatedAt: string;
   publishedAt: string;
   createdAt: string;
+  revokeTokenHash?: string;
   revokedAt?: string;
+}
+
+export interface GooseHubRegistryEntry {
+  id: string;
+  shareId: string;
+  title: string;
+  subtitle?: string;
+  description: string;
+  coverUrl: string;
+  author: PublicAuthorProfile;
+  bundleUrl: string;
+  shareUrl: string;
+  tags: string[];
+  genres: string[];
+  version: string;
+  language: StoryLanguageCode;
+  compatibilityVersion: string;
+  readingTime: number;
+  narrativeStyle: string;
+  sourceHost: "goose-book" | "external";
+  publishedAt: string;
+  updatedAt: string;
 }
 
 export interface DeepExplorationEstimate {

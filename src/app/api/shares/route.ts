@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { createSharedStoryRecord } from "@/lib/server/shareStore";
 import type { BookVisibility, PublicAuthorProfile, Story } from "@/types";
 
+function toPublicSharePayload(record: Awaited<ReturnType<typeof createSharedStoryRecord>>["record"]) {
+  const { revokeTokenHash: _revokeTokenHash, ...publicRecord } = record;
+  return publicRecord;
+}
+
 export async function POST(request: Request) {
   const body = (await request.json()) as {
     author?: Partial<PublicAuthorProfile>;
@@ -11,14 +16,15 @@ export async function POST(request: Request) {
   };
 
   try {
-    const record = await createSharedStoryRecord({
+    const { record, revokeToken } = await createSharedStoryRecord({
       story: body.story,
       sharedLayer: body.sharedLayer,
       visibility: body.visibility,
       author: body.author,
     });
     return NextResponse.json({
-      ...record,
+      ...toPublicSharePayload(record),
+      revokeToken,
       shareUrl: `/share/${record.id}`,
       ogImageUrl: `/api/shares/${record.id}/og`,
     });

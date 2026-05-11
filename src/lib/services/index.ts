@@ -11,6 +11,7 @@ export * from "./storageRepair";
 export * from "./usageTracker";
 export * from "./prompts";
 export * from "./publishing";
+export * from "./goosehubRegistry";
 export * from "./dailyCuriosity";
 export * from "./dailyDrift";
 export * from "./knowledgeGraph";

@@ -128,6 +128,10 @@ test("configures an API profile, generates a story, shares it, opens the public 
   await page.getByRole("button", { name: /发布|Publish/ }).click();
   await page
     .getByRole("dialog")
+    .getByLabel(/可见性|Visibility/)
+    .selectOption("public");
+  await page
+    .getByRole("dialog")
     .getByRole("button", { name: /发布|Publish/ })
     .click();
   const shareLink = page.locator("text=/\\/share\\//").first();
@@ -136,6 +140,10 @@ test("configures an API profile, generates a story, shares it, opens the public 
   const sharePath = shareHrefText?.match(/\/share\/[a-z0-9-]+/i)?.[0];
   expect(sharePath).toBeTruthy();
   await page.goto(sharePath!);
+  await expect(
+    page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()
+  ).toBeVisible();
+  await page.goto("/goosehub");
   await expect(
     page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()
   ).toBeVisible();
