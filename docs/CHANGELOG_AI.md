@@ -25,6 +25,42 @@
 
 ---
 
+### 2026-05-11 - v0.15.4 Final Review Hardening
+
+#### Summary
+
+最终全局 Code Review 后补齐四处硬化：云同步 story 新旧判断改用 `updatedAt` 优先；AI skill 返回时不再覆盖用户运行期间继续编辑的同章节正文；版本对比识别章节重排；Workspace inspector tabs 增加基础 ARIA tab 语义。同时清理 Workspace autosave 中已失效的 pending-save 死路径，保留即时本地保存策略以避免离开页面丢稿。
+
+#### Changed Files
+
+- `src/lib/services/supabaseSync.ts` — story merge freshness 纳入 `updatedAt`
+- `src/lib/services/workspaceSkills.ts` — 同章节并发编辑时保留用户正文，把 AI 结果写入 Writer Memory 备查
+- `src/components/workspace/WorkspaceShell.tsx` — 清理 dead pending-save / blur flush 逻辑，保留串行本地保存
+- `src/components/workspace/AgentControlPanel.tsx` — 版本对比识别重排；Inspector 增加 tablist/tab/tabpanel 语义
+- `tests/unit/supabaseSync.test.ts` — 覆盖 `updatedAt` 新于 `lastReadAt` 的远端 story merge
+- `tests/unit/workspaceSkills.test.ts` — 覆盖同章节 AI 返回与用户编辑冲突保护
+- `package.json` / `package-lock.json` — 版本升级到 `0.15.4`
+
+#### Key Decisions
+
+- Workspace 自动保存继续走即时本地串行写入，因为它不触发云同步；比重新引入 debounce 更能避免页面跳转时丢稿。
+- 同章节冲突时不自动合并 AI 文本到正文，避免破坏作者正在输入的版本；AI 输出保留在 continuity notes。
+
+#### Verification
+
+- `npx tsc --noEmit`
+- `npm run lint`
+- `npm run test`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+
+#### Remaining Work
+
+- 推送并确认 Cloudflare Pages 生产部署。
+
+---
+
 ### 2026-05-11 - v0.15.3 Workspace Design And UX Pass
 
 #### Summary

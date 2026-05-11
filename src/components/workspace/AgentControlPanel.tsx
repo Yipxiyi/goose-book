@@ -261,31 +261,39 @@ export function AgentControlPanel({
         </h2>
       </div>
 
-      <div className="grid grid-cols-4 gap-1 rounded-[1.25rem] border border-[#E8DED8] bg-[#F6F1EE] p-1 dark:border-gray-700 dark:bg-gray-800">
+      <div
+        className="grid grid-cols-4 gap-1 rounded-[1.25rem] border border-[#E8DED8] bg-[#F6F1EE] p-1 dark:border-gray-700 dark:bg-gray-800"
+        role="tablist"
+        aria-label={lang === "zh" ? "Workspace 检查器" : "Workspace inspector"}
+      >
         <InspectorTab
           active={activeSection === "world"}
+          controls="workspace-inspector-world"
           label={lang === "zh" ? "世界" : "World"}
           onClick={() => setActiveSection("world")}
         />
         <InspectorTab
           active={activeSection === "skills"}
+          controls="workspace-inspector-skills"
           label={lang === "zh" ? "技能" : "Skills"}
           onClick={() => setActiveSection("skills")}
         />
         <InspectorTab
           active={activeSection === "plan"}
+          controls="workspace-inspector-plan"
           label={lang === "zh" ? "规划" : "Plan"}
           onClick={() => setActiveSection("plan")}
         />
         <InspectorTab
           active={activeSection === "versions"}
+          controls="workspace-inspector-versions"
           label={lang === "zh" ? "版本" : "Versions"}
           onClick={() => setActiveSection("versions")}
         />
       </div>
 
       {activeSection === "plan" && (
-        <>
+        <div id="workspace-inspector-plan" role="tabpanel">
       <Panel title={lang === "zh" ? "基础设置" : "Controls"}>
         <SelectField
           label={lang === "zh" ? "文体" : "Genre"}
@@ -360,11 +368,11 @@ export function AgentControlPanel({
           }
         />
       </Panel>
-        </>
+        </div>
       )}
 
       {activeSection === "world" && (
-        <>
+        <div id="workspace-inspector-world" role="tabpanel">
       <Panel title={lang === "zh" ? "动态大纲" : "Dynamic Outline"}>
         <div className="space-y-2">
           {project.outline.map((node) => (
@@ -547,10 +555,11 @@ export function AgentControlPanel({
           )}
         </div>
       </Panel>
-        </>
+        </div>
       )}
 
       {activeSection === "skills" && (
+      <div id="workspace-inspector-skills" role="tabpanel">
       <Panel title={lang === "zh" ? "Goose Skills" : "Goose Skills"}>
         {skillMessage && (
           <p className="rounded-2xl border border-[#E8DED8] bg-[#FFF5D6] p-3 font-sans text-xs leading-5 text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
@@ -582,9 +591,11 @@ export function AgentControlPanel({
           ))}
         </div>
       </Panel>
+      </div>
       )}
 
       {activeSection === "versions" && (
+      <div id="workspace-inspector-versions" role="tabpanel">
       <Panel title={lang === "zh" ? "版本历史" : "Version History"}>
         <button
           type="button"
@@ -655,6 +666,7 @@ export function AgentControlPanel({
           </div>
         )}
       </Panel>
+      </div>
       )}
 
       {activeSection === "plan" && (
@@ -704,16 +716,21 @@ function emptyText(lang: "zh" | "en") {
 
 function InspectorTab({
   active,
+  controls,
   label,
   onClick,
 }: {
   active: boolean;
+  controls: string;
   label: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
+      role="tab"
+      aria-selected={active}
+      aria-controls={controls}
       onClick={onClick}
       className={`min-w-0 rounded-2xl px-2 py-2 font-sans text-xs font-black transition-all active:scale-[0.98] ${
         active
@@ -740,7 +757,8 @@ function compareWorkspaceVersions(
         !snapshotChapter ||
         snapshotChapter.title !== chapter.title ||
         snapshotChapter.summary !== chapter.summary ||
-        snapshotChapter.content !== chapter.content
+        snapshotChapter.content !== chapter.content ||
+        snapshotChapter.order !== chapter.order
       );
     })
     .map((chapter) => chapter.title);

@@ -159,4 +159,45 @@ describe("workspace skills", () => {
     expect(merged.storyBible.premise).toBe("User changed premise while AI ran");
     expect(merged.chapters[0]?.content).toBe("Generated replacement prose.");
   });
+
+  it("does not replace same-chapter prose edited while a skill is running", async () => {
+    const project = createBookProjectFromStory(makeStory());
+    project.updatedAt = "2026-05-11T10:00:00.000Z";
+    project.chapters[0] = {
+      ...project.chapters[0]!,
+      content: "Original prose.",
+      updatedAt: "2026-05-11T10:00:00.000Z",
+    };
+    const result = await executeWorkspaceSkill({
+      project,
+      skillId: "humanize-prose",
+      activeChapterId: project.chapters[0]?.id,
+      lang: "en",
+      llm: {
+        async generate() {
+          return {
+            content: "Generated replacement prose.",
+            inputTokens: 3,
+            outputTokens: 4,
+          };
+        },
+      },
+    });
+    const latest = {
+      ...project,
+      updatedAt: "2026-05-11T10:00:03.000Z",
+      chapters: [
+        {
+          ...project.chapters[0]!,
+          content: "User typed newer prose.",
+          updatedAt: "2026-05-11T10:00:03.000Z",
+        },
+      ],
+    };
+
+    const merged = mergeWorkspaceSkillResult(latest, result);
+
+    expect(merged.chapters[0]?.content).toBe("User typed newer prose.");
+    expect(merged.writerMemory.continuityNotes).toContain("Generated replacement prose.");
+  });
 });

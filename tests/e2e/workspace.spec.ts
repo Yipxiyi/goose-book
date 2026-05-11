@@ -54,13 +54,13 @@ test("manages workspace chapters, memory panels, graph, and snapshots", async ({
   await expect(page.getByText("Story Graph")).toBeVisible();
   await expect(page.getByText(/节点|Nodes/)).toBeVisible();
   await expect(page.getByText(/结构分析|Structure Signals/)).toBeVisible();
-  await page.getByRole("button", { name: /^技能$|^Skills$/ }).click();
+  await page.getByRole("tab", { name: /^技能$|^Skills$/ }).click();
   await page.getByRole("button", { name: /人味润色|Humanize Prose/ }).click();
   await expect(
     page.getByText(/请先在设置里配置并启用 API Profile|Set up and activate an API profile/)
   ).toBeVisible();
 
-  await page.getByRole("button", { name: /^版本$|^Versions$/ }).click();
+  await page.getByRole("tab", { name: /^版本$|^Versions$/ }).click();
   await page.getByRole("button", { name: /创建快照|Create Snapshot/ }).click();
   await expect(
     page.getByRole("button", { name: /快照 1|Snapshot 1/ })

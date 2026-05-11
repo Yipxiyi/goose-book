@@ -180,4 +180,42 @@ describe("supabase sync helpers", () => {
       true
     );
   });
+
+  it("prefers newer story updatedAt over older read timestamps", async () => {
+    await saveStory({
+      ...LOCAL_STORY,
+      title: "Stale local title",
+      lastReadAt: "2026-05-09T10:00:00.000Z",
+      updatedAt: "2026-05-09T10:00:00.000Z",
+    });
+
+    const remoteSnapshot: CloudSyncSnapshot = {
+      version: 1,
+      updatedAt: "2026-05-10T12:00:00.000Z",
+      preferences: getPreferences(),
+      apiProfiles: [],
+      narrativeStylePresets: [],
+      appData: {
+        stories: [
+          {
+            ...LOCAL_STORY,
+            title: "New remote title",
+            lastReadAt: "2026-05-07T10:00:00.000Z",
+            updatedAt: "2026-05-10T12:00:00.000Z",
+          },
+        ],
+        history: [],
+        tokenUsage: [],
+        journal: [],
+        dailyCuriosities: [],
+        topicSubmissions: [],
+        knowledgeGraphs: [],
+        learningPaths: [],
+      },
+    };
+
+    const merged = await mergeRemoteSnapshotIntoLocal(remoteSnapshot);
+
+    expect(merged.appData.stories[0]?.title).toBe("New remote title");
+  });
 });

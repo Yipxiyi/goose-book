@@ -50,8 +50,15 @@ function sanitizeApiProfiles(profiles: ApiProfile[]): SyncedApiProfileMetadata[]
   }));
 }
 
-function getStoryFreshness(story: { lastReadAt?: string; createdAt: string }): string {
-  return story.lastReadAt ?? story.createdAt;
+function getStoryFreshness(story: {
+  updatedAt?: string;
+  lastReadAt?: string;
+  createdAt: string;
+}): string {
+  return [story.updatedAt, story.lastReadAt, story.createdAt]
+    .filter(Boolean)
+    .sort()
+    .at(-1)!;
 }
 
 function mergeByKey<T>(

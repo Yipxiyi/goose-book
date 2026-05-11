@@ -57,9 +57,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     "saved"
   );
   const draftProjectRef = useRef(initialProject);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
-  const hasPendingSaveRef = useRef(false);
 
   useEffect(() => {
     const current = draftProjectRef.current;
@@ -71,14 +69,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     }
   }, [project]);
 
-  const persistProject = useCallback(
+  const queueLocalSave = useCallback(
     (nextProject: BookProject) => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      hasPendingSaveRef.current = false;
-
       setSaveStatus("saving");
       saveChainRef.current = saveChainRef.current
         .catch(() => undefined)
@@ -93,50 +85,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     [onSave]
   );
 
-  const scheduleSave = useCallback(
-    (nextProject: BookProject) => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      hasPendingSaveRef.current = false;
-      setSaveStatus("saving");
-      saveChainRef.current = saveChainRef.current
-        .catch(() => undefined)
-        .then(() => onSave(nextProject))
-        .then(() => {
-          if (draftProjectRef.current.updatedAt === nextProject.updatedAt) {
-            setSaveStatus("saved");
-          }
-        })
-        .catch(() => setSaveStatus("error"));
-    },
-    [onSave]
-  );
-
-  const flushPendingSave = useCallback(() => {
-    if (!hasPendingSaveRef.current) {
-      return;
-    }
-    persistProject(draftProjectRef.current);
-  }, [persistProject]);
-
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      if (hasPendingSaveRef.current) {
-        hasPendingSaveRef.current = false;
-        const pendingProject = draftProjectRef.current;
-        saveChainRef.current = saveChainRef.current
-          .catch(() => undefined)
-          .then(() => onSave(pendingProject))
-          .catch(() => undefined);
-      }
-    };
-  }, [onSave]);
+  const persistProject = queueLocalSave;
+  const scheduleSave = queueLocalSave;
 
   const updateProject = (updater: ProjectUpdater) => {
     setDraftProject((current) => {
@@ -276,10 +226,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
   };
 
   return (
-    <main
-      className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8"
-      onBlurCapture={flushPendingSave}
-    >
+    <main className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8">
       <header className="mb-6 rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_48px_rgba(47,43,40,0.08)] dark:border-gray-800 dark:bg-gray-900">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">

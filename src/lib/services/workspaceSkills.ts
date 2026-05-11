@@ -192,6 +192,22 @@ export function mergeWorkspaceSkillResult(
     if (!resultChapter) {
       return latestProject;
     }
+    const latestChapter = latestProject.chapters.find(
+      (chapter) => chapter.id === result.affectedChapterId
+    );
+    if (
+      latestChapter?.updatedAt &&
+      latestChapter.updatedAt > result.baseUpdatedAt
+    ) {
+      return appendSkillNote(
+        latestProject,
+        skill,
+        [
+          "AI rewrite was not applied because the chapter changed while the skill was running.",
+          result.output,
+        ].join("\n\n")
+      );
+    }
     return touchBookProject(
       syncOutlineWithChapters({
         ...latestProject,
@@ -232,19 +248,34 @@ export function mergeWorkspaceSkillResult(
   }
 
   return touchBookProject({
-    ...latestProject,
-    storyBible:
+    ...appendSkillNote(
       result.skillId === "generate-outline"
         ? {
-            ...latestProject.storyBible,
-            structure: result.project.storyBible.structure,
+            ...latestProject,
+            storyBible: {
+              ...latestProject.storyBible,
+              structure: result.project.storyBible.structure,
+            },
           }
-        : latestProject.storyBible,
+        : latestProject,
+      skill,
+      result.output
+    ),
+  });
+}
+
+function appendSkillNote(
+  project: BookProject,
+  skill: WorkspaceSkillPreset,
+  note: string
+): BookProject {
+  return touchBookProject({
+    ...project,
     writerMemory: {
-      ...latestProject.writerMemory,
+      ...project.writerMemory,
       continuityNotes: [
-        latestProject.writerMemory.continuityNotes,
-        `[${skill.label.en} - ${new Date().toISOString()}]\n${result.output}`,
+        project.writerMemory.continuityNotes,
+        `[${skill.label.en} - ${new Date().toISOString()}]\n${note}`,
       ]
         .filter(Boolean)
         .join("\n\n"),
