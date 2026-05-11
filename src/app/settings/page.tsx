@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { JourneyDashboard } from "@/components/journey/JourneyDashboard";
 import { NarrativeStyleSelector } from "@/components/shared/NarrativeStyleSelector";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -65,6 +66,7 @@ type SettingsTab =
   | "api"
   | "reading"
   | "narrative"
+  | "journey"
   | "sync"
   | "about";
 
@@ -87,6 +89,7 @@ const SETTINGS_TABS: Array<{
   { id: "api", label: { zh: "API", en: "API" } },
   { id: "reading", label: { zh: "阅读", en: "Reading" } },
   { id: "narrative", label: { zh: "叙事风格", en: "Narrative" } },
+  { id: "journey", label: { zh: "旅程", en: "Journey" } },
   { id: "sync", label: { zh: "导出与备份", en: "Export & Backup" } },
   { id: "about", label: { zh: "关于", en: "About" } },
 ];
@@ -915,6 +918,12 @@ export default function SettingsPage() {
           />
         </div>
       </section>
+
+      {activeTab === "journey" && (
+        <section className="mb-10">
+          <JourneyDashboard embedded />
+        </section>
+      )}
 
       <section className={`${tabSectionClass("api")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
         <div className="mb-4 flex items-center justify-between">

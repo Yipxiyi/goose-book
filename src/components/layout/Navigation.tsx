@@ -7,7 +7,6 @@ import {
   CloudCheck,
   GearSix,
   HardDrives,
-  Graph,
   GlobeHemisphereEast,
   House,
   Books,
@@ -22,7 +21,6 @@ const navItems = [
   { href: "/explore", labelKey: "nav.exploreLibrary", icon: Books },
   { href: "/workspace?new=1", labelKey: "nav.workspace", icon: PencilSimpleLine },
   { href: "/goosehub", labelKey: "nav.goosehub", icon: GlobeHemisphereEast },
-  { href: "/journey", labelKey: "nav.journey", icon: Graph },
   { href: "/settings", labelKey: "nav.settings", icon: GearSix },
 ];
 

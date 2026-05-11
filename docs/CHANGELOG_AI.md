@@ -25,6 +25,41 @@
 
 ---
 
+### 2026-05-12 - v0.16.1 Journey Settings Integration
+
+#### Summary
+
+落地 0.16 第二批门禁：将 Journey 主体验整合进 Settings 的独立 tab，保留 `/journey` 旧路由作为兼容入口；移除顶栏独立 Journey 入口，页脚 Journey 指向 Settings tab；Journey 标题与副标题跟随日记、图谱、路径三个 tab 动态变化；图谱节点悬浮或点击只展示节点详情，不再直接跳转阅读器。日记列表继续使用分页，避免内容过多时无限堆叠。
+
+#### Changed Files
+
+- `src/components/journey/JourneyDashboard.tsx` — 从页面抽出可复用 Journey 主体，支持嵌入 Settings
+- `src/app/journey/page.tsx` — 保留旧路由，渲染 JourneyDashboard
+- `src/app/settings/page.tsx` — 新增 Journey tab
+- `src/components/journey/KnowledgeGraphCanvas.tsx` — 节点 hover/click 更新详情，不触发跳转
+- `src/components/layout/Navigation.tsx` / `ClientLayout.tsx` — 顶栏移除 Journey，页脚指向 Settings Journey tab
+- `src/lib/i18n/translations.ts` — 补齐 Journey 动态标题、副标题与中英文文案
+- `package.json` / `package-lock.json` — 版本升级到 `0.16.1`
+
+#### Key Decisions
+
+- 不删除 `/journey`，避免旧链接、Reader 的关联图谱入口和离线页入口失效；产品主入口移动到 Settings tab。
+- 图谱节点详情优先于跳转，符合“先理解关系，再决定下一步”的浏览心智。
+
+#### Verification
+
+- `npm run lint`
+- `npx tsc --noEmit`
+- `npm run build`
+- `npm run test`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+
+#### Remaining Work
+
+- Code Review 后推送并确认 Cloudflare Pages 生产部署。
+
 ### 2026-05-12 - v0.16.0 Sync And Workspace Writing UX
 
 #### Summary

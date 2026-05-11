@@ -233,6 +233,7 @@ export function KnowledgeGraphCanvas({
                   <g
                     key={node.id}
                     onPointerDown={(event) => event.stopPropagation()}
+                    onPointerEnter={() => setSelectedNode(node)}
                     onClick={(event) => {
                       event.stopPropagation();
                       setSelectedNode(node);
@@ -289,6 +290,11 @@ export function KnowledgeGraphCanvas({
                 <div>
                   {selectedNode.storyIds.length} {labels.linkedStories}
                 </div>
+                {selectedNode.summary && (
+                  <p className="leading-6">
+                    {clipText(selectedNode.summary, 140)}
+                  </p>
+                )}
               </div>
             ) : (
               <div className="text-sm text-gray-500 dark:text-gray-400">
@@ -306,7 +312,10 @@ export function KnowledgeGraphCanvas({
                 <button
                   key={node.id}
                   type="button"
-                  onClick={() => onSelectNode?.(node)}
+                  onClick={() => {
+                    setSelectedNode(node);
+                    onSelectNode?.(node);
+                  }}
                   className="block w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-left text-sm text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
                 >
                   {node.label}

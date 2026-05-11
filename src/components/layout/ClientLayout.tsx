@@ -173,7 +173,7 @@ function GlobalFooter() {
           {[
             ["/explore", preferences.uiLanguage === "zh" ? "探索" : "Explore"],
             ["/library", preferences.uiLanguage === "zh" ? "书架" : "Shelves"],
-            ["/journey", preferences.uiLanguage === "zh" ? "旅程" : "Journey"],
+            ["/settings?tab=journey", preferences.uiLanguage === "zh" ? "旅程" : "Journey"],
             ["/profile", preferences.uiLanguage === "zh" ? "个人中心" : "Profile"],
             ["/privacy", preferences.uiLanguage === "zh" ? "隐私政策" : "Privacy"],
             ["/terms", preferences.uiLanguage === "zh" ? "用户协议" : "Terms"],
