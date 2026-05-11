@@ -12,6 +12,9 @@ test("manages workspace chapters, memory panels, graph, and snapshots", async ({
   const flushedTitle = `Autosave ${Date.now()}`;
   await page.locator("header input").first().fill(flushedTitle);
   await page
+    .getByPlaceholder(/在这里写正文|Write the manuscript here/)
+    .fill("A quiet goose opens the cabinet and finds a map written in steam.");
+  await page
     .getByRole("navigation")
     .first()
     .getByRole("link", { name: /^首页$|^Home$/ })
@@ -52,5 +55,17 @@ test("manages workspace chapters, memory panels, graph, and snapshots", async ({
   await expect(page.getByText(/节点|Nodes/)).toBeVisible();
 
   await page.getByRole("button", { name: /创建快照|Create Snapshot/ }).click();
-  await expect(page.getByText(/快照 1|Snapshot 1/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /快照 1|Snapshot 1/ })
+  ).toBeVisible();
+  await page
+    .getByPlaceholder(/在这里写正文|Write the manuscript here/)
+    .fill("A quiet goose opens the cabinet and finds a map written in steam.\n\nThe map points to a room that has not been built yet.");
+  await expect(page.getByText(/字数差|Words delta/)).toBeVisible();
+  await expect(page.getByText(/变化章节|Changed chapters/)).toBeVisible();
+
+  await expect(page.getByText(/沉浸阅读预览|Immersive reading preview/)).toBeVisible();
+  await expect(page.getByText(/排版同步|Typography sync/)).toBeVisible();
+  await page.getByRole("button", { name: /手机预览|Mobile preview/ }).click();
+  await expect(page.locator(".prose").getByText(/map points to a room/)).toBeVisible();
 });

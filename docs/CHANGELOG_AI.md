@@ -25,6 +25,46 @@
 
 ---
 
+### 2026-05-11 - v0.15.1 Workspace Preview And Version Compare
+
+#### Summary
+
+继续拆分 v0.15 spec 的第二道版本门禁，补齐 Workspace 的 Live Reader Preview、Reader 排版预览、移动预览和版本对比摘要。AI skill 真实执行与结构分析继续留到后续 `0.15.x`，避免把 LLM 调用面和 UI 工作台改动混在同一批发布里。
+
+#### Changed Files
+
+- `src/components/workspace/WorkspaceReaderPreview.tsx` — 新增沉浸阅读预览，复用 Reader 字体栈与阅读偏好，支持桌面/手机框架切换
+- `src/components/workspace/WorkspaceShell.tsx` — 在 Workspace 下方接入 Reader Preview
+- `src/components/workspace/AgentControlPanel.tsx` — 版本历史增加当前稿与快照的字数、章节数和变化章节对比
+- `src/components/reader/StreamingMarkdownRenderer.tsx` — 支持传入 style，让 Workspace Preview 能直接同步真实 Reader 排版
+- `src/lib/services/writingPipeline.ts` — 新增混合语言 readable-unit 计数，避免中文版本对比字数差失真
+- `tests/e2e/workspace.spec.ts` — 覆盖预览、移动预览按钮和版本对比
+- `tests/unit/writingPipeline.test.ts` — 覆盖英文、中文、混合语言计数
+- `package.json` / `package-lock.json` — 版本升级到 `0.15.1`
+
+#### Key Decisions
+
+- Reader Preview 保持安静阅读系统，不把 Workspace 的玩具感卡片样式带入正文区域。
+- Reader Preview 必须复用真实 Reader 字体分支、自定义字体和字号，不能只做视觉近似。
+- 版本对比先做轻量摘要，满足 rollback / compare 的安全感；复杂 diff 视图留给后续 UX 增强。
+- 本门禁不引入新依赖，不触碰 LLM 执行链路。
+
+#### Verification
+
+- `npx tsc --noEmit`
+- `npm run lint`
+- `npm run test`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+- Code Review follow-up covered full Reader typography sync and CJK-readable version compare counts.
+
+#### Remaining Work
+
+- 推送并确认 Cloudflare Pages 生产部署。
+
+---
+
 ### 2026-05-11 - v0.15.0 Goose Workspace Foundation
 
 #### Summary

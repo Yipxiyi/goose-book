@@ -235,6 +235,19 @@ export function buildAntiAIFlavorInstruction(): string {
   ].join("\n");
 }
 
+export function countWorkspaceReadableUnits(text: string): number {
+  const cjkMatches =
+    text.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/g) ??
+    [];
+  const withoutCjk = text.replace(
+    /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/g,
+    " "
+  );
+  const wordMatches = withoutCjk.match(/[\p{L}\p{N}]+(?:[-'][\p{L}\p{N}]+)*/gu) ?? [];
+
+  return cjkMatches.length + wordMatches.length;
+}
+
 export function buildWritingPipelinePrompt(
   project: Pick<
     BookProject,

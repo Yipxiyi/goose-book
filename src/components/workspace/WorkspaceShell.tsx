@@ -7,6 +7,7 @@ import { ArrowSquareOut, FloppyDisk, ShareNetwork } from "@phosphor-icons/react"
 import { AgentControlPanel } from "./AgentControlPanel";
 import { ChapterListPanel } from "./ChapterListPanel";
 import { WritingCanvas } from "./WritingCanvas";
+import { WorkspaceReaderPreview } from "./WorkspaceReaderPreview";
 import { PublishDialog } from "@/components/publishing/PublishDialog";
 import { LineagePanel } from "@/components/remix/LineagePanel";
 import {
@@ -346,6 +347,11 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           onRestoreSnapshot={handleRestoreSnapshot}
         />
       </div>
+      <WorkspaceReaderPreview
+        project={draftProject}
+        activeChapter={activeChapter}
+        lang={lang}
+      />
       <PublishDialog
         authorDefaults={{
           id: "workspace-author",

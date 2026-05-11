@@ -1,18 +1,21 @@
 "use client";
 
 import { memo, useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import { renderFinalMarkdown, splitMarkdownChunks } from "@/lib/markdown/chunkedMarkdown";
 
 interface StreamingMarkdownRendererProps {
   markdown: string;
   streaming?: boolean;
   className?: string;
+  style?: CSSProperties;
 }
 
 function StreamingMarkdownRendererComponent({
   markdown,
   streaming = false,
   className = "",
+  style,
 }: StreamingMarkdownRendererProps) {
   const [visibleMarkdown, setVisibleMarkdown] = useState(markdown);
 
@@ -43,13 +46,14 @@ function StreamingMarkdownRendererComponent({
     return (
       <div
         className={className}
+        style={style}
         dangerouslySetInnerHTML={{ __html: finalHtml }}
       />
     );
   }
 
   return (
-    <div className={className}>
+    <div className={className} style={style}>
       {chunks.map((chunk) =>
         chunk.complete ? (
           <div

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildAntiAIFlavorInstruction,
   buildWritingPipelinePrompt,
+  countWorkspaceReadableUnits,
   createBookProjectFromStory,
   createWorkspaceVersionSnapshot,
   deleteBookChapter,
@@ -85,6 +86,12 @@ describe("writing pipeline", () => {
     expect(prompt).toContain("Stage: Humanization Pass");
     expect(prompt).toContain("Avoid robotic transitions");
     expect(buildAntiAIFlavorInstruction()).toContain("authorial voice");
+  });
+
+  it("counts readable units for spaced and CJK manuscript text", () => {
+    expect(countWorkspaceReadableUnits("A quiet map opens again.")).toBe(5);
+    expect(countWorkspaceReadableUnits("你好世界新内容")).toBe(7);
+    expect(countWorkspaceReadableUnits("你好 world 2026")).toBe(4);
   });
 
   it("creates publishable stories from remix workspace projects", () => {

@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import {
   ArrowCounterClockwise,
   GitBranch,
@@ -6,10 +7,12 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import {
+  countWorkspaceReadableUnits,
   WRITING_GENRES,
   WRITING_PIPELINE_STAGES,
 } from "@/lib/services/writingPipeline";
 import type {
+  BookChapterDraft,
   BookProject,
   StoryBible,
   WorkspaceCharacterProfile,
@@ -17,6 +20,7 @@ import type {
   WorkspaceLoreEntryType,
   WorkspaceStoryGraphNodeType,
   WorkspaceGenerationSettings,
+  WorkspaceSnapshotPayload,
   WriterMemory,
   WritingGenre,
 } from "@/types";
@@ -52,6 +56,18 @@ export function AgentControlPanel({
   onRestoreSnapshot,
 }: AgentControlPanelProps) {
   const updateProject = (nextProject: BookProject) => onProjectChange(nextProject);
+  const [compareSnapshotId, setCompareSnapshotId] = useState("");
+  const compareSnapshot =
+    project.versionHistory.find((snapshot) => snapshot.id === compareSnapshotId) ??
+    project.versionHistory[0] ??
+    null;
+  const versionCompare = useMemo(
+    () =>
+      compareSnapshot
+        ? compareWorkspaceVersions(compareSnapshot.payload, project, lang)
+        : null,
+    [compareSnapshot, project, lang]
+  );
 
   const addCharacter = () => {
     const now = new Date().toISOString();
@@ -511,6 +527,43 @@ export function AgentControlPanel({
             <EmptyState>{lang === "zh" ? "还没有快照。" : "No snapshots yet."}</EmptyState>
           )}
         </div>
+        {project.versionHistory.length > 0 && (
+          <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
+            <SelectField
+              label={lang === "zh" ? "对比快照" : "Compare snapshot"}
+              value={compareSnapshot?.id ?? ""}
+              onChange={setCompareSnapshotId}
+              options={project.versionHistory.map((snapshot) => ({
+                value: snapshot.id,
+                label: snapshot.label,
+              }))}
+            />
+            {versionCompare && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <Metric
+                  label={lang === "zh" ? "字数差" : "Words delta"}
+                  value={versionCompare.wordDelta}
+                />
+                <Metric
+                  label={lang === "zh" ? "章节差" : "Chapters delta"}
+                  value={versionCompare.chapterDelta}
+                />
+                <div className="col-span-2 rounded-2xl border border-[#E8DED8] bg-white p-3 font-sans text-xs leading-5 text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                  <span className="font-black text-[#2F2B28] dark:text-gray-100">
+                    {lang === "zh" ? "变化章节" : "Changed chapters"}
+                  </span>
+                  <span className="mt-1 block">
+                    {versionCompare.changedChapters.length > 0
+                      ? versionCompare.changedChapters.join(", ")
+                      : lang === "zh"
+                      ? "没有检测到正文变化。"
+                      : "No prose changes detected."}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </Panel>
 
       <Panel title={lang === "zh" ? "Pipeline" : "Pipeline"}>
@@ -554,6 +607,47 @@ function getGraphTypeForLore(
 
 function emptyText(lang: "zh" | "en") {
   return lang === "zh" ? "还没有内容。" : "Nothing here yet.";
+}
+
+function compareWorkspaceVersions(
+  snapshot: WorkspaceSnapshotPayload,
+  current: BookProject,
+  lang: "zh" | "en"
+) {
+  const snapshotWords = countChapterWords(snapshot.chapters);
+  const currentWords = countChapterWords(current.chapters);
+  const changedChapters = current.chapters
+    .filter((chapter) => {
+      const snapshotChapter = snapshot.chapters.find((item) => item.id === chapter.id);
+      return (
+        !snapshotChapter ||
+        snapshotChapter.title !== chapter.title ||
+        snapshotChapter.summary !== chapter.summary ||
+        snapshotChapter.content !== chapter.content
+      );
+    })
+    .map((chapter) => chapter.title);
+  const removedChapters = snapshot.chapters
+    .filter(
+      (snapshotChapter) =>
+        !current.chapters.some((chapter) => chapter.id === snapshotChapter.id)
+    )
+    .map((chapter) =>
+      lang === "zh" ? `${chapter.title} - 已删除` : `${chapter.title} - removed`
+    );
+
+  return {
+    wordDelta: currentWords - snapshotWords,
+    chapterDelta: current.chapters.length - snapshot.chapters.length,
+    changedChapters: [...changedChapters, ...removedChapters],
+  };
+}
+
+function countChapterWords(chapters: BookChapterDraft[]) {
+  return chapters.reduce((total, chapter) => {
+    const text = `${chapter.title} ${chapter.summary} ${chapter.content}`;
+    return total + countWorkspaceReadableUnits(text);
+  }, 0);
 }
 
 function Panel({
