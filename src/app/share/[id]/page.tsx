@@ -5,6 +5,7 @@ import {
   getSharedStoryRecord,
   isReadableSharedStoryRecord,
 } from "@/lib/server/shareStore";
+import { createGooseHubEventSession } from "@/lib/server/goosehubAnalyticsStore";
 
 export async function generateMetadata(
   props: { params: Promise<{ id: string }> }
@@ -69,5 +70,10 @@ export default async function SharedStoryPage(
     );
   }
 
-  return <PublicReaderShell record={record} />;
+  const eventToken =
+    record.visibility === "public"
+      ? await createGooseHubEventSession(record.id)
+      : undefined;
+
+  return <PublicReaderShell eventToken={eventToken} record={record} />;
 }

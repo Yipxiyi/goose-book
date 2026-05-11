@@ -390,6 +390,43 @@ export interface GooseHubRegistryEntry {
   updatedAt: string;
 }
 
+export type GooseHubAnalyticsEvent =
+  | "read"
+  | "complete"
+  | "save"
+  | "share";
+
+export interface GooseHubEntryStats {
+  shareId: string;
+  reads: number;
+  completions: number;
+  saves: number;
+  shares: number;
+  updatedAt: string;
+}
+
+export interface GooseHubRankedEntry {
+  entry: GooseHubRegistryEntry;
+  stats: GooseHubEntryStats;
+  score: number;
+  completionRate: number;
+}
+
+export interface GooseHubEditorialSection {
+  id: string;
+  title: string;
+  description: string;
+  entries: GooseHubRankedEntry[];
+}
+
+export interface GooseHubDiscovery {
+  trending: GooseHubRankedEntry[];
+  newest: GooseHubRankedEntry[];
+  editorial: GooseHubEditorialSection[];
+  genres: Array<{ label: string; count: number }>;
+  themes: Array<{ label: string; count: number }>;
+}
+
 export interface DeepExplorationEstimate {
   outlineTokens: number;
   nextStepTokens: number;

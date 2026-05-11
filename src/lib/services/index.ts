@@ -12,6 +12,7 @@ export * from "./usageTracker";
 export * from "./prompts";
 export * from "./publishing";
 export * from "./goosehubRegistry";
+export * from "./goosehubCuration";
 export * from "./dailyCuriosity";
 export * from "./dailyDrift";
 export * from "./knowledgeGraph";

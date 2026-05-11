@@ -1,13 +1,18 @@
 import Link from "next/link";
 import { BookOpen, Clock, GlobeHemisphereEast } from "@phosphor-icons/react/dist/ssr";
-import type { GooseHubRegistryEntry } from "@/types";
+import type { GooseHubEntryStats, GooseHubRegistryEntry } from "@/types";
 
 interface RegistryBookCardProps {
   entry: GooseHubRegistryEntry;
+  stats?: GooseHubEntryStats;
 }
 
-export function RegistryBookCard({ entry }: RegistryBookCardProps) {
+export function RegistryBookCard({ entry, stats }: RegistryBookCardProps) {
   const readingMinutes = Math.max(1, Math.round(entry.readingTime / 60));
+  const completionRate =
+    stats && stats.reads > 0
+      ? Math.min(100, Math.round((stats.completions / stats.reads) * 100))
+      : 0;
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-[#E8DED8] bg-white shadow-[0_18px_44px_rgba(47,43,40,0.08)] transition-transform hover:-translate-y-1 dark:border-gray-800 dark:bg-gray-900">
@@ -44,6 +49,7 @@ export function RegistryBookCard({ entry }: RegistryBookCardProps) {
           </span>
           <span>{entry.language}</span>
           <span>{entry.version}</span>
+          {stats && stats.reads > 0 && <span>{completionRate}% complete</span>}
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-3 pt-6">

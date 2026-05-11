@@ -1,6 +1,4 @@
-import { rm } from "node:fs/promises";
-import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   createSharedStoryRecord,
   getSharedStoryRecord,
@@ -9,11 +7,9 @@ import {
 import { listRegistryEntries } from "@/lib/server/registryStore";
 import type { Story } from "@/types";
 
-const STORE_DIR = path.join(process.cwd(), ".goose-book-data");
-
-function makeStory(): Story {
+function makeStory(id: string): Story {
   return {
-    id: "story-share-store",
+    id,
     createdAt: "2026-05-11T00:00:00.000Z",
     topic: "How do public shelves work?",
     title: "The Public Shelf",
@@ -42,17 +38,10 @@ function makeStory(): Story {
 }
 
 describe("share store", () => {
-  beforeEach(async () => {
-    await rm(STORE_DIR, { force: true, recursive: true });
-  });
-
-  afterEach(async () => {
-    await rm(STORE_DIR, { force: true, recursive: true });
-  });
-
   it("requires the publish-time revoke token and removes registry metadata", async () => {
+    const storyId = `story-share-store-${Date.now()}`;
     const { record, revokeToken } = await createSharedStoryRecord({
-      story: makeStory(),
+      story: makeStory(storyId),
       sharedLayer: 1,
       visibility: "public",
       author: { displayName: "Registry Writer" },
@@ -63,11 +52,15 @@ describe("share store", () => {
     await expect(revokeSharedStoryRecord(record.id, "wrong")).rejects.toThrow(
       "Unauthorized"
     );
-    expect(await listRegistryEntries()).toHaveLength(1);
+    expect(
+      (await listRegistryEntries()).some((entry) => entry.id === record.id)
+    ).toBe(true);
 
     await revokeSharedStoryRecord(record.id, revokeToken);
 
     expect((await getSharedStoryRecord(record.id))?.revokedAt).toBeTruthy();
-    expect(await listRegistryEntries()).toHaveLength(0);
+    expect(
+      (await listRegistryEntries()).some((entry) => entry.id === record.id)
+    ).toBe(false);
   });
 });

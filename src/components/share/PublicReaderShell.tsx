@@ -1,14 +1,20 @@
 import Link from "next/link";
-import { BookmarkSimple, Flag, ShareNetwork } from "@phosphor-icons/react/dist/ssr";
+import { Flag } from "@phosphor-icons/react/dist/ssr";
 import { AuthorCard } from "./AuthorCard";
+import { PublicEngagementTracker } from "./PublicEngagementTracker";
+import { PublicReaderActions } from "./PublicReaderActions";
 import { APP_SITE_URL } from "@/constants/appRuntime";
 import type { PublicShareRecord } from "@/types";
 
 interface PublicReaderShellProps {
+  eventToken?: string;
   record: PublicShareRecord;
 }
 
-export function PublicReaderShell({ record }: PublicReaderShellProps) {
+export function PublicReaderShell({
+  eventToken,
+  record,
+}: PublicReaderShellProps) {
   const publishDate = new Intl.DateTimeFormat("en", {
     month: "short",
     day: "numeric",
@@ -19,6 +25,7 @@ export function PublicReaderShell({ record }: PublicReaderShellProps) {
 
   return (
     <main className="min-h-screen bg-[#FEFCF9] text-[#2F2B28]">
+      <PublicEngagementTracker eventToken={eventToken} shareId={record.id} />
       <section className="border-b border-[#E8DED8] bg-[#F6F1EE]">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:px-8 lg:py-16">
           <div className="aspect-[3/4] rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_24px_60px_rgba(47,43,40,0.12)]">
@@ -61,26 +68,12 @@ export function PublicReaderShell({ record }: PublicReaderShellProps) {
               <span>{publishDate}</span>
               <span>{record.visibility}</span>
             </div>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(
-                  shareUrl
-                )}&text=${encodeURIComponent(record.title)}`}
-                className="inline-flex items-center gap-2 rounded-full bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28]"
-              >
-                <ShareNetwork size={17} weight="bold" />
-                Share
-              </a>
-              <a
-                href={`mailto:?subject=${encodeURIComponent(
-                  record.title
-                )}&body=${encodeURIComponent(shareUrl)}`}
-                className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-black text-[#2F2B28]"
-              >
-                <BookmarkSimple size={17} weight="bold" />
-                Save Link
-              </a>
-            </div>
+            <PublicReaderActions
+              eventToken={eventToken}
+              shareId={record.id}
+              shareUrl={shareUrl}
+              title={record.title}
+            />
           </div>
         </div>
       </section>

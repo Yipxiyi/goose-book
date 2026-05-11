@@ -25,6 +25,48 @@
 
 ---
 
+### 2026-05-11 - v0.13.0 Trending And Curation Preview
+
+#### Summary
+
+按 v0.13 spec 为 GooseHub 增加安静的发现层：新增轻量 analytics、趋势预览、策展书架预览、最新公开书籍、主题/类型入口和公开阅读页匿名事件上报。实现保持 metadata-first，不做无限流、不做社交 feed、不把 unlisted/revoked 内容计入 GooseHub 发现。
+
+#### Changed Files
+
+- `src/lib/services/goosehubCuration.ts` — 新增 completion/saves/shares 优先于 raw reads 的排序与发现分组逻辑
+- `src/lib/server/goosehubAnalyticsStore.ts` — 新增 KV-backed analytics stats 与短期事件 session token
+- `src/app/api/goosehub/route.ts` / `src/app/api/goosehub/events/route.ts` — 扩展发现 API，新增受 session token 保护的事件 API
+- `src/app/goosehub/page.tsx` — 新增 Trending Preview、Curated Shelves Preview、New、主题入口
+- `src/app/share/[id]/page.tsx` / `src/components/share/*` — 公开阅读页生成短期 event token，并记录 read/complete/save/share
+- `src/components/goosehub/RegistryBookCard.tsx` — 展示轻量完成率信号并 clamp 到 100%
+- `src/types/story.ts` — 新增 GooseHub analytics、ranked entry、discovery section 类型
+- `tests/unit/goosehubCuration.test.ts` / `tests/unit/goosehubAnalyticsStore.test.ts` / `tests/unit/shareStore.test.ts` — 覆盖排序权重、事件 token 一次性使用、撤销下架边界
+- `package.json` / `package-lock.json` — 版本升级到 `0.13.0`
+
+#### Key Decisions
+
+- v0.13 不做 feed，不做 addictive engagement loop；页面仍是书店/书架式发现。
+- 事件 API 不接受裸 POST 刷量：公开页服务端生成短期 event token，同一 token 的同一事件只能使用一次。
+- analytics 只接受当前 `public` 且未撤销的 share；unlisted/revoked 不写入 GooseHub stats。
+- 当前“策展”明确标为 Preview，使用算法分组，不冒充人工编辑精选；未来人工 review/delisting 可在 v0.14+ 接入。
+- KV stats 仍是轻量 aggregate，适合早期低成本发现；不作为强一致计数系统。
+
+#### Verification
+
+- `npx tsc --noEmit` — passed
+- `npm run lint` — passed
+- `npm run test` — passed, 21 files / 48 tests
+- `npm run build` — passed
+- `npm run cf:pages:bundle` — passed
+- `npm run e2e` — passed, 1 test
+- `git diff --check` — passed
+
+#### Remaining Work
+
+- v0.13 还需完成 commit/push 与线上部署确认。
+
+---
+
 ### 2026-05-11 - v0.12.0 GooseHub Registry
 
 #### Summary
