@@ -2,7 +2,9 @@ import { v4 as uuid } from "uuid";
 import type {
   BookChapterDraft,
   BookProject,
+  NarrativeStyle,
   Story,
+  StoryLayer,
   StoryBible,
   UserPreferences,
   WriterMemory,
@@ -309,6 +311,87 @@ export function createBlankBookProject(
     activeChapterId: chapter.id,
     createdAt: now,
     updatedAt: now,
+  };
+}
+
+function buildWorkspaceStoryContent(project: BookProject): string {
+  return [...project.chapters]
+    .sort((left, right) => left.order - right.order)
+    .map((chapter) =>
+      [`## ${chapter.title}`, chapter.content || chapter.summary]
+        .filter(Boolean)
+        .join("\n\n")
+    )
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function estimateWorkspaceReadTime(project: BookProject): number {
+  const wordCount = project.chapters.reduce(
+    (total, chapter) =>
+      total +
+      (chapter.content || chapter.summary).split(/\s+/).filter(Boolean).length,
+    0
+  );
+
+  return Math.max(60, Math.ceil((wordCount / 220) * 60));
+}
+
+function normalizeWorkspaceNarrativeStyle(
+  narrativeStyle?: WorkspaceGenerationSettings["narrativeStyle"]
+): NarrativeStyle {
+  return narrativeStyle ?? "story";
+}
+
+export function createStoryFromBookProject(project: BookProject): Story {
+  const readTime = estimateWorkspaceReadTime(project);
+  const content = buildWorkspaceStoryContent(project);
+  const narrativeStyle = normalizeWorkspaceNarrativeStyle(
+    project.generationSettings.narrativeStyle
+  );
+  const layer: StoryLayer = {
+    id: `${project.id}-workspace-layer`,
+    level: 2,
+    codeName: "Gosling",
+    title: project.title,
+    content,
+    readTime,
+  };
+
+  return {
+    id: `workspace-${project.id}`,
+    createdAt: project.createdAt,
+    topic: project.topic || project.title,
+    title: project.title,
+    subtitle: project.subtitle,
+    language: project.language,
+    layers: [layer],
+    currentLayer: 2,
+    narrativeStyle,
+    estimatedReadTime: readTime,
+    tags: [],
+    curiosityLinks: [],
+    isFavorited: false,
+    readProgress: 0,
+    sourceReferences: [],
+    sourceType: "manual",
+    parentStoryId: project.sourceStoryId,
+    suggestedLayer: 2,
+    feedback: [],
+    cover: project.cover,
+    remixAttribution: project.remixAttribution,
+    remixPermission: project.remixPermission,
+    sharedUniverse: project.sharedUniverse,
+    chapters: project.chapters.map((chapter) => ({
+      id: `${project.id}-${chapter.id}`,
+      title: chapter.title,
+      order: chapter.order,
+      layerLevel: 2,
+      anchor: chapter.id,
+      content: chapter.content,
+      summary: chapter.summary,
+    })),
+    updatedAt: project.updatedAt,
   };
 }
 

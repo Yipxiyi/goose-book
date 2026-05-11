@@ -160,6 +160,55 @@ export type WritingPipelineStage =
   | "continuity-pass";
 export type BookChapterDraftStatus = "outline" | "draft" | "revising" | "complete";
 export type BookVisibility = "private" | "unlisted" | "public";
+export type RemixPermission =
+  | "no-remix"
+  | "remix-allowed"
+  | "attribution-required"
+  | "shared-universe-allowed";
+export type RemixType =
+  | "alternate-ending"
+  | "perspective-shift"
+  | "shared-universe"
+  | "prose-rewrite"
+  | "translation-remix";
+export type SharedUniverseContributionMode = "closed" | "guided" | "open";
+
+export interface RemixLineageItem {
+  shareId: string;
+  title: string;
+  authorId?: string;
+  authorName: string;
+  sourceUrl: string;
+  remixType?: RemixType;
+  forkedAt: string;
+}
+
+export interface RemixAttribution {
+  originalAuthor: string;
+  sourceBookTitle: string;
+  sourceShareId: string;
+  sourceRegistryEntryId?: string;
+  sourceUrl: string;
+  forkedAt: string;
+  remixType: RemixType;
+  lineage: RemixLineageItem[];
+}
+
+export interface SharedUniverseMetadata {
+  enabled: boolean;
+  loreSummary: string;
+  worldConstraints: string;
+  contributionMode: SharedUniverseContributionMode;
+}
+
+export interface OpenPublishingGovernance {
+  reportCount: number;
+  manualReviewState: "none" | "queued" | "reviewed" | "suppressed";
+  copyrightDispute?: {
+    status: "none" | "open" | "resolved";
+    updatedAt?: string;
+  };
+}
 
 export interface StoryCover {
   algorithm: "procedural-v1";
@@ -320,6 +369,9 @@ export interface BookProject {
   chapters: BookChapterDraft[];
   storyBible: StoryBible;
   writerMemory: WriterMemory;
+  remixAttribution?: RemixAttribution;
+  remixPermission?: RemixPermission;
+  sharedUniverse?: SharedUniverseMetadata;
   generationSettings: WorkspaceGenerationSettings;
   activeChapterId?: string;
   createdAt: string;
@@ -358,6 +410,10 @@ export interface PublicShareRecord {
   visibility: BookVisibility;
   author: PublicAuthorProfile;
   cover?: StoryCover;
+  remixPermission: RemixPermission;
+  remixAttribution?: RemixAttribution;
+  sharedUniverse?: SharedUniverseMetadata;
+  governance: OpenPublishingGovernance;
   sourceUrl?: string;
   sourceTitle?: string;
   sourceSite?: string;
@@ -385,6 +441,9 @@ export interface GooseHubRegistryEntry {
   compatibilityVersion: string;
   readingTime: number;
   narrativeStyle: string;
+  remixPermission: RemixPermission;
+  remixLineage: RemixLineageItem[];
+  sharedUniverse?: SharedUniverseMetadata;
   sourceHost: "goose-book" | "external";
   publishedAt: string;
   updatedAt: string;
@@ -516,6 +575,9 @@ export interface Story {
   feedback: StoryFeedback[];
   tokenUsage?: TokenUsage;
   cover?: StoryCover;
+  remixAttribution?: RemixAttribution;
+  remixPermission?: RemixPermission;
+  sharedUniverse?: SharedUniverseMetadata;
   shelfIds?: string[];
   graphNodeId?: string;
   chapters?: StoryChapter[];

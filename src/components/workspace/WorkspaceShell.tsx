@@ -3,12 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { v4 as uuid } from "uuid";
-import { ArrowSquareOut, FloppyDisk } from "@phosphor-icons/react";
+import { ArrowSquareOut, FloppyDisk, ShareNetwork } from "@phosphor-icons/react";
 import { AgentControlPanel } from "./AgentControlPanel";
 import { ChapterListPanel } from "./ChapterListPanel";
 import { WritingCanvas } from "./WritingCanvas";
-import { touchBookProject } from "@/lib/services/writingPipeline";
-import type { BookChapterDraft, BookProject } from "@/types";
+import { PublishDialog } from "@/components/publishing/PublishDialog";
+import { LineagePanel } from "@/components/remix/LineagePanel";
+import {
+  createStoryFromBookProject,
+  touchBookProject,
+} from "@/lib/services/writingPipeline";
+import type { BookChapterDraft, BookProject, PublicShareRecord } from "@/types";
 
 interface WorkspaceShellProps {
   project: BookProject;
@@ -22,6 +27,11 @@ const AUTOSAVE_DELAY_MS = 500;
 
 export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
   const [draftProject, setDraftProject] = useState(project);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [publishedShare, setPublishedShare] = useState<{
+    shareUrl: string;
+    title: string;
+  } | null>(null);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">(
     "saved"
   );
@@ -97,6 +107,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     ) ??
     draftProject.chapters[0] ??
     null;
+  const publishStory = createStoryFromBookProject(draftProject);
 
   const handleAddChapter = () => {
     updateProject((current) => {
@@ -187,9 +198,32 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
                 ? "已自动保存"
                 : "Autosaved"}
             </button>
+            <button
+              type="button"
+              onClick={() => setPublishOpen(true)}
+              className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+            >
+              <ShareNetwork size={17} weight="bold" />
+              {lang === "zh" ? "发布版本" : "Publish Edition"}
+            </button>
           </div>
         </div>
+        {publishedShare && (
+          <a
+            href={publishedShare.shareUrl}
+            className="mt-4 inline-flex rounded-full bg-[#FFF5D6] px-4 py-2 font-sans text-sm font-black text-[#2F2B28]"
+          >
+            {lang === "zh" ? "打开公开版本" : "Open public edition"}:{" "}
+            {publishedShare.title}
+          </a>
+        )}
       </header>
+
+      {draftProject.remixAttribution && (
+        <div className="mb-6">
+          <LineagePanel item={draftProject} />
+        </div>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[20rem_minmax(0,1fr)_24rem]">
         <ChapterListPanel
@@ -233,6 +267,29 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           }
         />
       </div>
+      <PublishDialog
+        authorDefaults={{
+          id: "workspace-author",
+          displayName: "Goose Book Author",
+          bio: "",
+          themes: [],
+        }}
+        layerLabel={lang === "zh" ? "Workspace" : "Workspace"}
+        lang={lang}
+        open={publishOpen}
+        sharedLayer={2}
+        story={publishStory}
+        onClose={() => setPublishOpen(false)}
+        onPublished={(
+          payload: PublicShareRecord & { revokeToken: string; shareUrl: string }
+        ) => {
+          setPublishedShare({
+            shareUrl: payload.shareUrl,
+            title: payload.title,
+          });
+          setPublishOpen(false);
+        }}
+      />
     </main>
   );
 }

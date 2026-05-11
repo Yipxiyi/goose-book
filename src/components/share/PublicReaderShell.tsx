@@ -3,6 +3,8 @@ import { Flag } from "@phosphor-icons/react/dist/ssr";
 import { AuthorCard } from "./AuthorCard";
 import { PublicEngagementTracker } from "./PublicEngagementTracker";
 import { PublicReaderActions } from "./PublicReaderActions";
+import { LineagePanel } from "@/components/remix/LineagePanel";
+import { RemixDialog } from "@/components/remix/RemixDialog";
 import { APP_SITE_URL } from "@/constants/appRuntime";
 import type { PublicShareRecord } from "@/types";
 
@@ -74,6 +76,7 @@ export function PublicReaderShell({
               shareUrl={shareUrl}
               title={record.title}
             />
+            <RemixDialog record={record} />
           </div>
         </div>
       </section>
@@ -99,6 +102,11 @@ export function PublicReaderShell({
         </aside>
 
         <article className="min-w-0">
+          {record.remixAttribution && (
+            <div className="mb-8">
+              <LineagePanel item={record} />
+            </div>
+          )}
           <section className="mb-8 rounded-2xl border border-[#E8DED8] bg-white p-5">
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
               Egg Summary
@@ -127,6 +135,7 @@ export function PublicReaderShell({
 
         <aside className="space-y-4">
           <AuthorCard author={record.author} />
+          <LineagePanel compact item={record} />
           <section className="rounded-2xl border border-[#E8DED8] bg-white p-5">
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
               GooseHub

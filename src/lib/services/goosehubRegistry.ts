@@ -1,3 +1,4 @@
+import { normalizeRemixPermission } from "@/lib/services/publishing";
 import type {
   GooseHubRegistryEntry,
   PublicAuthorProfile,
@@ -84,6 +85,12 @@ export function buildRegistryEntryFromShare(
     compatibilityVersion: COMPATIBILITY_VERSION,
     readingTime: record.readingTime,
     narrativeStyle: record.narrativeStyle,
+    remixPermission: normalizeRemixPermission(
+      record.remixPermission,
+      record.visibility
+    ),
+    remixLineage: record.remixAttribution?.lineage ?? [],
+    sharedUniverse: record.sharedUniverse,
     sourceHost: "goose-book",
     publishedAt: record.publishedAt,
     updatedAt: record.revokedAt ?? record.publishedAt,

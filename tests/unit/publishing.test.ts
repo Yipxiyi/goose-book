@@ -4,6 +4,7 @@ import {
   buildPublicShareRecord,
   isPubliclyReadableVisibility,
   normalizeAuthorProfile,
+  normalizeRemixPermission,
   normalizeVisibility,
 } from "@/lib/services";
 import type { Story } from "@/types";
@@ -52,6 +53,10 @@ describe("publishing", () => {
   it("normalizes visibility and author identity", () => {
     expect(normalizeVisibility("public")).toBe("public");
     expect(normalizeVisibility("unknown")).toBe("unlisted");
+    expect(normalizeRemixPermission("unknown", "public")).toBe(
+      "attribution-required"
+    );
+    expect(normalizeRemixPermission("unknown", "unlisted")).toBe("no-remix");
     expect(isPubliclyReadableVisibility("private")).toBe(false);
     expect(isPubliclyReadableVisibility("unlisted")).toBe(true);
     expect(
@@ -75,12 +80,35 @@ describe("publishing", () => {
 
     expect(record.id).toBe("share-1");
     expect(record.visibility).toBe("public");
+    expect(record.remixPermission).toBe("attribution-required");
+    expect(record.governance.manualReviewState).toBe("none");
     expect(record.author.displayName).toBe("A Writer");
     expect(record.language).toBe("en");
     expect(record.summary).toContain("Libraries feel alive");
     expect(record.chapters).toHaveLength(2);
     expect(JSON.stringify(record)).not.toContain("apiKey");
     expect(JSON.stringify(record)).not.toContain("writerMemory");
+  });
+
+  it("keeps shared universe records remixable even if no-remix is submitted", () => {
+    const record = buildPublicShareRecord("share-universe", {
+      story: makeStory(),
+      sharedLayer: 2,
+      visibility: "public",
+      remixPermission: "no-remix",
+      sharedUniverse: {
+        enabled: true,
+        loreSummary: "A living library world.",
+        worldConstraints: "Keep the shelves strange.",
+        contributionMode: "guided",
+      },
+    });
+
+    expect(record.remixPermission).toBe("shared-universe-allowed");
+    expect(record.sharedUniverse).toMatchObject({
+      enabled: true,
+      contributionMode: "guided",
+    });
   });
 
   it("rejects private visibility for public share publishing", () => {

@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { createSharedStoryRecord } from "@/lib/server/shareStore";
-import type { BookVisibility, PublicAuthorProfile, Story } from "@/types";
+import type {
+  BookVisibility,
+  PublicAuthorProfile,
+  RemixAttribution,
+  RemixPermission,
+  SharedUniverseMetadata,
+  Story,
+} from "@/types";
 
 function toPublicSharePayload(record: Awaited<ReturnType<typeof createSharedStoryRecord>>["record"]) {
   const { revokeTokenHash: _revokeTokenHash, ...publicRecord } = record;
@@ -10,7 +17,10 @@ function toPublicSharePayload(record: Awaited<ReturnType<typeof createSharedStor
 export async function POST(request: Request) {
   const body = (await request.json()) as {
     author?: Partial<PublicAuthorProfile>;
+    remixAttribution?: RemixAttribution;
+    remixPermission?: RemixPermission;
     sharedLayer: number;
+    sharedUniverse?: Partial<SharedUniverseMetadata>;
     story: Story;
     visibility?: BookVisibility;
   };
@@ -21,6 +31,9 @@ export async function POST(request: Request) {
       sharedLayer: body.sharedLayer,
       visibility: body.visibility,
       author: body.author,
+      remixPermission: body.remixPermission,
+      remixAttribution: body.remixAttribution,
+      sharedUniverse: body.sharedUniverse,
     });
     return NextResponse.json({
       ...toPublicSharePayload(record),

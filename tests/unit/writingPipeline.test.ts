@@ -3,6 +3,7 @@ import {
   buildAntiAIFlavorInstruction,
   buildWritingPipelinePrompt,
   createBookProjectFromStory,
+  createStoryFromBookProject,
   getWritingGenreStrategy,
 } from "@/lib/services";
 import type { Story } from "@/types";
@@ -75,5 +76,33 @@ describe("writing pipeline", () => {
     expect(prompt).toContain("Stage: Humanization Pass");
     expect(prompt).toContain("Avoid robotic transitions");
     expect(buildAntiAIFlavorInstruction()).toContain("authorial voice");
+  });
+
+  it("creates publishable stories from remix workspace projects", () => {
+    const project = createBookProjectFromStory(makeStory());
+    project.remixAttribution = {
+      originalAuthor: "A Writer",
+      sourceBookTitle: "The Source",
+      sourceShareId: "share-1",
+      sourceUrl: "/share/share-1",
+      forkedAt: "2026-05-11T00:00:00.000Z",
+      remixType: "prose-rewrite",
+      lineage: [
+        {
+          shareId: "share-1",
+          title: "The Source",
+          authorName: "A Writer",
+          sourceUrl: "/share/share-1",
+          forkedAt: "2026-05-11T00:00:00.000Z",
+        },
+      ],
+    };
+
+    const story = createStoryFromBookProject(project);
+
+    expect(story.id).toBe(`workspace-${project.id}`);
+    expect(story.layers[0].content).toContain("## Survey");
+    expect(story.remixAttribution?.sourceShareId).toBe("share-1");
+    expect(story.parentStoryId).toBe("story-1");
   });
 });

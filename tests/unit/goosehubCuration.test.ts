@@ -31,6 +31,8 @@ function makeEntry(
     compatibilityVersion: "goose-book-bundle-v1",
     readingTime: 120,
     narrativeStyle: "story",
+    remixPermission: "attribution-required",
+    remixLineage: [],
     sourceHost: "goose-book",
     publishedAt: "2026-05-11T00:00:00.000Z",
     updatedAt: "2026-05-11T00:00:00.000Z",

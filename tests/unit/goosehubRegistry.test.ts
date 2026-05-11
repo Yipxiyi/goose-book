@@ -32,6 +32,7 @@ function makeShare(
     language: "en",
     readingTime: 120,
     visibility: "public",
+    remixPermission: "attribution-required",
     author: {
       id: "author-1",
       displayName: "A Writer",
@@ -42,6 +43,11 @@ function makeShare(
     generatedAt: "2026-05-11T00:00:00.000Z",
     publishedAt: "2026-05-11T01:00:00.000Z",
     createdAt: "2026-05-11T01:00:00.000Z",
+    governance: {
+      reportCount: 0,
+      manualReviewState: "none",
+      copyrightDispute: { status: "none" },
+    },
     ...overrides,
   };
 }
@@ -57,6 +63,7 @@ describe("goosehub registry", () => {
       language: "en",
       version: "0.12.0",
       compatibilityVersion: "goose-book-bundle-v1",
+      remixPermission: "attribution-required",
     });
     expect(entry?.description).toContain("Libraries feel alive");
     expect(entry?.tags).toContain("memory");

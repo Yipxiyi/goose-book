@@ -6,6 +6,8 @@ import type {
   BookVisibility,
   PublicAuthorProfile,
   PublicShareRecord,
+  RemixPermission,
+  SharedUniverseContributionMode,
   Story,
 } from "@/types";
 
@@ -34,6 +36,13 @@ export function PublishDialog({
 }: PublishDialogProps) {
   const [mounted, setMounted] = useState(false);
   const [visibility, setVisibility] = useState<BookVisibility>("unlisted");
+  const [remixPermission, setRemixPermission] =
+    useState<RemixPermission>("no-remix");
+  const [sharedUniverseEnabled, setSharedUniverseEnabled] = useState(false);
+  const [loreSummary, setLoreSummary] = useState("");
+  const [worldConstraints, setWorldConstraints] = useState("");
+  const [contributionMode, setContributionMode] =
+    useState<SharedUniverseContributionMode>("guided");
   const [displayName, setDisplayName] = useState(
     authorDefaults.displayName ?? "Goose Book Author"
   );
@@ -113,6 +122,14 @@ export function PublishDialog({
           story,
           sharedLayer,
           visibility,
+          remixPermission,
+          remixAttribution: story.remixAttribution,
+          sharedUniverse: {
+            enabled: sharedUniverseEnabled,
+            loreSummary,
+            worldConstraints,
+            contributionMode,
+          },
           author: {
             id: authorDefaults.id,
             displayName,
@@ -183,6 +200,100 @@ export function PublishDialog({
               </option>
             </select>
           </label>
+          <label className="block">
+            <span className="font-sans text-xs font-black text-[#7D746D]">
+              {lang === "zh" ? "Remix 权限" : "Remix permission"}
+            </span>
+            <select
+              value={remixPermission}
+              onChange={(event) => {
+                const nextPermission = event.target.value as RemixPermission;
+                setRemixPermission(nextPermission);
+                if (nextPermission === "no-remix") {
+                  setSharedUniverseEnabled(false);
+                }
+              }}
+              className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-white px-3 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929]"
+            >
+              <option value="no-remix">
+                {lang === "zh" ? "不开放改编" : "No remix"}
+              </option>
+              <option value="remix-allowed">
+                {lang === "zh" ? "允许改编" : "Remix allowed"}
+              </option>
+              <option value="attribution-required">
+                {lang === "zh" ? "允许改编，必须署名" : "Attribution required"}
+              </option>
+              <option value="shared-universe-allowed">
+                {lang === "zh"
+                  ? "开放共享宇宙"
+                  : "Shared universe allowed"}
+              </option>
+            </select>
+          </label>
+          <label className="flex items-center gap-3 rounded-2xl border border-[#E8DED8] bg-white px-3 py-3 font-sans text-sm font-bold text-[#2F2B28]">
+            <input
+              type="checkbox"
+              checked={sharedUniverseEnabled}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setSharedUniverseEnabled(checked);
+                if (checked && remixPermission === "no-remix") {
+                  setRemixPermission("shared-universe-allowed");
+                }
+              }}
+              className="h-4 w-4 accent-[#FBB929]"
+            />
+            {lang === "zh" ? "开放为共享宇宙" : "Open as shared universe"}
+          </label>
+          {sharedUniverseEnabled && (
+            <div className="grid gap-3 rounded-2xl border border-[#E8DED8] bg-white p-3">
+              <label className="block">
+                <span className="font-sans text-xs font-black text-[#7D746D]">
+                  {lang === "zh" ? "世界观摘要" : "Lore summary"}
+                </span>
+                <textarea
+                  value={loreSummary}
+                  onChange={(event) => setLoreSummary(event.target.value)}
+                  className="mt-1 h-20 w-full resize-none rounded-2xl border border-[#E8DED8] bg-[#FEFCF9] px-3 py-3 font-sans text-sm leading-6 text-[#2F2B28] outline-none focus:border-[#FBB929]"
+                />
+              </label>
+              <label className="block">
+                <span className="font-sans text-xs font-black text-[#7D746D]">
+                  {lang === "zh" ? "创作约束" : "World constraints"}
+                </span>
+                <textarea
+                  value={worldConstraints}
+                  onChange={(event) => setWorldConstraints(event.target.value)}
+                  className="mt-1 h-20 w-full resize-none rounded-2xl border border-[#E8DED8] bg-[#FEFCF9] px-3 py-3 font-sans text-sm leading-6 text-[#2F2B28] outline-none focus:border-[#FBB929]"
+                />
+              </label>
+              <label className="block">
+                <span className="font-sans text-xs font-black text-[#7D746D]">
+                  {lang === "zh" ? "共创模式" : "Contribution mode"}
+                </span>
+                <select
+                  value={contributionMode}
+                  onChange={(event) =>
+                    setContributionMode(
+                      event.target.value as SharedUniverseContributionMode
+                    )
+                  }
+                  className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-[#FEFCF9] px-3 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929]"
+                >
+                  <option value="closed">
+                    {lang === "zh" ? "只保留世界观说明" : "Lore only"}
+                  </option>
+                  <option value="guided">
+                    {lang === "zh" ? "按约束共创" : "Guided"}
+                  </option>
+                  <option value="open">
+                    {lang === "zh" ? "开放探索" : "Open"}
+                  </option>
+                </select>
+              </label>
+            </div>
+          )}
           <label className="block">
             <span className="font-sans text-xs font-black text-[#7D746D]">
               {lang === "zh" ? "作者名称" : "Author name"}

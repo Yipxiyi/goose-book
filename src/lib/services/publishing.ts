@@ -1,9 +1,13 @@
 import { parseChaptersFromLayer } from "@/lib/markdown/chapterParser";
 import type {
   BookVisibility,
+  OpenPublishingGovernance,
   PublicAuthorProfile,
   PublicShareChapter,
   PublicShareRecord,
+  RemixAttribution,
+  RemixPermission,
+  SharedUniverseMetadata,
   Story,
 } from "@/types";
 
@@ -12,6 +16,9 @@ export interface PublishStoryInput {
   sharedLayer: number;
   visibility?: BookVisibility;
   author?: Partial<PublicAuthorProfile>;
+  remixPermission?: RemixPermission;
+  remixAttribution?: RemixAttribution;
+  sharedUniverse?: Partial<SharedUniverseMetadata>;
 }
 
 const DEFAULT_AUTHOR: PublicAuthorProfile = {
@@ -22,11 +29,28 @@ const DEFAULT_AUTHOR: PublicAuthorProfile = {
 };
 
 const VISIBILITY_VALUES: BookVisibility[] = ["private", "unlisted", "public"];
+const REMIX_PERMISSION_VALUES: RemixPermission[] = [
+  "no-remix",
+  "remix-allowed",
+  "attribution-required",
+  "shared-universe-allowed",
+];
 
 export function normalizeVisibility(value?: string): BookVisibility {
   return VISIBILITY_VALUES.includes(value as BookVisibility)
     ? (value as BookVisibility)
     : "unlisted";
+}
+
+export function normalizeRemixPermission(
+  value?: string,
+  visibility: BookVisibility = "unlisted"
+): RemixPermission {
+  if (REMIX_PERMISSION_VALUES.includes(value as RemixPermission)) {
+    return value as RemixPermission;
+  }
+
+  return visibility === "public" ? "attribution-required" : "no-remix";
 }
 
 export function isPubliclyReadableVisibility(
@@ -53,6 +77,31 @@ export function normalizeAuthorProfile(
   };
 }
 
+export function normalizeSharedUniverse(
+  metadata?: Partial<SharedUniverseMetadata>
+): SharedUniverseMetadata | undefined {
+  if (!metadata?.enabled) {
+    return undefined;
+  }
+
+  return {
+    enabled: true,
+    loreSummary: metadata.loreSummary?.trim() ?? "",
+    worldConstraints: metadata.worldConstraints?.trim() ?? "",
+    contributionMode: metadata.contributionMode ?? "guided",
+  };
+}
+
+function createGovernanceHooks(): OpenPublishingGovernance {
+  return {
+    reportCount: 0,
+    manualReviewState: "none",
+    copyrightDispute: {
+      status: "none",
+    },
+  };
+}
+
 export function buildPublicShareRecord(
   id: string,
   input: PublishStoryInput
@@ -72,6 +121,16 @@ export function buildPublicShareRecord(
     })
   );
   const now = new Date().toISOString();
+  const visibility = normalizeVisibility(input.visibility);
+  const sharedUniverse = normalizeSharedUniverse(
+    input.sharedUniverse ?? input.story.sharedUniverse
+  );
+  const remixPermission = sharedUniverse
+    ? "shared-universe-allowed"
+    : normalizeRemixPermission(
+    input.remixPermission ?? input.story.remixPermission,
+    visibility
+  );
 
   return {
     id,
@@ -86,9 +145,13 @@ export function buildPublicShareRecord(
     genre: "knowledge-story",
     language: input.story.language,
     readingTime: targetLayer.readTime,
-    visibility: normalizeVisibility(input.visibility),
+    visibility,
     author: normalizeAuthorProfile(input.author),
     cover: input.story.cover,
+    remixPermission,
+    remixAttribution: input.remixAttribution ?? input.story.remixAttribution,
+    sharedUniverse,
+    governance: createGovernanceHooks(),
     sourceUrl: input.story.sourceUrl,
     sourceTitle: input.story.sourceTitle,
     sourceSite: input.story.sourceSite,

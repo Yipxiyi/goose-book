@@ -25,6 +25,52 @@
 
 ---
 
+### 2026-05-11 - v0.14.0 Remix And Open Publishing
+
+#### Summary
+
+按 v0.14 spec 增加 Remix 与开放发布基础层：公开作品可声明 remix 权限、共享宇宙信息与治理占位；公开阅读页在权限允许时可 Fork 到本地 Workspace，并在新图书项目中保留 attribution、source book、remix lineage 与 fork chain。实现保持 attribution-first，不复制私有 Writer Memory，不引入重社交/协作系统。
+
+#### Changed Files
+
+- `src/types/story.ts` — 新增 remix permission、remix type、lineage、shared universe、open publishing governance 类型，并接入 `Story` / `BookProject` / `PublicShareRecord` / `GooseHubRegistryEntry`
+- `src/lib/services/publishing.ts` — 发布记录新增 remix 权限规范化、shared universe 规范化和治理 metadata hooks
+- `src/lib/services/remix.ts` — 新增权限判断、lineage 构建和 public share → Workspace fork 项目创建逻辑
+- `src/components/publishing/PublishDialog.tsx` — 发布时可选择 remix 权限并填写共享宇宙说明
+- `src/components/remix/RemixDialog.tsx` / `src/components/remix/LineagePanel.tsx` — 新增公开页 Fork 入口与 lineage 展示
+- `src/components/share/PublicReaderShell.tsx` / `src/app/share/[id]/page.tsx` — 展示开放血缘并确保公开页下发给 Client Component 的 record 不包含 revoke token hash
+- `src/components/workspace/WorkspaceShell.tsx` / `src/lib/services/writingPipeline.ts` — Workspace remix 项目可发布为带 lineage 的公开版本
+- `src/lib/services/goosehubRegistry.ts` — Registry metadata 携带 remix 权限、lineage 与 shared universe metadata
+- `tests/unit/remix.test.ts` / `tests/unit/publishing.test.ts` / `tests/unit/goosehubRegistry.test.ts` / `tests/unit/goosehubCuration.test.ts` — 覆盖 remix 权限、血缘保留、fork 创建与 registry metadata
+- `package.json` / `package-lock.json` — 版本升级到 `0.14.0`
+
+#### Key Decisions
+
+- v0.14 只落地开放创作的最短可行闭环：permission、attribution、fork-to-workspace、lineage、shared universe hooks；不做协同编辑、评论、书友会或重审核后台。
+- Fork 只允许 `public` 且未撤销、权限开放的 share；unlisted/revoked/no-remix 不能导入 Workspace。
+- Fork 会复制公开章节正文与封面引用，但不会复制源作者私有 Writer Memory、Workspace 草稿或 API 配置。
+- 即使权限是 `remix-allowed`，本地 fork 仍强制保留 attribution；这是 v0.14 的产品底线。
+- Shared Universe 元数据与 `no-remix` 语义冲突时，以共享宇宙开放为准并归一到 `shared-universe-allowed`。
+- Governance 先保存 report/review/copyright hooks，避免现在构建沉重 moderation 系统。
+- Code Review 后修复三处问题：公开页不再把 `revokeTokenHash` 序列化到客户端；Workspace fork 产物新增发布路径；Shared Universe 与 no-remix 不再产生冲突状态。
+
+#### Verification
+
+- `npx tsc --noEmit` — passed
+- `npm run lint` — passed
+- targeted unit tests — passed, 6 files / 16 tests
+- `npm run test` — passed, 22 files / 53 tests
+- `npm run build` — passed
+- `npm run cf:pages:bundle` — passed
+- `npm run e2e` — passed, 1 test
+- `git diff --check` — passed
+
+#### Remaining Work
+
+- v0.14 还需完成 commit/push 与线上部署确认。
+
+---
+
 ### 2026-05-11 - v0.13.0 Trending And Curation Preview
 
 #### Summary
