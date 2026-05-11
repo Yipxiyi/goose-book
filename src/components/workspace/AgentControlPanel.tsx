@@ -8,8 +8,8 @@ import {
 } from "@phosphor-icons/react";
 import {
   countWorkspaceReadableUnits,
+  STORY_BIBLE_GENRES,
   WRITING_GENRES,
-  WRITING_PIPELINE_STAGES,
 } from "@/lib/services/writingPipeline";
 import { analyzeWorkspaceStructure } from "@/lib/services/workspaceSkills";
 import type {
@@ -49,6 +49,14 @@ const loreTypes: Array<{ value: WorkspaceLoreEntryType; zh: string; en: string }
   { value: "constraint", zh: "写作约束", en: "Constraint" },
 ];
 
+const levelOptions = [
+  { value: 0.1, zh: "很低", en: "Very Low" },
+  { value: 0.3, zh: "偏低", en: "Low" },
+  { value: 0.5, zh: "适中", en: "Medium" },
+  { value: 0.7, zh: "偏高", en: "High" },
+  { value: 0.9, zh: "很高", en: "Very High" },
+];
+
 export function AgentControlPanel({
   project,
   lang,
@@ -81,6 +89,9 @@ export function AgentControlPanel({
   const structureIssues = useMemo(
     () => analyzeWorkspaceStructure(project).slice(0, 5),
     [project]
+  );
+  const isStoryBibleEnabled = STORY_BIBLE_GENRES.has(
+    project.generationSettings.genre
   );
 
   const addCharacter = () => {
@@ -297,6 +308,11 @@ export function AgentControlPanel({
       <Panel title={lang === "zh" ? "基础设置" : "Controls"}>
         <SelectField
           label={lang === "zh" ? "文体" : "Genre"}
+          help={
+            lang === "zh"
+              ? "决定 AI 的结构判断、段落密度和是否显示 Story Bible。"
+              : "Controls AI structure, prose density, and whether Story Bible is shown."
+          }
           value={project.generationSettings.genre}
           onChange={(value) =>
             onSettingsChange({
@@ -311,6 +327,11 @@ export function AgentControlPanel({
         />
         <SelectField
           label={lang === "zh" ? "节奏" : "Pacing"}
+          help={
+            lang === "zh"
+              ? "控制章节推进速度，不等于生成速度。"
+              : "Controls narrative movement, not API speed."
+          }
           value={project.generationSettings.pacing}
           onChange={(value) =>
             onSettingsChange({
@@ -327,6 +348,11 @@ export function AgentControlPanel({
         />
         <Field
           label={lang === "zh" ? "语气" : "Tone"}
+          help={
+            lang === "zh"
+              ? "给 AI 的语言气质提示，例如：温暖、克制、幽默、观察感。"
+              : "Voice hints for AI, such as warm, restrained, witty, observational."
+          }
           value={project.generationSettings.tone}
           onChange={(tone) =>
             onSettingsChange({
@@ -335,8 +361,13 @@ export function AgentControlPanel({
             })
           }
         />
-        <RangeField
+        <LevelField
           label={lang === "zh" ? "创造性" : "Creativity"}
+          help={
+            lang === "zh"
+              ? "越高越容易出现意外转折；越低越贴近既有设定。"
+              : "Higher adds more surprise; lower follows the existing plan more closely."
+          }
           value={project.generationSettings.creativity}
           onChange={(creativity) =>
             onSettingsChange({
@@ -344,27 +375,130 @@ export function AgentControlPanel({
               creativity,
             })
           }
+          lang={lang}
+        />
+        <LevelField
+          label={lang === "zh" ? "对白密度" : "Dialogue Density"}
+          help={
+            lang === "zh"
+              ? "控制章节里角色对话的比例。非叙事文体建议保持低档。"
+              : "Controls how much dialogue appears in the chapter. Keep low for non-fictional forms."
+          }
+          value={project.generationSettings.dialogueDensity}
+          onChange={(dialogueDensity) =>
+            onSettingsChange({
+              ...project.generationSettings,
+              dialogueDensity,
+            })
+          }
+          lang={lang}
+        />
+        <LevelField
+          label={lang === "zh" ? "角色密度" : "Character Density"}
+          help={
+            lang === "zh"
+              ? "控制人物、视角或叙事主体的存在感。"
+              : "Controls how strongly characters, perspectives, or subjects appear."
+          }
+          value={project.generationSettings.characterDensity}
+          onChange={(characterDensity) =>
+            onSettingsChange({
+              ...project.generationSettings,
+              characterDensity,
+            })
+          }
+          lang={lang}
         />
       </Panel>
 
-      <Panel title={lang === "zh" ? "Story Bible" : "Story Bible"}>
+      {isStoryBibleEnabled ? (
+        <Panel title={lang === "zh" ? "Story Bible" : "Story Bible"}>
+          <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+            {lang === "zh"
+              ? "Story Bible 用来固定世界观、人物关系、时间线和叙事规则，适合小说、传记、回忆录、旅行日记等需要连续性的文体。"
+              : "Story Bible keeps world rules, relationships, timeline, and narrative constraints stable for continuity-heavy genres."}
+          </p>
+          <TextArea
+            label={lang === "zh" ? "核心前提" : "Premise"}
+            help={
+              lang === "zh"
+                ? "一句话说明这本书真正要写什么。"
+                : "One sentence for what this book is really about."
+            }
+            value={project.storyBible.premise}
+            onChange={(premise) => onBibleChange({ ...project.storyBible, premise })}
+          />
+          <TextArea
+            label={lang === "zh" ? "结构" : "Structure"}
+            help={
+              lang === "zh"
+                ? "章节顺序、主线转折和重要场景。"
+                : "Chapter order, main turns, and key scenes."
+            }
+            value={project.storyBible.structure}
+            onChange={(structure) =>
+              onBibleChange({ ...project.storyBible, structure })
+            }
+          />
+          <TextArea
+            label={lang === "zh" ? "世界笔记" : "World Notes"}
+            help={
+              lang === "zh"
+                ? "角色、地点、规则、时间线等不能前后冲突的信息。"
+                : "Characters, places, rules, and timeline details that must stay consistent."
+            }
+            value={project.storyBible.worldNotes}
+            onChange={(worldNotes) =>
+              onBibleChange({ ...project.storyBible, worldNotes })
+            }
+          />
+        </Panel>
+      ) : (
+        <Panel title={lang === "zh" ? "Story Bible" : "Story Bible"}>
+          <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+            {lang === "zh"
+              ? "当前文体更依赖观点、段落逻辑和语言节奏，暂不显示 Story Bible。需要长篇连续性时可切换到小说、传记、回忆录或旅行日记。"
+              : "This genre depends more on argument, paragraph logic, and rhythm, so Story Bible is hidden. Switch to a continuity-heavy genre to use it."}
+          </p>
+        </Panel>
+      )}
+
+      <Panel title={lang === "zh" ? "Writer Memory" : "Writer Memory"}>
+        <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+          {lang === "zh"
+            ? "Writer Memory 是本书的长期写作记忆。它不会替你发布内容，而是让 AI 续写时记住作者声音、前文设定和需要避免的重复。适合写下“保持什么”和“不要再犯什么”。"
+            : "Writer Memory is long-running book memory. It does not publish for you; it helps AI remember voice, continuity, and repeated mistakes to avoid."}
+        </p>
         <TextArea
-          label={lang === "zh" ? "核心前提" : "Premise"}
-          value={project.storyBible.premise}
-          onChange={(premise) => onBibleChange({ ...project.storyBible, premise })}
-        />
-        <TextArea
-          label={lang === "zh" ? "结构" : "Structure"}
-          value={project.storyBible.structure}
-          onChange={(structure) =>
-            onBibleChange({ ...project.storyBible, structure })
+          label={lang === "zh" ? "作者声音" : "Voice Notes"}
+          help={
+            lang === "zh"
+              ? "例如：温暖、具体、不要像说明书。"
+              : "For example: warm, specific, not instruction-manual-like."
+          }
+          value={project.writerMemory.voiceNotes}
+          onChange={(voiceNotes) =>
+            onWriterMemoryChange({
+              ...project.writerMemory,
+              voiceNotes,
+              updatedAt: new Date().toISOString(),
+            })
           }
         />
         <TextArea
-          label={lang === "zh" ? "世界笔记" : "World Notes"}
-          value={project.storyBible.worldNotes}
-          onChange={(worldNotes) =>
-            onBibleChange({ ...project.storyBible, worldNotes })
+          label={lang === "zh" ? "连续性记忆" : "Continuity Notes"}
+          help={
+            lang === "zh"
+              ? "记录角色、事实、时间线和前文已经发生的事情。"
+              : "Record characters, facts, timeline, and what has already happened."
+          }
+          value={project.writerMemory.continuityNotes}
+          onChange={(continuityNotes) =>
+            onWriterMemoryChange({
+              ...project.writerMemory,
+              continuityNotes,
+              updatedAt: new Date().toISOString(),
+            })
           }
         />
       </Panel>
@@ -669,25 +803,6 @@ export function AgentControlPanel({
       </div>
       )}
 
-      {activeSection === "plan" && (
-      <Panel title={lang === "zh" ? "Pipeline" : "Pipeline"}>
-        <div className="space-y-2">
-          {WRITING_PIPELINE_STAGES.map((stage, index) => (
-            <div
-              key={stage.id}
-              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
-            >
-              <div className="font-sans text-xs font-black text-[#2F2B28] dark:text-gray-100">
-                {index + 1}. {stage.label[lang]}
-              </div>
-              <p className="mt-1 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
-                {stage.output}
-              </p>
-            </div>
-          ))}
-        </div>
-      </Panel>
-      )}
     </aside>
   );
 }
@@ -869,10 +984,12 @@ function IconButton({
 }
 
 function Field({
+  help,
   label,
   value,
   onChange,
 }: {
+  help?: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -885,15 +1002,22 @@ function Field({
         onChange={(event) => onChange(event.target.value)}
         className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
       />
+      {help && (
+        <span className="mt-1 block font-sans text-[0.7rem] leading-4 text-[#7D746D] dark:text-gray-400">
+          {help}
+        </span>
+      )}
     </label>
   );
 }
 
 function TextArea({
+  help,
   label,
   value,
   onChange,
 }: {
+  help?: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -906,16 +1030,23 @@ function TextArea({
         onChange={(event) => onChange(event.target.value)}
         className="mt-1 h-24 w-full resize-none rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm leading-6 text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
       />
+      {help && (
+        <span className="mt-1 block font-sans text-[0.7rem] leading-4 text-[#7D746D] dark:text-gray-400">
+          {help}
+        </span>
+      )}
     </label>
   );
 }
 
 function SelectField({
+  help,
   label,
   value,
   onChange,
   options,
 }: {
+  help?: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -935,34 +1066,65 @@ function SelectField({
           </option>
         ))}
       </select>
+      {help && (
+        <span className="mt-1 block font-sans text-[0.7rem] leading-4 text-[#7D746D] dark:text-gray-400">
+          {help}
+        </span>
+      )}
     </label>
   );
 }
 
-function RangeField({
+function LevelField({
+  help,
+  lang,
   label,
   value,
   onChange,
 }: {
+  help?: string;
+  lang: "zh" | "en";
   label: string;
   value: number;
   onChange: (value: number) => void;
 }) {
+  const selected =
+    levelOptions.reduce((closest, option) =>
+      Math.abs(option.value - value) < Math.abs(closest.value - value)
+        ? option
+        : closest
+    ) ?? levelOptions[2];
+
   return (
-    <label className="block">
+    <div className="block">
       <span className="flex justify-between font-sans text-xs font-black text-[#7D746D]">
         <span>{label}</span>
-        <span>{Math.round(value * 100)}%</span>
+        <span>{lang === "zh" ? selected.zh : selected.en}</span>
       </span>
-      <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.05"
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="mt-2 w-full accent-[#FBB929]"
-      />
-    </label>
+      <div className="mt-2 grid grid-cols-5 gap-1 rounded-2xl border border-[#E8DED8] bg-white p-1 dark:border-gray-700 dark:bg-gray-900">
+        {levelOptions.map((option) => {
+          const active = option.value === selected.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onChange(option.value)}
+              className={`min-w-0 rounded-xl px-1.5 py-2 font-sans text-[0.68rem] font-black transition-colors ${
+                active
+                  ? "bg-[#FBB929] text-[#2F2B28]"
+                  : "text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300"
+              }`}
+            >
+              {lang === "zh" ? option.zh : option.en}
+            </button>
+          );
+        })}
+      </div>
+      {help && (
+        <span className="mt-1 block font-sans text-[0.7rem] leading-4 text-[#7D746D] dark:text-gray-400">
+          {help}
+        </span>
+      )}
+    </div>
   );
 }

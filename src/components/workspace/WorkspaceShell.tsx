@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { v4 as uuid } from "uuid";
-import { ArrowSquareOut, FloppyDisk, ShareNetwork } from "@phosphor-icons/react";
+import {
+  ArrowSquareOut,
+  FloppyDisk,
+  PencilSimpleLine,
+  ShareNetwork,
+} from "@phosphor-icons/react";
 import { AgentControlPanel } from "./AgentControlPanel";
 import { ChapterListPanel } from "./ChapterListPanel";
 import { WritingCanvas } from "./WritingCanvas";
@@ -11,7 +16,12 @@ import { WorkspaceReaderPreview } from "./WorkspaceReaderPreview";
 import { PublishDialog } from "@/components/publishing/PublishDialog";
 import { LineagePanel } from "@/components/remix/LineagePanel";
 import {
+  STORY_COVER_ICON_COMPONENTS,
+} from "@/components/story/StoryCover";
+import { StoryCoverIconPicker } from "@/components/story/StoryCoverIconPicker";
+import {
   executeWorkspaceSkill,
+  generateStoryCover,
   LLMService,
   mergeWorkspaceSkillResult,
 } from "@/lib/services";
@@ -26,12 +36,14 @@ import {
   restoreWorkspaceVersionSnapshot,
   syncOutlineWithChapters,
   touchBookProject,
+  WRITING_PIPELINE_STAGES,
 } from "@/lib/services/writingPipeline";
 import type {
   BookChapterDraft,
   BookProject,
   LLMConfig,
   PublicShareRecord,
+  StoryCoverIcon,
 } from "@/types";
 
 interface WorkspaceShellProps {
@@ -47,6 +59,22 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
   const llmConfig = usePreferencesStore((state) => state.llmConfig);
   const [draftProject, setDraftProject] = useState(initialProject);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [detailsTitle, setDetailsTitle] = useState(initialProject.title);
+  const [detailsSubtitle, setDetailsSubtitle] = useState(
+    initialProject.subtitle ?? ""
+  );
+  const [detailsTopic, setDetailsTopic] = useState(initialProject.topic);
+  const fallbackCover = generateStoryCover(createStoryFromBookProject(initialProject));
+  const [detailsColorA, setDetailsColorA] = useState(
+    initialProject.cover?.palette[0] ?? fallbackCover.palette[0] ?? "#FBB929"
+  );
+  const [detailsColorB, setDetailsColorB] = useState(
+    initialProject.cover?.palette[1] ?? fallbackCover.palette[1] ?? "#6BAA75"
+  );
+  const [detailsIcon, setDetailsIcon] = useState<StoryCoverIcon>(
+    initialProject.cover?.icon ?? fallbackCover.icon
+  );
   const [publishedShare, setPublishedShare] = useState<{
     shareUrl: string;
     title: string;
@@ -106,6 +134,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     draftProject.chapters[0] ??
     null;
   const publishStory = createStoryFromBookProject(draftProject);
+  const PreviewIcon =
+    STORY_COVER_ICON_COMPONENTS[detailsIcon] ?? STORY_COVER_ICON_COMPONENTS.book;
 
   const handleAddChapter = () => {
     updateProject((current) => {
@@ -170,6 +200,39 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         versionHistory: [snapshot, ...current.versionHistory].slice(0, 12),
       };
     });
+  };
+
+  const handleOpenDetails = () => {
+    const cover = draftProjectRef.current.cover ?? generateStoryCover(publishStory);
+    setDetailsTitle(draftProjectRef.current.title);
+    setDetailsSubtitle(draftProjectRef.current.subtitle ?? "");
+    setDetailsTopic(draftProjectRef.current.topic);
+    setDetailsColorA(cover.palette[0] ?? "#FBB929");
+    setDetailsColorB(cover.palette[1] ?? "#6BAA75");
+    setDetailsIcon(cover.icon);
+    setIsDetailsOpen(true);
+  };
+
+  const handleSaveDetails = () => {
+    if (!detailsTitle.trim()) {
+      return;
+    }
+
+    const baseCover =
+      draftProjectRef.current.cover ??
+      generateStoryCover(createStoryFromBookProject(draftProjectRef.current));
+    updateProject((current) => ({
+      ...current,
+      title: detailsTitle.trim(),
+      subtitle: detailsSubtitle.trim() || undefined,
+      topic: detailsTopic.trim(),
+      cover: {
+        ...baseCover,
+        palette: [detailsColorA, detailsColorB],
+        icon: detailsIcon,
+      },
+    }));
+    setIsDetailsOpen(false);
   };
 
   const handleRestoreSnapshot = (snapshotId: string) => {
@@ -248,8 +311,20 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
                 ? "这是图书级写作空间。先搭建结构、Story Bible 和作者声音，再逐章推进正文。"
                 : "This is the book-level writing space. Shape the structure, Story Bible, and author voice before drafting chapter by chapter."}
             </p>
+            <WorkspacePipelineOverview
+              activeStage={activeChapter?.stage}
+              lang={lang}
+            />
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleOpenDetails}
+              className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+            >
+              <PencilSimpleLine size={17} weight="bold" />
+              {lang === "zh" ? "图书信息" : "Book Details"}
+            </button>
             {draftProject.sourceStoryId && (
               <Link
                 href={`/reader?id=${draftProject.sourceStoryId}`}
@@ -323,7 +398,9 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         <WritingCanvas
           chapter={activeChapter}
           lang={lang}
+          isGenerating={runningSkillId === "draft-chapter"}
           onChange={handleChapterChange}
+          onGenerate={() => void handleRunSkill("draft-chapter")}
         />
         <AgentControlPanel
           project={draftProject}
@@ -360,6 +437,125 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         activeChapter={activeChapter}
         lang={lang}
       />
+      {isDetailsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2B28]/45 px-4 py-8 backdrop-blur-sm">
+          <div className="max-h-[min(46rem,calc(100vh-4rem))] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-[#E8DED8] bg-white p-6 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
+                  {lang === "zh" ? "图书信息" : "Book Details"}
+                </div>
+                <h2 className="mt-2 font-sans text-2xl font-black text-[#2F2B28] dark:text-gray-100">
+                  {lang === "zh" ? "封面与基础信息" : "Cover and book info"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDetailsOpen(false)}
+                className="rounded-full border border-[#E8DED8] px-3 py-1.5 font-sans text-sm font-black text-[#7D746D] hover:border-[#FBB929] dark:border-gray-700 dark:text-gray-300"
+              >
+                {lang === "zh" ? "关闭" : "Close"}
+              </button>
+            </div>
+
+            <div className="mt-6 grid gap-6 md:grid-cols-[10rem_minmax(0,1fr)]">
+              <div
+                className="flex aspect-[3/4] items-center justify-center rounded-[1.5rem] border border-white/70 p-4 text-white shadow-[0_18px_40px_rgba(47,43,40,0.16)]"
+                style={{
+                  background: `linear-gradient(135deg, ${detailsColorA}, ${detailsColorB})`,
+                }}
+              >
+                <PreviewIcon size={56} weight="duotone" />
+              </div>
+              <div className="space-y-5">
+                <label className="block">
+                  <span className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {lang === "zh" ? "图书名字" : "Book Name"}
+                  </span>
+                  <input
+                    value={detailsTitle}
+                    onChange={(event) => setDetailsTitle(event.target.value)}
+                    className="mt-2 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                  />
+                </label>
+                <label className="block">
+                  <span className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {lang === "zh" ? "副标题" : "Subtitle"}
+                  </span>
+                  <input
+                    value={detailsSubtitle}
+                    onChange={(event) => setDetailsSubtitle(event.target.value)}
+                    placeholder={lang === "zh" ? "可选" : "Optional"}
+                    className="mt-2 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                  />
+                </label>
+                <label className="block">
+                  <span className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {lang === "zh" ? "创作主题" : "Writing Topic"}
+                  </span>
+                  <textarea
+                    value={detailsTopic}
+                    onChange={(event) => setDetailsTopic(event.target.value)}
+                    className="mt-2 h-24 w-full resize-none rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm leading-6 text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                  />
+                  <span className="mt-1 block font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                    {lang === "zh"
+                      ? "AI 会把这里当成整本书的主题方向。"
+                      : "AI uses this as the book-level writing direction."}
+                  </span>
+                </label>
+                <div>
+                  <div className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {lang === "zh" ? "封面渐变颜色" : "Cover Gradient"}
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-3">
+                    <ColorField
+                      label={lang === "zh" ? "颜色一" : "Color 1"}
+                      value={detailsColorA}
+                      onChange={setDetailsColorA}
+                    />
+                    <ColorField
+                      label={lang === "zh" ? "颜色二" : "Color 2"}
+                      value={detailsColorB}
+                      onChange={setDetailsColorB}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                    {lang === "zh" ? "封面 Icon" : "Cover Icon"}
+                  </div>
+                  <div className="mt-2 max-h-48 overflow-y-auto rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
+                    <StoryCoverIconPicker
+                      value={detailsIcon}
+                      onChange={setDetailsIcon}
+                      lang={lang}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsDetailsOpen(false)}
+                className="rounded-2xl border border-[#E8DED8] px-5 py-3 font-sans text-sm font-black text-[#7D746D] hover:border-[#FBB929] dark:border-gray-700 dark:text-gray-300"
+              >
+                {lang === "zh" ? "取消" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveDetails}
+                disabled={!detailsTitle.trim()}
+                className="rounded-2xl bg-[#FBB929] px-5 py-3 font-sans text-sm font-black text-[#2F2B28] shadow-[0_10px_22px_rgba(232,155,0,0.2)] transition-colors hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {lang === "zh" ? "保存" : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <PublishDialog
         authorDefaults={{
           id: "workspace-author",
@@ -392,5 +588,82 @@ function hasUsableLLMConfig(llmConfig: LLMConfig | null): llmConfig is LLMConfig
     llmConfig?.apiKey.trim() &&
       llmConfig.endpoint.trim() &&
       llmConfig.model.trim()
+  );
+}
+
+function WorkspacePipelineOverview({
+  activeStage,
+  lang,
+}: {
+  activeStage?: BookChapterDraft["stage"];
+  lang: "zh" | "en";
+}) {
+  const currentIndex = Math.max(
+    0,
+    WRITING_PIPELINE_STAGES.findIndex((stage) => stage.id === activeStage)
+  );
+  const currentStage = WRITING_PIPELINE_STAGES[currentIndex];
+
+  return (
+    <div className="mt-4 rounded-[1.25rem] border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#E89B00]">
+            {lang === "zh" ? "当前阶段" : "Current Stage"}
+          </div>
+          <div className="mt-1 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+            {currentStage.label[lang]}
+          </div>
+        </div>
+        <div className="flex gap-1 overflow-x-auto pb-1 sm:pb-0">
+          {WRITING_PIPELINE_STAGES.map((stage, index) => {
+            const active = index === currentIndex;
+            const done = index < currentIndex;
+            return (
+              <span
+                key={stage.id}
+                title={stage.label[lang]}
+                className={`h-2 min-w-10 rounded-full ${
+                  active
+                    ? "bg-[#FBB929]"
+                    : done
+                    ? "bg-[#E89B00]/50"
+                    : "bg-white dark:bg-gray-900"
+                }`}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <p className="mt-2 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+        {lang === "zh"
+          ? "Pipeline 表示 AI 写作会经历的环节；你可以在任意阶段手动接管，不必按顺序完成。"
+          : "Pipeline shows the AI writing stages. You can take over at any point; the stages do not have to be completed in order."}
+      </p>
+    </div>
+  );
+}
+
+function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
+      <span className="block font-sans text-xs font-bold text-[#7D746D]">
+        {label}
+      </span>
+      <input
+        type="color"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-2 h-10 w-full cursor-pointer rounded-xl border-0 bg-transparent p-0"
+      />
+    </label>
   );
 }

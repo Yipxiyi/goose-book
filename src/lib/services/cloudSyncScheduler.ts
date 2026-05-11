@@ -18,7 +18,8 @@ import {
 type SyncMode = "merge" | "upload";
 type SyncCallback = () => void | Promise<void>;
 
-const DEBOUNCE_MS = 2500;
+const DEBOUNCE_MS = 6000;
+const MIN_UPLOAD_INTERVAL_MS = 30000;
 const HOSTED_SYNC_CONFIG = getHostedSyncConfig();
 
 const syncCallbacks = new Set<SyncCallback>();
@@ -29,6 +30,7 @@ let pendingMode: SyncMode = "upload";
 let pendingReason = "";
 let debounceTimer: number | undefined;
 let authSubscription: { unsubscribe: () => void } | undefined;
+let lastUploadStartedAt = 0;
 
 function canUseBrowser(): boolean {
   return typeof window !== "undefined";
@@ -98,6 +100,9 @@ async function runQueuedSync() {
   const mode = pendingMode;
   hasPendingRun = false;
   isRunning = true;
+  if (mode === "upload") {
+    lastUploadStartedAt = Date.now();
+  }
   updateSyncState({
     phase: "syncing",
     isScheduled: false,
@@ -111,6 +116,7 @@ async function runQueuedSync() {
     if (!session?.user) {
       updateSyncState({
         phase: "idle",
+        isScheduled: false,
         isSyncing: false,
         userEmail: undefined,
       });
@@ -129,6 +135,7 @@ async function runQueuedSync() {
     });
     updateSyncState({
       phase: "idle",
+      isScheduled: false,
       isSyncing: false,
       userEmail: session.user.email ?? session.user.id,
       lastSyncedAt: result.uploadedAt,
@@ -144,6 +151,7 @@ async function runQueuedSync() {
     });
     updateSyncState({
       phase: "error",
+      isScheduled: false,
       isSyncing: false,
       lastError: message,
     });
@@ -192,15 +200,23 @@ export function queueCloudSync(
     window.clearTimeout(debounceTimer);
   }
 
+  const requestedDelay = options.immediate ? 0 : options.debounceMs ?? DEBOUNCE_MS;
+  const intervalDelay =
+    pendingMode === "upload"
+      ? Math.max(0, MIN_UPLOAD_INTERVAL_MS - (Date.now() - lastUploadStartedAt))
+      : 0;
+  const delay = options.immediate ? requestedDelay : Math.max(requestedDelay, intervalDelay);
+
   updateSyncState({
     phase: options.immediate ? "syncing" : "scheduled",
     isScheduled: !options.immediate,
+    isSyncing: false,
     lastReason: reason,
   });
 
   debounceTimer = window.setTimeout(
     () => void runQueuedSync(),
-    options.immediate ? 0 : options.debounceMs ?? DEBOUNCE_MS
+    delay
   );
 }
 

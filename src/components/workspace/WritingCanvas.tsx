@@ -3,10 +3,18 @@ import type { BookChapterDraft, BookChapterDraftStatus } from "@/types";
 interface WritingCanvasProps {
   chapter: BookChapterDraft | null;
   lang: "zh" | "en";
+  isGenerating?: boolean;
   onChange: (chapter: BookChapterDraft) => void;
+  onGenerate?: () => void;
 }
 
-export function WritingCanvas({ chapter, lang, onChange }: WritingCanvasProps) {
+export function WritingCanvas({
+  chapter,
+  lang,
+  isGenerating = false,
+  onChange,
+  onGenerate,
+}: WritingCanvasProps) {
   if (!chapter) {
     return (
       <section className="rounded-[1.5rem] border border-dashed border-[#E8DED8] bg-white p-8 text-center font-sans text-sm text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
@@ -17,7 +25,7 @@ export function WritingCanvas({ chapter, lang, onChange }: WritingCanvasProps) {
 
   return (
     <section className="min-w-0 rounded-[1.5rem] border border-[#E8DED8] bg-white p-5 shadow-[0_16px_42px_rgba(47,43,40,0.07)] dark:border-gray-800 dark:bg-gray-900">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
             {lang === "zh" ? "写作画布" : "Writing Canvas"}
@@ -33,28 +41,51 @@ export function WritingCanvas({ chapter, lang, onChange }: WritingCanvasProps) {
             }
             className="mt-2 w-full bg-transparent font-sans text-3xl font-black leading-tight text-[#2F2B28] outline-none dark:text-gray-100"
           />
+          <p className="mt-2 max-w-2xl font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+            {lang === "zh"
+              ? "先写章节目标，再点击 AI 生成本章。生成结果会进入正文区，之后仍可手动改写。"
+              : "Write the chapter goal first, then draft this chapter with AI. The result lands in the manuscript area and remains editable."}
+          </p>
         </div>
-        <label className="w-fit">
-          <span className="sr-only">
-            {lang === "zh" ? "章节状态" : "Chapter status"}
-          </span>
-          <select
-            value={chapter.status}
-            onChange={(event) =>
-              onChange({
-                ...chapter,
-                status: event.target.value as BookChapterDraftStatus,
-                updatedAt: new Date().toISOString(),
-              })
-            }
-            className="rounded-full border border-[#FBB929]/50 bg-[#FFF5D6] px-3 py-1 font-sans text-xs font-black uppercase tracking-[0.08em] text-[#8A5B00] outline-none"
-          >
-            <option value="outline">{lang === "zh" ? "大纲" : "Outline"}</option>
-            <option value="draft">{lang === "zh" ? "草稿" : "Draft"}</option>
-            <option value="revising">{lang === "zh" ? "重写中" : "Revising"}</option>
-            <option value="complete">{lang === "zh" ? "完成" : "Complete"}</option>
-          </select>
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          {onGenerate && (
+            <button
+              type="button"
+              onClick={onGenerate}
+              disabled={isGenerating}
+              className="inline-flex items-center justify-center rounded-full bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] shadow-[0_12px_24px_rgba(232,155,0,0.2)] transition-colors hover:bg-[#E89B00] disabled:cursor-wait disabled:opacity-65"
+            >
+              {isGenerating
+                ? lang === "zh"
+                  ? "生成中"
+                  : "Drafting"
+                : lang === "zh"
+                ? "AI 生成本章"
+                : "Draft with AI"}
+            </button>
+          )}
+          <label className="w-fit">
+            <span className="sr-only">
+              {lang === "zh" ? "章节状态" : "Chapter status"}
+            </span>
+            <select
+              value={chapter.status}
+              onChange={(event) =>
+                onChange({
+                  ...chapter,
+                  status: event.target.value as BookChapterDraftStatus,
+                  updatedAt: new Date().toISOString(),
+                })
+              }
+              className="rounded-full border border-[#FBB929]/50 bg-[#FFF5D6] px-3 py-2 font-sans text-xs font-black uppercase tracking-[0.08em] text-[#8A5B00] outline-none"
+            >
+              <option value="outline">{lang === "zh" ? "大纲" : "Outline"}</option>
+              <option value="draft">{lang === "zh" ? "草稿" : "Draft"}</option>
+              <option value="revising">{lang === "zh" ? "重写中" : "Revising"}</option>
+              <option value="complete">{lang === "zh" ? "完成" : "Complete"}</option>
+            </select>
+          </label>
+        </div>
       </div>
 
       <label className="mb-4 block">

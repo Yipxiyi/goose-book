@@ -53,7 +53,10 @@ import {
   updateStoryReadingProgress,
   upsertStoryBookmark,
 } from "@/lib/services/storageRepair";
-import { normalizeBookProject } from "@/lib/services/writingPipeline";
+import {
+  createStoryFromBookProject,
+  normalizeBookProject,
+} from "@/lib/services/writingPipeline";
 import { queueCloudSync } from "@/lib/services/cloudSyncScheduler";
 
 interface StoryState {
@@ -325,12 +328,37 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   saveBookProjectAction: async (bookProject) => {
     const normalizedProject = normalizeBookProject(bookProject);
+    const workspaceStory = normalizeStoryForStorage(
+      createStoryFromBookProject(normalizedProject)
+    );
+    const existingJournal = get().journal.find(
+      (entry) => entry.storyId === workspaceStory.id
+    );
+    const journalEntry = buildJournalEntry(workspaceStory, existingJournal);
     await saveBookProject(normalizedProject);
+    await saveStory(workspaceStory);
+    await saveCuriosityJournalEntry(journalEntry);
+    queueStorySync("workspace draft autosaved", 20000);
     set((state) => ({
       bookProjects: [
         normalizedProject,
         ...state.bookProjects.filter((entry) => entry.id !== normalizedProject.id),
       ].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
+      stories: [
+        workspaceStory,
+        ...state.stories.filter((entry) => entry.id !== workspaceStory.id),
+      ],
+      currentStory:
+        state.currentStory?.id === workspaceStory.id
+          ? workspaceStory
+          : state.currentStory,
+      favorites: state.favorites.map((entry) =>
+        entry.id === workspaceStory.id ? workspaceStory : entry
+      ),
+      journal: [
+        journalEntry,
+        ...state.journal.filter((entry) => entry.storyId !== workspaceStory.id),
+      ],
     }));
   },
 

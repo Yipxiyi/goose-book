@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NarrativeStyleSelector } from "@/components/shared/NarrativeStyleSelector";
@@ -1316,26 +1315,6 @@ export default function SettingsPage() {
         <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
           {t("settings.display")}
         </h2>
-        <div className="mb-6 rounded-2xl border border-[#FBB929]/40 bg-[#FFF5D6] p-4 font-sans text-sm leading-6 text-[#2F2B28] dark:border-goose-800/40 dark:bg-goose-900/20 dark:text-goose-100">
-          <div className="font-black">
-            {preferences.uiLanguage === "zh"
-              ? "创作参数已迁移到 Workspace"
-              : "Creative controls now live in Workspace"}
-          </div>
-          <p className="mt-1 text-[#7D746D] dark:text-goose-100/80">
-            {preferences.uiLanguage === "zh"
-              ? "这里保留的是快速探索与新书的默认值。当前图书的文体、语气、节奏、创造性、对白密度和角色密度请在写作空间里调整。"
-              : "This page keeps quick-explore and new-book defaults. Genre, tone, pacing, creativity, dialogue density, and character density are adjusted per book in Workspace."}
-          </p>
-          <Link
-            href="/workspace?new=1"
-            className="mt-3 inline-flex rounded-full bg-[#2F2B28] px-4 py-2 font-sans text-xs font-black text-white transition-colors hover:bg-[#3B352F] dark:bg-gray-100 dark:text-gray-950"
-          >
-            {preferences.uiLanguage === "zh"
-              ? "打开写作空间"
-              : "Open Workspace"}
-          </Link>
-        </div>
         <div className="grid gap-6">
           <div>
             <label className="mb-2 block text-sm font-sans text-gray-600 dark:text-gray-300">

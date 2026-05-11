@@ -58,6 +58,7 @@ export interface WorkspaceStructureIssue {
 
 const STRUCTURAL_SKILLS = new Set(["generate-outline", "fix-pacing"]);
 const CHAPTER_REWRITE_SKILLS = new Set([
+  "draft-chapter",
   "humanize-prose",
   "improve-dialogue",
   "remove-repetition",
@@ -342,6 +343,9 @@ function buildWorkspaceSkillPrompt(
 }
 
 function getSkillInstruction(skillId: string) {
+  if (skillId === "draft-chapter") {
+    return "Draft the active chapter prose from the chapter goal and book memory. Return only manuscript prose, with no headings or commentary.";
+  }
   if (skillId === "generate-outline") {
     return "Return a concise chapter outline with numbered chapters and scene beats. Do not include commentary.";
   }
@@ -411,7 +415,11 @@ function applyWorkspaceSkillResult(
 
   if (CHAPTER_REWRITE_SKILLS.has(skill.id) && activeChapter) {
     const nextStage =
-      skill.id === "humanize-prose" ? "humanization-pass" : "rewrite-pass";
+      skill.id === "draft-chapter"
+        ? "draft-writing"
+        : skill.id === "humanize-prose"
+        ? "humanization-pass"
+        : "rewrite-pass";
     return {
       ...project,
       chapters: project.chapters.map((chapter) =>
@@ -419,7 +427,7 @@ function applyWorkspaceSkillResult(
           ? {
               ...chapter,
               content,
-              status: "revising",
+              status: skill.id === "draft-chapter" ? "draft" : "revising",
               stage: nextStage,
               updatedAt: new Date().toISOString(),
             }

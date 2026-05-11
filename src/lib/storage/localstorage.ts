@@ -212,6 +212,29 @@ function normalizePreferences(raw: unknown): UserPreferences {
   };
 }
 
+function isDefaultPreferenceState(preferences: UserPreferences): boolean {
+  return (
+    preferences.id === DEFAULT_PREFERENCES.id &&
+    preferences.uiLanguage === DEFAULT_PREFERENCES.uiLanguage &&
+    preferences.storyLanguagePreference ===
+      DEFAULT_PREFERENCES.storyLanguagePreference &&
+    preferences.preferredDepth === DEFAULT_PREFERENCES.preferredDepth &&
+    preferences.fontSize === DEFAULT_PREFERENCES.fontSize &&
+    preferences.theme === DEFAULT_PREFERENCES.theme &&
+    preferences.totalStoriesRead === DEFAULT_PREFERENCES.totalStoriesRead &&
+    preferences.totalTimeSpent === DEFAULT_PREFERENCES.totalTimeSpent &&
+    preferences.dailyCuriosityAutoRefresh ===
+      DEFAULT_PREFERENCES.dailyCuriosityAutoRefresh &&
+    preferences.favoriteTopics.length === 0 &&
+    preferences.avoidedTopics.length === 0 &&
+    preferences.narrativeStylePreference === undefined &&
+    JSON.stringify(preferences.deepExploration) ===
+      JSON.stringify(DEFAULT_DEEP_EXPLORATION_PREFERENCES) &&
+    JSON.stringify(preferences.readerSettings) ===
+      JSON.stringify(DEFAULT_READER_SETTINGS)
+  );
+}
+
 function canUseLocalStorage(): boolean {
   if (typeof window === "undefined") {
     return false;
@@ -624,9 +647,11 @@ export async function importSettingsSnapshot(
   const nextPreferences =
     mode === "overwrite"
       ? normalizePreferences(snapshot.preferences)
+      : isDefaultPreferenceState(currentPreferences)
+      ? normalizePreferences(snapshot.preferences)
       : normalizePreferences({
-          ...currentPreferences,
           ...snapshot.preferences,
+          ...currentPreferences,
         });
 
   const nextProfiles =

@@ -145,7 +145,25 @@ export const WRITING_PIPELINE_STAGES: Array<{
   },
 ];
 
+export const STORY_BIBLE_GENRES = new Set<WritingGenre>([
+  "novel",
+  "memoir",
+  "biography",
+  "travel-journal",
+  "children-story",
+  "literary-fiction",
+]);
+
 export const WORKSPACE_SKILL_PRESETS: WorkspaceSkillPreset[] = [
+  {
+    id: "draft-chapter",
+    category: "writing",
+    label: { zh: "生成本章", en: "Draft Chapter" },
+    description: {
+      zh: "根据章节目标、Story Bible 和作者记忆生成当前章节初稿。",
+      en: "Draft the active chapter from its goal, Story Bible, and Writer Memory.",
+    },
+  },
   {
     id: "generate-outline",
     category: "structure",
@@ -483,6 +501,11 @@ export function normalizeBookProject(project: NormalizableBookProject): BookProj
         ? legacyProject.skillDock
         : WORKSPACE_SKILL_PRESETS,
     versionHistory: legacyProject.versionHistory ?? [],
+    generationSettings: {
+      ...DEFAULT_GENERATION_SETTINGS,
+      ...legacyProject.generationSettings,
+      genre: legacyProject.generationSettings?.genre ?? legacyProject.genre,
+    },
   });
 }
 
@@ -670,7 +693,7 @@ function estimateWorkspaceReadTime(project: BookProject): number {
   const wordCount = project.chapters.reduce(
     (total, chapter) =>
       total +
-      (chapter.content || chapter.summary).split(/\s+/).filter(Boolean).length,
+      countWorkspaceReadableUnits(chapter.content || chapter.summary),
     0
   );
 

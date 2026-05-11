@@ -25,6 +25,43 @@
 
 ---
 
+### 2026-05-12 - v0.16.0 Sync And Workspace Writing UX
+
+#### Summary
+
+落地 0.16 第一批门禁：修复右上角云同步长期显示同步/待同步的状态收敛问题，降低云端上传触发频率；修正云端 merge 可能用旧偏好覆盖本地显示设置的问题；Workspace 增加清晰的 AI 生成本章入口、Pipeline 全局位置、图书信息/封面编辑、五档写作控制、Story Bible 适配显示和 Writer Memory 使用说明。Workspace 草稿现在同步保存为用户故事库里的可读草稿。
+
+#### Changed Files
+
+- `src/lib/services/cloudSyncScheduler.ts` — 同步完成/失败统一清理 scheduled 状态，上传最小间隔调整为 30 秒
+- `src/lib/storage/localstorage.ts` — 设置 merge 时保留非默认本地偏好，避免刷新后显示设置被远端旧快照覆盖
+- `src/lib/stores/storyStore.ts` — Workspace 自动保存同时写入派生 story 与好奇日记
+- `src/lib/services/writingPipeline.ts` / `src/lib/services/workspaceSkills.ts` — 新增 `draft-chapter` 技能、Story Bible 适配文体、混合语言阅读时长估算
+- `src/components/workspace/WorkspaceShell.tsx` / `WritingCanvas.tsx` / `AgentControlPanel.tsx` — AI 生成按钮、Pipeline 总览、图书信息弹框、五档控制和说明文案
+- `src/app/settings/page.tsx` — 移除创作参数迁移 banner
+- `src/app/explore/page.tsx` — 图书详情按钮顺序调整为阅读器优先
+- `package.json` / `package-lock.json` — 版本升级到 `0.16.0`
+
+#### Key Decisions
+
+- 这次判断云同步不是单纯动画问题：调度状态没有在所有路径收敛，且频繁设置/草稿更新会造成视觉上持续同步。修复方向是状态机收敛 + 上传节流，而不是只关动画。
+- Workspace 自动保存仍先保证本地不丢稿；云同步以更长 debounce/间隔合并上传，避免每次输入都触发远端写入。
+- Story Bible 只在需要连续性设定的文体中显示；随笔/哲学札记等文体保留更轻的写作控制。
+
+#### Verification
+
+- `npm run lint`
+- `npx tsc --noEmit`
+- `npm run build`
+- `npm run test`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+
+#### Remaining Work
+
+- 推送并确认 Cloudflare Pages 生产部署后，进入 0.16.1 Journey / Settings 整合门禁。
+
 ### 2026-05-11 - v0.15.4 Final Review Hardening
 
 #### Summary

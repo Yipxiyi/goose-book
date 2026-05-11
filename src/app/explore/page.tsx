@@ -664,20 +664,20 @@ export default function ExplorePage() {
                     <button
                       type="button"
                       onClick={() =>
-                        router.push(`/workspace?storyId=${selectedStory.id}`)
-                      }
-                      className="rounded-2xl bg-[#2F2B28] px-5 py-3 font-sans text-sm font-black text-white shadow-[0_10px_22px_rgba(47,43,40,0.16)] transition-all hover:-translate-y-0.5 hover:bg-[#3B352F] active:translate-y-0 dark:bg-gray-100 dark:text-gray-950"
-                    >
-                      {lang === "zh" ? "进入写作空间" : "Open Workspace"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
                         router.push(`/reader?id=${selectedStory.id}`)
                       }
                       className="rounded-2xl bg-[#FBB929] px-5 py-3 font-sans text-sm font-black text-[#2F2B28] shadow-[0_10px_22px_rgba(232,155,0,0.2)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00] active:translate-y-0"
                     >
                       {lang === "zh" ? "进入阅读器" : "Open Reader"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        router.push(`/workspace?storyId=${selectedStory.id}`)
+                      }
+                      className="rounded-2xl bg-[#2F2B28] px-5 py-3 font-sans text-sm font-black text-white shadow-[0_10px_22px_rgba(47,43,40,0.16)] transition-all hover:-translate-y-0.5 hover:bg-[#3B352F] active:translate-y-0 dark:bg-gray-100 dark:text-gray-950"
+                    >
+                      {lang === "zh" ? "进入写作空间" : "Open Workspace"}
                     </button>
                     <button
                       type="button"
