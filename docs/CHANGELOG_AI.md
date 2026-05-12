@@ -25,6 +25,34 @@
 
 ---
 
+### 2026-05-12 - Project README Introduction
+
+#### Summary
+
+新增根目录 README，用中英文双版本介绍 Goose Book 的开源定位、产品目标、核心模块、项目架构、技术栈、视觉资产和项目优势。README 默认展示英文，并通过顶部锚点按钮切换到中文章节；图片全部复用项目现有 `public/brand/` / `docs/Assets/` 资产，没有生成或引入新的随机素材。
+
+#### Changed Files
+
+- `README.md` — 新增项目介绍、架构说明、视觉资产展示、快速开始和贡献说明
+
+#### Key Decisions
+
+- GitHub README 不支持可执行 JavaScript，因此语言切换使用顶部 `<kbd>` 锚点按钮实现，英文章节放在前面作为默认阅读版本。
+- 未新增 imagegen 生成图片；现有 logo、app icon、favicon 和 reading pose 已覆盖 README 视觉需求，继续遵守 `docs/Assets/` 资产系统。
+- 许可证选择属于项目治理决策，README 先标记 `LICENSE` 为 TBD，避免替项目擅自选择开源协议。
+
+#### Verification
+
+- `git diff --check -- README.md docs/CHANGELOG_AI.md`
+- Node README image-path check: all referenced `public/brand/` assets exist
+- Manual Markdown review for language anchors, architecture section, and asset references
+
+#### Remaining Work
+
+- 补充正式 `LICENSE` 文件后，README 的开源说明可从 TBD 调整为明确协议。
+
+---
+
 ### 2026-05-12 - v0.16.4 GooseHub Localization And Navigation Performance
 
 #### Summary
