@@ -41,6 +41,7 @@
 - `src/app/api/shares/route.ts` — 为公开发布接口增加限流与请求体上限
 - `src/app/api/import/route.ts` / `src/lib/server/urlSafety.ts` — 增强导入 URL 校验、redirect 校验、私网地址拦截与响应大小上限
 - `tests/unit/requestGuards.test.ts` / `tests/unit/urlSafety.test.ts` — 覆盖新增请求体限制和私网 URL 校验
+- `public/sw.js` — 更新 PWA cache namespace 到 `0.16.7`，确保已安装用户拿到新版离线缓存
 - `.npmrc` — 移除仓库级 npm 镜像锁定，避免公开仓库默认 audit 失效
 
 #### Key Decisions
