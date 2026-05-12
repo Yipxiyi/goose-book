@@ -1,12 +1,108 @@
 import { NextResponse } from "next/server";
 import { extractSourceContent } from "@/lib/server/contentExtraction";
-import { validatePublicUrl } from "@/lib/server/urlSafety";
+import { checkRateLimit, readJsonBody } from "@/lib/server/requestGuards";
+import { assertPublicHostname, validatePublicUrl } from "@/lib/server/urlSafety";
+
+const IMPORT_BODY_LIMIT_BYTES = 64 * 1024;
+const IMPORT_RESPONSE_LIMIT_BYTES = 1024 * 1024;
+const MAX_REDIRECTS = 3;
+
+async function fetchPublicSource(
+  initialUrl: string,
+  signal: AbortSignal
+): Promise<{ finalUrl: string; response: Response }> {
+  let nextUrl = initialUrl;
+
+  for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount += 1) {
+    const validation = validatePublicUrl(nextUrl);
+    if (!validation.ok || !validation.normalizedUrl) {
+      throw new Error(validation.error ?? "Invalid URL.");
+    }
+
+    await assertPublicHostname(validation.normalizedUrl);
+    const response = await fetch(validation.normalizedUrl, {
+      redirect: "manual",
+      signal,
+      headers: {
+        "User-Agent": "Goose Book Import/0.2",
+      },
+    });
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location) {
+        throw new Error("Redirect target is missing.");
+      }
+      nextUrl = new URL(location, validation.normalizedUrl).toString();
+      continue;
+    }
+
+    return {
+      finalUrl: validation.normalizedUrl,
+      response,
+    };
+  }
+
+  throw new Error("Too many redirects.");
+}
+
+async function readLimitedResponseText(response: Response): Promise<string> {
+  const contentLength = Number(response.headers.get("content-length") ?? "0");
+  if (contentLength > IMPORT_RESPONSE_LIMIT_BYTES) {
+    throw new Error("Imported source is too large.");
+  }
+
+  if (!response.body) {
+    return "";
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let receivedBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+
+    receivedBytes += value.byteLength;
+    if (receivedBytes > IMPORT_RESPONSE_LIMIT_BYTES) {
+      throw new Error("Imported source is too large.");
+    }
+    chunks.push(value);
+  }
+
+  const body = new Uint8Array(receivedBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  return new TextDecoder().decode(body);
+}
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as {
-    manualText?: string;
-    url?: string;
-  };
+  const rateLimited = await checkRateLimit({
+    limit: 60,
+    request,
+    scope: "import",
+    windowSeconds: 60 * 60,
+  });
+  if (rateLimited) {
+    return rateLimited;
+  }
+
+  let body: { manualText?: string; url?: string };
+  try {
+    body = await readJsonBody(request, IMPORT_BODY_LIMIT_BYTES);
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid or oversized request body.", manualTextAllowed: true },
+      { status: 400 }
+    );
+  }
 
   const manualText = body.manualText?.trim();
   if (manualText) {
@@ -34,12 +130,10 @@ export async function POST(request: Request) {
   const timeout = setTimeout(() => controller.abort(), 10_000);
 
   try {
-    const response = await fetch(validation.normalizedUrl, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "Goose Book Import/0.2",
-      },
-    });
+    const { finalUrl, response } = await fetchPublicSource(
+      validation.normalizedUrl,
+      controller.signal
+    );
 
     if (!response.ok) {
       return NextResponse.json(
@@ -51,8 +145,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const html = await response.text();
-    const extracted = extractSourceContent(html, validation.normalizedUrl);
+    const html = await readLimitedResponseText(response);
+    const extracted = extractSourceContent(html, finalUrl);
     return NextResponse.json(extracted);
   } catch (error) {
     return NextResponse.json(

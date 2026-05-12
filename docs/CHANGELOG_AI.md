@@ -25,6 +25,41 @@
 
 ---
 
+### 2026-05-13 - v0.16.7 Open Source Security Hardening
+
+#### Summary
+
+发布小版本 `0.16.7`，为转公共仓库前补齐安全基线：升级高风险依赖，收紧公开 API 的请求体大小、速率限制和 URL 导入 SSRF 防护，并新增开源安全响应与依赖更新配置。
+
+#### Changed Files
+
+- `package.json` / `package-lock.json` — 版本升级到 `0.16.7`，升级 Next、OpenNext Cloudflare、Wrangler、Vitest，并新增 `security:audit`
+- `.github/workflows/ci.yml` / `.github/workflows/deploy.yml` — 固定 Node `20.19.0`，在 CI / 部署前执行 high 级别安全审计
+- `.github/dependabot.yml` — 新增 npm 与 GitHub Actions 依赖更新配置
+- `SECURITY.md` — 新增漏洞报告、安全边界和 BYOK / Supabase 说明
+- `src/lib/server/requestGuards.ts` — 新增公开接口请求体限制与 KV / 内存速率限制工具
+- `src/app/api/shares/route.ts` — 为公开发布接口增加限流与请求体上限
+- `src/app/api/import/route.ts` / `src/lib/server/urlSafety.ts` — 增强导入 URL 校验、redirect 校验、私网地址拦截与响应大小上限
+- `tests/unit/requestGuards.test.ts` / `tests/unit/urlSafety.test.ts` — 覆盖新增请求体限制和私网 URL 校验
+- `.npmrc` — 移除仓库级 npm 镜像锁定，避免公开仓库默认 audit 失效
+
+#### Key Decisions
+
+- 公开发布和导入仍保持无登录使用，但必须有基本滥用成本控制。
+- `npm audit` 当前 stable 生态仍剩 Next 内置 PostCSS 相关 moderate advisory；CI 以 `audit-level=high` 作为发布阻断线，继续由 Dependabot 跟进 moderate 修复。
+- 依赖升级后 Node 基线提高到 `>=20.19.0`，与 Vite / Wrangler 当前 engine 要求对齐。
+
+#### Verification
+
+- `npm run security:audit`
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+
+---
+
 ### 2026-05-13 - v0.16.6 Illustration Release
 
 #### Summary
