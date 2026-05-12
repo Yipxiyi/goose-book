@@ -25,6 +25,35 @@
 
 ---
 
+### 2026-05-12 - GitHub Actions And Main Protection Bootstrap
+
+#### Summary
+
+将 GitHub Actions 发布/部署/PR CI 基础设施落到 `main`，并补充 Agent 发布行为规则，为后续 main branch protection 提供稳定检查项和清晰发布边界。
+
+#### Changed Files
+
+- `.github/workflows/ci.yml` — 新增 PR / 手动触发的 lint、test、Cloudflare Pages bundle 检查
+- `.github/workflows/deploy.yml` — 新增 `main` push 后的 Cloudflare Pages 生产部署
+- `.github/workflows/release.yml` — 新增 `v*` tag 驱动的 GitHub Release
+- `AGENTS.md` — 新增发布与部署行为规则
+- `docs/CHANGELOG_AI.md` — 记录本次基础设施补丁
+
+#### Key Decisions
+
+- PR CI 只做验证，不部署生产；生产部署仍由 `main` push 后的 `deploy.yml` 负责。
+- 分支保护的 required check 使用 `Build and test`，对应 CI workflow 中的 job name。
+- 默认不自动合并 PR，除非用户明确要求合并或发布到 `main`。
+- 普通推送默认只推当前分支；生产部署必须进入 `main`，Release 必须 push `v*` tag。
+
+#### Verification
+
+- `git diff --check -- .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/release.yml AGENTS.md docs/CHANGELOG_AI.md`
+- `ruby -e 'require "yaml"; ARGV.each { |path| YAML.load_file(path); puts "ok #{path}" }' .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/release.yml`
+- 待执行：GitHub branch protection 配置检查
+
+---
+
 ### 2026-05-12 - Reader And Workspace Review Cleanup
 
 #### Summary

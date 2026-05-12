@@ -59,6 +59,16 @@ components already exist.
 4. **完成后**：更新 `docs/CHANGELOG_AI.md` 记录变更
 5. **遇到不确定**：标记为 `TBD`，不要编造
 
+### 发布与部署行为
+
+- 默认开发流程使用 feature branch / PR；不要自动合并 PR，除非用户明确要求“合并”“发布到 main”或等价指令。
+- 普通 feature branch push 只用于代码同步或 PR 检查，不代表生产发布。
+- 生产部署由 GitHub Actions 负责：代码进入 `main` 后会触发 `.github/workflows/deploy.yml`，执行 lint、test、Cloudflare Pages bundle 与生产部署。
+- GitHub Release 由 `v*` tag 触发：只有创建并 push 形如 `v0.16.4` 的 tag，才会触发 `.github/workflows/release.yml` 创建 Release。
+- 发布任务必须明确区分三步：合并或 push 到 `main`、创建并 push `v*` tag、检查 GitHub Actions / Cloudflare Pages 状态。
+- 发布失败时，先检查 GitHub Actions 日志、`npm run cf:pages:bundle` 和 Cloudflare Pages 部署状态；不要在没有证据时修改业务代码。
+- 如用户只说“推送代码”，默认理解为推送当前分支；如需要上线生产，必须确认是否进入 `main` 并是否需要打 release tag。
+
 ### 核心约束
 
 - 不允许擅自更改核心架构、数据结构或引入第三方依赖
