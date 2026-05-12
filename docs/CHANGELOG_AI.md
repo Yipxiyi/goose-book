@@ -44,6 +44,7 @@
 #### Key Decisions
 
 - 不把 GooseHub 的服务端数据读取搬到客户端，避免泄露或重复实现 server store；只把展示层拆成客户端组件来读取用户语言。
+- GooseHub 展示层同时订阅偏好加载状态，避免默认中文用户因 RSC 初始 payload 未触发 `uiLanguage` 变更而停留在英文内容。
 - 性能优化优先处理确定的重渲染源，不引入新依赖或复杂路由动画系统。
 
 #### Verification

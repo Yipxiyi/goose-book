@@ -23,7 +23,11 @@ export function GooseHubDashboard({
   query,
   statsByShareId,
 }: GooseHubDashboardProps) {
-  const lang = usePreferencesStore((state) => state.preferences.uiLanguage);
+  const isLoaded = usePreferencesStore((state) => state.isLoaded);
+  const uiLanguage = usePreferencesStore(
+    (state) => state.preferences.uiLanguage
+  );
+  const lang = isLoaded ? uiLanguage : "zh";
   const latestEntries = entries.slice(0, 18);
 
   return (

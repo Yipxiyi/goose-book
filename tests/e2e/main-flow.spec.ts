@@ -95,6 +95,16 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test("renders GooseHub chrome in Chinese by default", async ({ page }) => {
+  await page.goto("/goosehub");
+  await expect(
+    page.getByRole("heading", { name: "公开版本的温暖书架。" })
+  ).toBeVisible();
+  await expect(
+    page.getByPlaceholder("搜索标题、作者、标签或文体...")
+  ).toBeVisible();
+});
+
 test("configures an API profile, generates a story, shares it, opens the public share page, and exports markdown", async ({
   page,
 }) => {
