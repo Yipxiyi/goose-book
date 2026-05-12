@@ -12,7 +12,6 @@ import {
 import { AgentControlPanel } from "./AgentControlPanel";
 import { ChapterListPanel } from "./ChapterListPanel";
 import { WritingCanvas } from "./WritingCanvas";
-import { WorkspaceReaderPreview } from "./WorkspaceReaderPreview";
 import { PublishDialog } from "@/components/publishing/PublishDialog";
 import { LineagePanel } from "@/components/remix/LineagePanel";
 import {
@@ -311,10 +310,6 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
                 ? "这是图书级写作空间。先搭建结构、Story Bible 和作者声音，再逐章推进正文。"
                 : "This is the book-level writing space. Shape the structure, Story Bible, and author voice before drafting chapter by chapter."}
             </p>
-            <WorkspacePipelineOverview
-              activeStage={activeChapter?.stage}
-              lang={lang}
-            />
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -402,44 +397,45 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           onChange={handleChapterChange}
           onGenerate={() => void handleRunSkill("draft-chapter")}
         />
-        <AgentControlPanel
-          project={draftProject}
-          lang={lang}
-          onSettingsChange={(generationSettings) =>
-            updateProject((current) => ({
-              ...current,
-              genre: generationSettings.genre,
-              generationSettings,
-            }))
-          }
-          onBibleChange={(storyBible) =>
-            updateProject((current) => ({
-              ...current,
-              storyBible,
-            }))
-          }
-          onWriterMemoryChange={(writerMemory) =>
-            updateProject((current) => ({
-              ...current,
-              writerMemory,
-            }))
-          }
-          onProjectChange={(nextProject) => updateProject(() => nextProject)}
-          onCreateSnapshot={handleCreateSnapshot}
-          onRestoreSnapshot={handleRestoreSnapshot}
-          onRunSkill={handleRunSkill}
-          runningSkillId={runningSkillId}
-          skillMessage={skillMessage}
-        />
+        <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <WorkspacePipelineOverview
+            activeStage={activeChapter?.stage}
+            lang={lang}
+          />
+          <AgentControlPanel
+            project={draftProject}
+            lang={lang}
+            onSettingsChange={(generationSettings) =>
+              updateProject((current) => ({
+                ...current,
+                genre: generationSettings.genre,
+                generationSettings,
+              }))
+            }
+            onBibleChange={(storyBible) =>
+              updateProject((current) => ({
+                ...current,
+                storyBible,
+              }))
+            }
+            onWriterMemoryChange={(writerMemory) =>
+              updateProject((current) => ({
+                ...current,
+                writerMemory,
+              }))
+            }
+            onProjectChange={(nextProject) => updateProject(() => nextProject)}
+            onCreateSnapshot={handleCreateSnapshot}
+            onRestoreSnapshot={handleRestoreSnapshot}
+            onRunSkill={handleRunSkill}
+            runningSkillId={runningSkillId}
+            skillMessage={skillMessage}
+          />
+        </div>
       </div>
-      <WorkspaceReaderPreview
-        project={draftProject}
-        activeChapter={activeChapter}
-        lang={lang}
-      />
       {isDetailsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2B28]/45 px-4 py-8 backdrop-blur-sm">
-          <div className="max-h-[min(46rem,calc(100vh-4rem))] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-[#E8DED8] bg-white p-6 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900">
+        <div className="fixed inset-0 z-50 flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-[#2F2B28]/45 px-3 py-3 backdrop-blur-sm sm:px-4 sm:py-6">
+          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[min(42rem,calc(100vw-1.5rem))] overflow-y-auto rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900 sm:max-h-[calc(100dvh-3rem)] sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
@@ -605,17 +601,17 @@ function WorkspacePipelineOverview({
   const currentStage = WRITING_PIPELINE_STAGES[currentIndex];
 
   return (
-    <div className="mt-4 rounded-[1.25rem] border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#E89B00]">
+    <div className="rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900">
+      <div className="space-y-3">
+        <div className="min-w-0">
+          <div className="whitespace-nowrap font-sans text-xs font-black uppercase tracking-[0.12em] text-[#E89B00]">
             {lang === "zh" ? "当前阶段" : "Current Stage"}
           </div>
-          <div className="mt-1 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+          <div className="mt-1 whitespace-nowrap font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
             {currentStage.label[lang]}
           </div>
         </div>
-        <div className="flex gap-1 overflow-x-auto pb-1 sm:pb-0">
+        <div className="flex gap-1 overflow-x-auto pb-1">
           {WRITING_PIPELINE_STAGES.map((stage, index) => {
             const active = index === currentIndex;
             const done = index < currentIndex;
@@ -628,7 +624,7 @@ function WorkspacePipelineOverview({
                     ? "bg-[#FBB929]"
                     : done
                     ? "bg-[#E89B00]/50"
-                    : "bg-white dark:bg-gray-900"
+                    : "bg-[#F6F1EE] dark:bg-gray-800"
                 }`}
               />
             );

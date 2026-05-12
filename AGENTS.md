@@ -30,6 +30,22 @@ Goose Book 是一款基于 LLM 的知识故事化 Web 应用。用户输入好�
 1. `docs/DESIGN.md` — 视觉设计、界面结构与交互规则
 2. `docs/BRAND.md` — 品牌系统、插画方向与资产使用规则
 
+### UI / Design Source of Truth
+
+For any UI-related task, always read `docs/DESIGN.md` first.
+
+The `docs/DESIGN.md` file is the single source of truth for:
+
+- design language
+- layout rules
+- component rules
+- interaction rules
+- responsive rules
+- UI reuse rules
+
+Before creating new UI patterns or components, always check whether reusable
+components already exist.
+
 ### 素材系统
 
 - 涉及 UI、品牌、插画、交互或素材生成时，必须使用并遵守 `docs/Assets/` 下定义的资产系统。

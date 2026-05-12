@@ -20,6 +20,7 @@ import { LAYERS } from "@/constants";
 import type { Story, StoryCoverIcon } from "@/types";
 
 type LayerSelection = "auto" | number;
+type EntryTab = "question" | "workspace";
 type SourcePreview = {
   content: string;
   sourceSite: string;
@@ -87,6 +88,7 @@ export default function ExplorePage() {
   const [isAssessing, setIsAssessing] = useState(false);
   const [selectedLayer, setSelectedLayer] = useState<LayerSelection>("auto");
   const [selectedSectionId, setSelectedSectionId] = useState("new-story");
+  const [activeEntryTab, setActiveEntryTab] = useState<EntryTab>("question");
   const [isOffline, setIsOffline] = useState(false);
   const [recentStoriesPage, setRecentStoriesPage] = useState(1);
   const [shelvesPage, setShelvesPage] = useState(1);
@@ -101,6 +103,14 @@ export default function ExplorePage() {
   );
 
   const lang = preferences.uiLanguage;
+  const entryTabNote =
+    activeEntryTab === "question"
+      ? lang === "zh"
+        ? "从一个问题、话题或链接开始，自动评估深度并生成可阅读的故事。"
+        : "Start from a question, topic, or link, then turn it into a readable story with the right depth."
+      : lang === "zh"
+      ? "进入长篇图书创作空间，编辑章节结构、Story Bible 和 AI 写作控制。"
+      : "Enter the long-form book workspace for chapters, Story Bible, and AI writing controls.";
   const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
   const isUrlInput = /^https?:\/\//i.test(topic.trim());
   const recentStoriesTotalPages = Math.max(
@@ -472,43 +482,6 @@ export default function ExplorePage() {
 
       <div className="grid gap-7 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside className="lg:sticky lg:top-24 lg:self-start">
-          <div className="mb-3 flex gap-2 overflow-x-auto pb-1 lg:block lg:space-y-2 lg:overflow-visible">
-            <button
-              type="button"
-              onClick={() => setSelectedSectionId("new-story")}
-              className={`min-w-max rounded-2xl border px-4 py-3 text-left font-sans text-sm font-semibold transition-colors lg:w-full ${
-                selectedSectionId === "new-story"
-                  ? "border-goose-300 bg-goose-50 text-goose-800 dark:border-goose-700 dark:bg-goose-900/20 dark:text-goose-200"
-                  : "border-gray-200 bg-white text-gray-700 hover:border-goose-200 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
-              }`}
-            >
-              {lang === "zh" ? "问题探索" : "Question Explorer"}
-            </button>
-            {isGenerating && (
-              <button
-                type="button"
-                className="min-w-max rounded-2xl border border-goose-200 bg-white px-4 py-3 text-left font-sans text-sm text-goose-700 dark:border-goose-800/40 dark:bg-gray-800 dark:text-goose-300 lg:w-full"
-              >
-                {lang === "zh" ? "生成中" : "Generating"}
-              </button>
-            )}
-          </div>
-
-          <div className="mb-5 rounded-[1.35rem] border border-[#E8DED8] bg-white p-3 font-sans shadow-[0_12px_26px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-800">
-            <button
-              type="button"
-              onClick={() => router.push("/workspace?new=1")}
-              className="w-full rounded-xl bg-[#2F2B28] px-4 py-3 text-sm font-black text-white transition-colors hover:bg-[#3B352F] active:translate-y-px dark:bg-gray-100 dark:text-gray-950"
-            >
-              Goose Workspace
-            </button>
-            <p className="mt-2 text-xs font-bold leading-5 text-[#7D746D] dark:text-gray-400">
-              {lang === "zh"
-                ? "用于编辑长篇图书、章节结构、Story Bible 和 AI 写作控制。"
-                : "Use it for book editing, chapter structure, Story Bible, and AI writing controls."}
-            </p>
-          </div>
-
           <div className="hidden text-xs font-sans font-bold uppercase tracking-wider text-[#7D746D] lg:mb-3 lg:block">
             {lang === "zh" ? "书架" : "Shelves"}
           </div>
@@ -816,32 +789,9 @@ export default function ExplorePage() {
       )}
 
       {/* Action buttons */}
-      <div className="flex flex-col gap-3 mb-6 sm:flex-row">
-        <button
-          type="button"
-          onClick={() => void handleSubmit()}
-          disabled={!topic.trim() || !llmConfig || isGenerating || isAssessing || isOffline}
-          className="flex-1 rounded-2xl bg-[#FBB929] px-6 py-3 font-sans font-black text-[#2F2B28] shadow-[0_12px_24px_rgba(232,155,0,0.24)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isGenerating
-            ? t("explore.generating")
-            : isAssessing || isImporting
-            ? lang === "zh"
-              ? isImporting
-                ? "导入中..."
-                : "评估中..."
-              : isImporting
-              ? "Importing..."
-              : "Assessing..."
-            : selectedLayer === "auto"
-            ? lang === "zh"
-              ? "自动评估并生成故事"
-              : "Auto-pick and generate"
-            : lang === "zh"
-            ? `生成 ${LAYERS[selectedLayer - 1].code} 故事`
-            : `Generate ${LAYERS[selectedLayer - 1].code} Story`}
-        </button>
-        <div className="flex items-center gap-2 rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm dark:border-gray-700 dark:bg-gray-800">
+      <div className="mb-6 space-y-2">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-stretch">
+        <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm shadow-[0_10px_24px_rgba(47,43,40,0.04)] dark:border-gray-700 dark:bg-gray-800">
           <span className="text-gray-500 dark:text-gray-400">
             {lang === "zh" ? "层级" : "Layer"}
           </span>
@@ -875,6 +825,80 @@ export default function ExplorePage() {
             {lang === "zh" ? "设为默认" : "Default"}
           </button>
         </div>
+        <div
+          role="tablist"
+          aria-label={lang === "zh" ? "探索入口" : "Explore entry points"}
+          className="grid min-h-12 grid-cols-2 rounded-2xl border border-[#E8DED8] bg-white p-1 font-sans text-sm shadow-[0_10px_24px_rgba(47,43,40,0.04)] dark:border-gray-700 dark:bg-gray-800 sm:min-w-[18rem]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeEntryTab === "question"}
+            onClick={() => {
+              setActiveEntryTab("question");
+              setSelectedSectionId("new-story");
+            }}
+            className={`rounded-xl px-3 py-2 font-black transition-all active:translate-y-px ${
+              activeEntryTab === "question"
+                ? "bg-[#FBB929] text-[#2F2B28] shadow-[0_8px_18px_rgba(232,155,0,0.18)]"
+                : "text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-900"
+            }`}
+          >
+            {lang === "zh" ? "问题探索" : "Question"}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeEntryTab === "workspace"}
+            onClick={() => setActiveEntryTab("workspace")}
+            className={`rounded-xl px-3 py-2 font-black transition-all active:translate-y-px ${
+              activeEntryTab === "workspace"
+                ? "bg-[#FBB929] text-[#2F2B28] shadow-[0_8px_18px_rgba(232,155,0,0.18)]"
+                : "text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-900"
+            }`}
+          >
+            Workspace
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            activeEntryTab === "workspace"
+              ? router.push("/workspace?new=1")
+              : void handleSubmit()
+          }
+          disabled={
+            activeEntryTab === "question" &&
+            (!topic.trim() || !llmConfig || isGenerating || isAssessing || isOffline)
+          }
+          className="flex-1 rounded-2xl bg-[#FBB929] px-6 py-3 font-sans font-black text-[#2F2B28] shadow-[0_12px_24px_rgba(232,155,0,0.24)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {activeEntryTab === "workspace"
+            ? lang === "zh"
+              ? "进入 Goose Workspace"
+              : "Open Goose Workspace"
+            : isGenerating
+            ? t("explore.generating")
+            : isAssessing || isImporting
+            ? lang === "zh"
+              ? isImporting
+                ? "导入中..."
+                : "评估中..."
+              : isImporting
+              ? "Importing..."
+              : "Assessing..."
+            : selectedLayer === "auto"
+            ? lang === "zh"
+              ? "自动评估并生成故事"
+              : "Auto-pick and generate"
+            : lang === "zh"
+            ? `生成 ${LAYERS[selectedLayer - 1].code} 故事`
+            : `Generate ${LAYERS[selectedLayer - 1].code} Story`}
+        </button>
+        </div>
+        <p className="px-1 font-sans text-xs font-bold leading-5 text-[#7D746D] dark:text-gray-400">
+          {entryTabNote}
+        </p>
       </div>
 
       {/* No API key warning */}
@@ -934,8 +958,8 @@ export default function ExplorePage() {
       </div>
 
       {editingStory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2B28]/45 px-4 py-8 backdrop-blur-sm">
-          <div className="max-h-[min(46rem,calc(100vh-4rem))] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-[#E8DED8] bg-white p-6 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900">
+        <div className="fixed inset-0 z-50 flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-[#2F2B28]/45 px-3 py-3 backdrop-blur-sm sm:px-4 sm:py-6">
+          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[min(42rem,calc(100vw-1.5rem))] overflow-y-auto rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900 sm:max-h-[calc(100dvh-3rem)] sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">

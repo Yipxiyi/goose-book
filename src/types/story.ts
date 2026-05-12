@@ -131,10 +131,8 @@ export type StoryCoverEdition =
   | "eastern"
   | "playful";
 export type ReadingFont =
-  | "system-serif"
-  | "system-sans"
-  | "noto-serif-sc"
-  | "lxgw-wenkai"
+  | "noto-serif"
+  | "noto-sans"
   | "custom";
 export type ReadingLineHeight = 1.4 | 1.6 | 1.8 | 2;
 export type ReadingLetterSpacing = "normal" | "0.02em" | "0.04em" | "0.06em";

@@ -1,4 +1,9 @@
 import { ArrowDown, ArrowUp, Copy, Plus, Trash } from "@phosphor-icons/react";
+import type { ReactNode } from "react";
+import {
+  WRITING_PIPELINE_STAGES,
+  countWorkspaceReadableUnits,
+} from "@/lib/services/writingPipeline";
 import type { BookChapterDraft } from "@/types";
 
 interface ChapterListPanelProps {
@@ -11,6 +16,16 @@ interface ChapterListPanelProps {
   onMoveChapter: (chapterId: string, direction: "up" | "down") => void;
   onDeleteChapter: (chapterId: string) => void;
 }
+
+const CHAPTER_STATUS_LABELS: Record<
+  BookChapterDraft["status"],
+  { zh: string; en: string }
+> = {
+  outline: { zh: "大纲", en: "Outline" },
+  draft: { zh: "草稿", en: "Draft" },
+  revising: { zh: "重写中", en: "Revising" },
+  complete: { zh: "完成", en: "Complete" },
+};
 
 export function ChapterListPanel({
   chapters,
@@ -48,6 +63,16 @@ export function ChapterListPanel({
       <div className="space-y-2">
         {orderedChapters.map((chapter, index) => {
           const active = chapter.id === activeChapterId;
+          const stageLabel =
+            WRITING_PIPELINE_STAGES.find((stage) => stage.id === chapter.stage)
+              ?.label[lang] ?? chapter.stage;
+          const readableUnits = countWorkspaceReadableUnits(
+            [chapter.title, chapter.summary, chapter.content].filter(Boolean).join("\n")
+          );
+          const readMinutes = Math.max(
+            1,
+            Math.ceil(readableUnits / (lang === "zh" ? 450 : 220))
+          );
           return (
             <div
               key={chapter.id}
@@ -65,9 +90,21 @@ export function ChapterListPanel({
                 <div className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
                   {chapter.order}. {chapter.title}
                 </div>
-                <div className="mt-1 flex flex-wrap gap-2 font-sans text-[0.7rem] font-bold uppercase tracking-[0.08em] text-[#7D746D] dark:text-gray-400">
-                  <span>{chapter.status}</span>
-                  <span>{chapter.stage}</span>
+                <div className="mt-1 flex flex-wrap gap-2 font-sans text-[0.7rem] font-bold text-[#7D746D] dark:text-gray-400">
+                  <span>{CHAPTER_STATUS_LABELS[chapter.status][lang]}</span>
+                  <span>{stageLabel}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2 font-sans text-[0.7rem] font-bold text-[#7D746D] dark:text-gray-400">
+                  <span>
+                    {lang === "zh"
+                      ? `${readableUnits} 字`
+                      : `${readableUnits} words`}
+                  </span>
+                  <span>
+                    {lang === "zh"
+                      ? `约 ${readMinutes} 分钟`
+                      : `~${readMinutes} min read`}
+                  </span>
                 </div>
                 {chapter.summary && (
                   <p className="mt-2 line-clamp-2 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
@@ -120,7 +157,7 @@ function IconButton({
   danger,
   onClick,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
   label: string;
   disabled?: boolean;
   danger?: boolean;

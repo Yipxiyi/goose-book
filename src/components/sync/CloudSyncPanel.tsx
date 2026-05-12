@@ -865,70 +865,66 @@ export function CloudSyncPanel() {
       </section>
 
       <section className="rounded-[24px] border border-[#E8DED8] bg-white p-5 shadow-[0_16px_36px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-900">
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <div className="text-base font-black text-[#2F2B28] dark:text-gray-100">
-                  {preferences.uiLanguage === "zh"
-                    ? "PWA 安装与离线"
-                    : "PWA install & offline"}
-                </div>
-                <div className="mt-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
-                  {preferences.uiLanguage === "zh"
-                    ? "离线时继续打开已读故事，联网后再探索与同步。"
-                    : "Keep read stories available offline, then explore and sync when the network returns."}
-                </div>
-              </div>
-              <span
-                className={`w-fit rounded-full px-3 py-1 text-xs font-sans font-black ${
-                  isOffline
-                    ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200"
-                    : "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200"
-                }`}
-              >
-                {isOffline
-                  ? preferences.uiLanguage === "zh"
-                    ? "离线"
-                    : "Offline"
-                  : preferences.uiLanguage === "zh"
-                    ? "在线"
-                    : "Online"}
-              </span>
-            </div>
-
-            <PwaAvailabilityNote
-              installPromptEvent={installPromptEvent}
-              isStandalone={isStandalone}
-              lang={preferences.uiLanguage}
-            />
-          </div>
-
-          <div className="grid gap-3 rounded-[18px] border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
-            <button
-              type="button"
-              onClick={() => void handleInstallApp()}
-              disabled={!installPromptEvent || isStandalone}
-              className="w-full rounded-2xl bg-[#FBB929] px-4 py-3 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
-            >
-              {isStandalone
-                ? preferences.uiLanguage === "zh"
-                  ? "已安装"
-                  : "Installed"
-                : preferences.uiLanguage === "zh"
-                  ? "安装 Goose Book"
-                  : "Install Goose Book"}
-            </button>
-            <a
-              href="/offline"
-              className="w-full rounded-2xl border border-[#E8DED8] bg-white px-4 py-3 text-center text-sm font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-            >
+            <div className="text-base font-black text-[#2F2B28] dark:text-gray-100">
               {preferences.uiLanguage === "zh"
-                ? "查看离线页"
-                : "Open offline page"}
-            </a>
+                ? "PWA 安装与离线"
+                : "PWA install & offline"}
+            </div>
+            <div className="mt-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
+              {preferences.uiLanguage === "zh"
+                ? "离线时继续打开已读故事，联网后再探索与同步。"
+                : "Keep read stories available offline, then explore and sync when the network returns."}
+            </div>
           </div>
+          <span
+            className={`w-fit rounded-full px-3 py-1 text-xs font-sans font-black ${
+              isOffline
+                ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200"
+                : "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200"
+            }`}
+          >
+            {isOffline
+              ? preferences.uiLanguage === "zh"
+                ? "离线"
+                : "Offline"
+              : preferences.uiLanguage === "zh"
+                ? "在线"
+                : "Online"}
+          </span>
         </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => void handleInstallApp()}
+            disabled={!installPromptEvent || isStandalone}
+            className="w-full rounded-2xl bg-[#FBB929] px-4 py-3 text-sm font-sans font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] disabled:opacity-50"
+          >
+            {isStandalone
+              ? preferences.uiLanguage === "zh"
+                ? "已安装"
+                : "Installed"
+              : preferences.uiLanguage === "zh"
+                ? "安装 Goose Book"
+                : "Install Goose Book"}
+          </button>
+          <a
+            href="/offline"
+            className="w-full rounded-2xl border border-[#E8DED8] bg-white px-4 py-3 text-center text-sm font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+          >
+            {preferences.uiLanguage === "zh"
+              ? "查看离线页"
+              : "Open offline page"}
+          </a>
+        </div>
+
+        <PwaAvailabilityNote
+          installPromptEvent={installPromptEvent}
+          isStandalone={isStandalone}
+          lang={preferences.uiLanguage}
+        />
       </section>
     </div>
   );

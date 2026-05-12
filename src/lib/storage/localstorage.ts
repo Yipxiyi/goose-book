@@ -18,6 +18,7 @@ import type {
 const KEYS = {
   PREFERENCES: "goose-book-preferences",
   API_PROFILES: "goose-book-api-profiles",
+  DELETED_API_PROFILE_IDS: "goose-book-deleted-api-profile-ids",
   NARRATIVE_STYLE_PRESETS: "goose-book-narrative-style-presets",
   SUPABASE_SYNC_CONFIG: "goose-book-supabase-sync-config",
   SYNC_RUNTIME: "goose-book-sync-runtime",
@@ -33,7 +34,7 @@ const DEFAULT_DEEP_EXPLORATION_PREFERENCES: DeepExplorationPreferences = {
 };
 
 const DEFAULT_READER_SETTINGS: ReaderSettings = {
-  font: "system-serif",
+  font: "noto-serif",
   lineHeight: 1.6,
   letterSpacing: "normal",
   textAlign: "left",
@@ -129,15 +130,29 @@ function normalizeReaderSettings(value: unknown): ReaderSettings {
   }
 
   const parsed = value as Partial<ReaderSettings>;
+  const parsedFont = (value as { font?: unknown }).font;
+  const font = (() => {
+    if (parsedFont === "noto-serif" || parsedFont === "noto-sans") {
+      return parsedFont;
+    }
+    if (
+      parsedFont === "system-serif" ||
+      parsedFont === "noto-serif-sc" ||
+      parsedFont === "lxgw-wenkai"
+    ) {
+      return "noto-serif";
+    }
+    if (parsedFont === "system-sans") {
+      return "noto-sans";
+    }
+    if (parsedFont === "custom") {
+      return "custom";
+    }
+    return DEFAULT_READER_SETTINGS.font;
+  })();
+
   return {
-    font:
-      parsed.font === "system-serif" ||
-      parsed.font === "system-sans" ||
-      parsed.font === "noto-serif-sc" ||
-      parsed.font === "lxgw-wenkai" ||
-      parsed.font === "custom"
-        ? parsed.font
-        : DEFAULT_READER_SETTINGS.font,
+    font,
     customFontFamily:
       typeof parsed.customFontFamily === "string"
         ? parsed.customFontFamily
@@ -210,29 +225,6 @@ function normalizePreferences(raw: unknown): UserPreferences {
       uiLanguage
     ),
   };
-}
-
-function isDefaultPreferenceState(preferences: UserPreferences): boolean {
-  return (
-    preferences.id === DEFAULT_PREFERENCES.id &&
-    preferences.uiLanguage === DEFAULT_PREFERENCES.uiLanguage &&
-    preferences.storyLanguagePreference ===
-      DEFAULT_PREFERENCES.storyLanguagePreference &&
-    preferences.preferredDepth === DEFAULT_PREFERENCES.preferredDepth &&
-    preferences.fontSize === DEFAULT_PREFERENCES.fontSize &&
-    preferences.theme === DEFAULT_PREFERENCES.theme &&
-    preferences.totalStoriesRead === DEFAULT_PREFERENCES.totalStoriesRead &&
-    preferences.totalTimeSpent === DEFAULT_PREFERENCES.totalTimeSpent &&
-    preferences.dailyCuriosityAutoRefresh ===
-      DEFAULT_PREFERENCES.dailyCuriosityAutoRefresh &&
-    preferences.favoriteTopics.length === 0 &&
-    preferences.avoidedTopics.length === 0 &&
-    preferences.narrativeStylePreference === undefined &&
-    JSON.stringify(preferences.deepExploration) ===
-      JSON.stringify(DEFAULT_DEEP_EXPLORATION_PREFERENCES) &&
-    JSON.stringify(preferences.readerSettings) ===
-      JSON.stringify(DEFAULT_READER_SETTINGS)
-  );
 }
 
 function canUseLocalStorage(): boolean {
@@ -403,6 +395,41 @@ async function persistProfiles(profiles: ApiProfile[]): Promise<void> {
   localStorage.setItem(KEYS.API_PROFILES, JSON.stringify(encrypted));
 }
 
+export function getDeletedApiProfileIds(): string[] {
+  if (!canUseLocalStorage()) {
+    return [];
+  }
+
+  try {
+    const stored = localStorage.getItem(KEYS.DELETED_API_PROFILE_IDS);
+    if (!stored) {
+      return [];
+    }
+
+    const parsed = JSON.parse(stored) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((value): value is string => typeof value === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveDeletedApiProfileIds(profileIds: string[]): void {
+  if (!canUseLocalStorage()) {
+    return;
+  }
+
+  localStorage.setItem(
+    KEYS.DELETED_API_PROFILE_IDS,
+    JSON.stringify(Array.from(new Set(profileIds)))
+  );
+}
+
+function markApiProfileDeleted(profileId: string): void {
+  saveDeletedApiProfileIds([...getDeletedApiProfileIds(), profileId]);
+}
+
 async function migrateLegacyConfig(): Promise<ApiProfile[]> {
   const stored = localStorage.getItem(KEYS.LEGACY_LLM_CONFIG);
   if (!stored) {
@@ -542,6 +569,9 @@ export async function upsertApiProfile(
   }));
 
   await persistProfiles(normalized);
+  saveDeletedApiProfileIds(
+    getDeletedApiProfileIds().filter((profileId) => profileId !== nextProfile.id)
+  );
   return normalizeProfiles(normalized);
 }
 
@@ -561,6 +591,7 @@ export async function deleteApiProfile(profileId: string): Promise<ApiProfile[]>
   const profiles = await getApiProfiles();
   const filtered = profiles.filter((profile) => profile.id !== profileId);
   await persistProfiles(filtered);
+  markApiProfileDeleted(profileId);
   return normalizeProfiles(filtered);
 }
 
@@ -623,11 +654,13 @@ export async function testLLMConnection(
 export async function exportSettingsSnapshot(): Promise<{
   preferences: UserPreferences;
   apiProfiles: ApiProfile[];
+  deletedApiProfileIds: string[];
   narrativeStylePresets: NarrativeStylePreset[];
 }> {
   return {
     preferences: getPreferences(),
     apiProfiles: await getApiProfiles(),
+    deletedApiProfileIds: getDeletedApiProfileIds(),
     narrativeStylePresets: getNarrativeStylePresets(),
   };
 }
@@ -636,22 +669,28 @@ export async function importSettingsSnapshot(
   snapshot: {
     preferences?: UserPreferences;
     apiProfiles?: ApiProfile[];
+    deletedApiProfileIds?: string[];
     narrativeStylePresets?: NarrativeStylePreset[];
   },
   mode: "merge" | "overwrite"
 ): Promise<void> {
   const currentPreferences = getPreferences();
   const currentProfiles = await getApiProfiles();
+  const deletedApiProfileIds = Array.from(
+    new Set([
+      ...getDeletedApiProfileIds(),
+      ...(snapshot.deletedApiProfileIds ?? []),
+    ])
+  );
   const currentNarrativeStylePresets = getNarrativeStylePresets();
 
   const nextPreferences =
     mode === "overwrite"
       ? normalizePreferences(snapshot.preferences)
-      : isDefaultPreferenceState(currentPreferences)
-      ? normalizePreferences(snapshot.preferences)
       : normalizePreferences({
-          ...snapshot.preferences,
           ...currentPreferences,
+          ...snapshot.preferences,
+          syncMode: currentPreferences.syncMode,
         });
 
   const nextProfiles =
@@ -661,6 +700,7 @@ export async function importSettingsSnapshot(
           ...currentProfiles,
           ...(snapshot.apiProfiles ?? []).filter(
             (incoming) =>
+              !deletedApiProfileIds.includes(incoming.id) &&
               !currentProfiles.some((profile) => profile.id === incoming.id)
           ),
         ]);
@@ -680,6 +720,7 @@ export async function importSettingsSnapshot(
 
   savePreferences(nextPreferences);
   await persistProfiles(nextProfiles);
+  saveDeletedApiProfileIds(deletedApiProfileIds);
   saveNarrativeStylePresets(nextNarrativeStylePresets);
 }
 

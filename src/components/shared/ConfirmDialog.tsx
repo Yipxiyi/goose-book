@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -25,6 +26,11 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (!open) {
@@ -41,18 +47,18 @@ export function ConfirmDialog({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onCancel, open]);
 
-  if (!open) {
+  if (!open || !mounted) {
     return null;
   }
 
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#2F2B28]/45 px-4 py-8 backdrop-blur-sm">
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex min-h-[100dvh] items-center justify-center bg-[#2F2B28]/45 px-4 py-6 backdrop-blur-sm">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="w-full max-w-md rounded-[2rem] border border-[#E8DED8] bg-white p-6 font-sans shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900"
+        className="max-h-[calc(100dvh-3rem)] w-full max-w-md overflow-y-auto rounded-[2rem] border border-[#E8DED8] bg-white p-6 font-sans shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900"
       >
         <div
           id={titleId}
@@ -79,6 +85,7 @@ export function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

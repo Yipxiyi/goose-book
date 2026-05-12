@@ -47,7 +47,7 @@ export function WritingCanvas({
               : "Write the chapter goal first, then draft this chapter with AI. The result lands in the manuscript area and remains editable."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:ml-auto">
           {onGenerate && (
             <button
               type="button"
@@ -77,7 +77,7 @@ export function WritingCanvas({
                   updatedAt: new Date().toISOString(),
                 })
               }
-              className="rounded-full border border-[#FBB929]/50 bg-[#FFF5D6] px-3 py-2 font-sans text-xs font-black uppercase tracking-[0.08em] text-[#8A5B00] outline-none"
+              className="rounded-full border border-[#FBB929]/50 bg-[#FFF5D6] px-3 py-2 pr-8 font-sans text-xs font-black uppercase tracking-[0.08em] text-[#8A5B00] outline-none"
             >
               <option value="outline">{lang === "zh" ? "大纲" : "Outline"}</option>
               <option value="draft">{lang === "zh" ? "草稿" : "Draft"}</option>
