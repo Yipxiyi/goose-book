@@ -6,6 +6,7 @@
     "/fonts/*",
     "/brand/*",
     "/icons/*",
+    "/sw.js",
     "/apple-icon.png",
     "/favicon.ico",
     "/favicon-16.png",
