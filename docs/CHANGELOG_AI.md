@@ -25,6 +25,22 @@
 
 ---
 
+### 2026-05-12 - README Visual Assets Section Removal
+
+#### Summary
+
+按要求移除 README 中英文两版的 `Visual Assets / 视觉资产` 独立板块，保留顶部品牌图片和项目介绍主体内容。
+
+#### Changed Files
+
+- `README.md` — 移除 Visual Assets / 视觉资产章节
+
+#### Verification
+
+- `git diff --check -- README.md docs/CHANGELOG_AI.md`
+
+---
+
 ### 2026-05-12 - Project README Introduction
 
 #### Summary

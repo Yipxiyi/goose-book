@@ -111,25 +111,6 @@ docs/
   BRAND.md              Brand system
 ```
 
-### Visual Assets
-
-Goose Book keeps its canonical visual assets inside `docs/Assets/`, with web-ready copies in `public/brand/`.
-
-| Asset | Preview | Role |
-| --- | --- | --- |
-| Logo | <img src="public/brand/logo.png" alt="Logo" width="80" /> | Brand mark and README identity |
-| App icon | <img src="public/brand/app-icon.png" alt="App icon" width="80" /> | PWA and product icon |
-| Reading pose | <img src="public/brand/illustrations/reading-pose.png" alt="Reading pose" width="120" /> | Warm editorial illustration |
-| Favicon | <img src="public/brand/favicon.png" alt="Favicon" width="64" /> | Browser icon |
-
-Design language:
-
-- Warm, rounded, soft, and collectible
-- Sticker-like cards for browsing and shelves
-- Quiet serif-forward reading surfaces
-- Playful product shell, restrained reader mode
-- Goose Book as a digital bookshelf, not a dashboard
-
 ### Advantages
 
 - **Not another chat UI**: Goose Book frames AI as a writing and reading collaborator.
@@ -274,25 +255,6 @@ docs/
   DESIGN.md             视觉与交互系统
   BRAND.md              品牌系统
 ```
-
-### 视觉资产
-
-Goose Book 的规范资产位于 `docs/Assets/`，Web 可直接引用版本位于 `public/brand/`。
-
-| 资产 | 预览 | 用途 |
-| --- | --- | --- |
-| Logo | <img src="public/brand/logo.png" alt="Logo" width="80" /> | 品牌识别与 README 入口 |
-| App icon | <img src="public/brand/app-icon.png" alt="App icon" width="80" /> | PWA 与产品图标 |
-| Reading pose | <img src="public/brand/illustrations/reading-pose.png" alt="Reading pose" width="120" /> | 温暖的阅读插画 |
-| Favicon | <img src="public/brand/favicon.png" alt="Favicon" width="64" /> | 浏览器图标 |
-
-视觉方向：
-
-- 温暖、圆润、柔软、有收藏感
-- 浏览和书架区域使用贴纸感卡片
-- Reader 使用更安静的 serif 阅读体验
-- 产品外壳可以轻松有趣，阅读区必须克制
-- Goose Book 是数字书架，不是后台仪表盘
 
 ### 项目优势
 
