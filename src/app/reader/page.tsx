@@ -10,7 +10,9 @@ import {
   Export,
   GearSix,
   Heart,
+  List,
   ShareNetwork,
+  X,
 } from "@phosphor-icons/react";
 import { BookmarkPanel } from "@/components/reader/BookmarkPanel";
 import { GooseMessage } from "@/components/goose/GooseMessage";
@@ -25,9 +27,7 @@ import {
   LLMUsageTracker,
   StoryEngine,
   TOKEN_USAGE_UPDATED_EVENT,
-  buildStoryExplorationPath,
   buildRabbitHoleRecommendations,
-  exportExplorationPathToMarkdown,
   generateStoryShelves,
   getNextPendingGaggleChapter,
   getVFormationBranch,
@@ -37,35 +37,24 @@ import {
   setVFormationPaused,
 } from "@/lib/services";
 import { ExportService } from "@/lib/services/exportService";
-import { LAYERS, getLayerByLevel, getNarrativeStyleName } from "@/constants";
+import { getNarrativeStyleName } from "@/constants";
 import type { Story, StoryBookmark, StoryChapter, StoryLayer } from "@/types";
 import { getTokenUsageByPeriod } from "@/lib/storage";
 
 const READER_PAGE_CHAR_LIMIT = 1600;
 const READER_SERIF_FONT_STACK = [
-  "Iowan Old Style",
   "Noto Serif",
   "Noto Serif CJK SC",
   "Noto Serif CJK TC",
   "Noto Serif CJK JP",
   "Noto Serif CJK KR",
-  "Songti SC",
-  "STSong",
-  "SimSun",
-  "PMingLiU",
-  "Hiragino Mincho ProN",
-  "Yu Mincho",
-  "Batang",
-  "Georgia",
-  "Times New Roman",
   "ui-serif",
   "serif",
 ]
   .map((font) => (font.includes(" ") ? `"${font}"` : font))
   .join(", ");
 const READER_SANS_FONT_STACK = [
-  "PingFang SC",
-  "Hiragino Sans GB",
+  "Noto Sans",
   "Noto Sans CJK SC",
   "Noto Sans CJK TC",
   "Noto Sans CJK JP",
@@ -76,16 +65,6 @@ const READER_SANS_FONT_STACK = [
 ]
   .map((font) => (font.includes(" ") ? `"${font}"` : font))
   .join(", ");
-
-const FEEDBACK_KEYS = [
-  "upvote",
-  "downvote",
-  "too-shallow",
-  "too-deep",
-  "not-interesting",
-  "fact-questionable",
-  "style-mismatch",
-] as const;
 
 function replaceStoryLayer(story: Story, layer: StoryLayer): Story {
   const existingIndex = story.layers.findIndex(
@@ -225,7 +204,6 @@ export default function ReaderPage() {
     updateLayerProgress,
     updateStory,
     recordVisit,
-    submitStoryFeedback,
   } = useStoryStore();
 
   const [loadingLayer, setLoadingLayer] = useState<number | null>(null);
@@ -237,17 +215,15 @@ export default function ReaderPage() {
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
   const [showReaderSettings, setShowReaderSettings] = useState(false);
+  const [readerDrawerOpen, setReaderDrawerOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [feedbackMessage, setFeedbackMessage] = useState("");
   const [shareState, setShareState] = useState<{
     loading: boolean;
     revokeToken?: string;
     shareId?: string;
     shareUrl?: string;
-    sharedLayer: number;
   }>({
     loading: false,
-    sharedLayer: 1,
   });
   const [activeChapterId, setActiveChapterId] = useState<string | undefined>();
   const [readerPageIndex, setReaderPageIndex] = useState(0);
@@ -527,19 +503,6 @@ export default function ReaderPage() {
       );
     },
     [currentStory?.id, router]
-  );
-
-  const handleFeedback = useCallback(
-    async (kind: (typeof FEEDBACK_KEYS)[number]) => {
-      if (!currentStory) {
-        return;
-      }
-
-      await submitStoryFeedback(currentStory.id, kind);
-      setFeedbackMessage(t("reader.feedbackSaved"));
-      window.setTimeout(() => setFeedbackMessage(""), 1800);
-    },
-    [currentStory, submitStoryFeedback, t]
   );
 
   const handleExport = useCallback(
@@ -843,9 +806,8 @@ export default function ReaderPage() {
       revokeToken: undefined,
       shareId: undefined,
       shareUrl: undefined,
-      sharedLayer: shareState.sharedLayer,
     });
-  }, [shareState.revokeToken, shareState.shareId, shareState.sharedLayer]);
+  }, [shareState.revokeToken, shareState.shareId]);
 
   const handleSelectChapter = useCallback(
     (chapter: StoryChapter) => {
@@ -938,6 +900,17 @@ export default function ReaderPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [currentStory, handleSwitchLayer, toggleFavorite]);
 
+  useEffect(() => {
+    if (!readerDrawerOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [readerDrawerOpen]);
+
   if (!currentStory) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
@@ -960,7 +933,6 @@ export default function ReaderPage() {
     );
   }
 
-  const explorationPath = buildStoryExplorationPath(currentStory.id, stories);
   const projectedDeepTotal = activeDeepExploration?.estimate
     ? todayTokenTotal + activeDeepExploration.estimate.projectedTotalTokens
     : 0;
@@ -973,28 +945,99 @@ export default function ReaderPage() {
       ? getVisibleVFormationBranches(activeDeepExploration)
       : [];
   const readerFontFamily =
-    preferences.readerSettings.font === "system-sans"
+    preferences.readerSettings.font === "noto-sans"
       ? READER_SANS_FONT_STACK
-      : preferences.readerSettings.font === "noto-serif-sc"
-      ? '"Noto Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", "SimSun", Georgia, ui-serif, serif'
-      : preferences.readerSettings.font === "lxgw-wenkai"
-      ? '"LXGW WenKai", "PingFang SC", serif'
       : preferences.readerSettings.font === "custom" &&
         preferences.readerSettings.customFontFamily?.trim()
       ? preferences.readerSettings.customFontFamily
       : READER_SERIF_FONT_STACK;
-  const currentLayerProgressPercent = Math.round(
-    (currentStory.readingProgressByLayer?.[String(currentStory.currentLayer)]
-      ?.progress ?? currentStory.readProgress) * 100
-  );
   const publishLayerLabel =
-    currentStory.layers.find((layer) => layer.level === shareState.sharedLayer)
+    currentStory.layers.find((layer) => layer.level === currentStory.currentLayer)
       ?.codeName ?? "selected";
   const publishAuthorDefaults = {
     id: "local-author",
     displayName: preferences.profile.displayName || "Goose Book Author",
     themes: [],
   };
+  const readerSettingsPanel = (
+    <div className="rounded-[1.5rem] border border-[#E8DED8] bg-white p-3 shadow-[0_18px_34px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-900">
+      <div className="grid gap-3">
+        <ReaderToolbar
+          lang={lang}
+          settings={preferences.readerSettings}
+          onChange={setReaderSettings}
+        />
+        <div className="rounded-2xl border border-[#E8DED8] bg-[#FBF8F4] p-3 dark:border-gray-700 dark:bg-gray-800">
+          <button
+            type="button"
+            onClick={() => setFocusMode((value) => !value)}
+            className="rounded-2xl border border-[#E8DED8] bg-white px-4 py-2 text-left font-sans text-sm font-black text-[#2F2B28] hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+          >
+            {focusMode
+              ? lang === "zh"
+                ? "退出专注阅读"
+                : "Exit focus mode"
+              : lang === "zh"
+              ? "开启专注阅读"
+              : "Enter focus mode"}
+          </button>
+          <p className="mt-2 px-1 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+            {lang === "zh"
+              ? "开启后会隐藏目录和侧栏，把正文收窄到居中的阅读列，减少干扰。"
+              : "Hides the table of contents and side panels, keeping a centered reading column with fewer distractions."}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+  const renderTocPanel = (afterSelect?: () => void) => (
+    <>
+      <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
+        {lang === "zh" ? "目录" : "Contents"}
+      </div>
+      <ReaderToc
+        chapters={activeChapters}
+        activeChapterId={activeChapterId}
+        onSelect={(chapterId) => {
+          handleSelectChapter(chapterId);
+          afterSelect?.();
+        }}
+      />
+    </>
+  );
+  const bookmarkPanel = (
+    <>
+      <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
+        {lang === "zh" ? "书签" : "Bookmarks"}
+      </div>
+      <div className="mb-4 rounded-2xl border border-[#E8DED8] bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
+        <input
+          value={bookmarkNote}
+          onChange={(event) => setBookmarkNote(event.target.value)}
+          placeholder={
+            lang === "zh" ? "书签备注（可选）" : "Bookmark note (optional)"
+          }
+          className="mb-2 w-full rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-sm text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+        />
+        <button
+          type="button"
+          onClick={() => void handleAddBookmark()}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+        >
+          <BookmarkSimple size={17} weight="bold" />
+          {lang === "zh" ? "加书签" : "Bookmark"}
+        </button>
+      </div>
+      <BookmarkPanel
+        bookmarks={(currentStory.bookmarks ?? []).filter(
+          (bookmark) => bookmark.layerLevel === currentStory.currentLayer
+        )}
+        chapters={activeChapters}
+        onDelete={(bookmarkId) => void removeBookmark(currentStory.id, bookmarkId)}
+        onSelect={handleSelectBookmark}
+      />
+    </>
+  );
 
   return (
     <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
@@ -1017,32 +1060,13 @@ export default function ReaderPage() {
                 setShowExport(false);
               }}
               className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-3 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-              title={t("reader.share")}
+              title={lang === "zh" ? "发布" : "Publish"}
             >
               <ShareNetwork size={18} weight="bold" />
-              <span>{t("reader.share")}</span>
+              <span>{lang === "zh" ? "发布" : "Publish"}</span>
             </button>
             {showShareMenu && (
               <div className="absolute left-0 top-full z-10 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-[#E8DED8] bg-white p-3 shadow-[0_16px_36px_rgba(47,43,40,0.12)] dark:border-gray-700 dark:bg-gray-900 sm:left-auto sm:right-0">
-                <label className="block font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D] dark:text-gray-400">
-                  {lang === "zh" ? "发布层级" : "Publish layer"}
-                </label>
-                <select
-                  value={shareState.sharedLayer}
-                  onChange={(event) =>
-                    setShareState((current) => ({
-                      ...current,
-                      sharedLayer: Number(event.target.value),
-                    }))
-                  }
-                  className="mt-2 w-full rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-                >
-                  {currentStory.layers.map((layer) => (
-                    <option key={layer.id} value={layer.level}>
-                      {layer.codeName}
-                    </option>
-                  ))}
-                </select>
                 {!shareState.shareId ? (
                   <button
                     type="button"
@@ -1065,8 +1089,8 @@ export default function ReaderPage() {
                 )}
                 <p className="mt-3 text-xs font-sans font-bold leading-5 text-[#7D746D] dark:text-gray-400">
                   {lang === "zh"
-                    ? "分享发布会创建公开或仅链接可见的阅读页；GooseHub 上架在发布弹框里选择。"
-                    : "Create a public or unlisted reading page; GooseHub listing is selected in the publish dialog."}
+                    ? `默认发布当前阅读版本：${publishLayerLabel}。公开或仅链接可见，以及 GooseHub 上架设置在发布弹框里选择。`
+                    : `Publishes the current reading edition: ${publishLayerLabel}. Visibility and GooseHub listing are selected in the publish dialog.`}
                 </p>
               </div>
             )}
@@ -1163,125 +1187,6 @@ export default function ReaderPage() {
             </span>
           </>
         )}
-      </div>
-
-      <section className="mb-6 rounded-[1.75rem] border border-[#E8DED8] bg-white p-4 shadow-[0_18px_34px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1">
-            <div className="mb-2 flex items-center justify-between text-xs font-sans font-semibold text-[#7D746D] dark:text-gray-400">
-              <span>
-                {lang === "zh"
-                  ? "第 "
-                  : "Page "}
-                <AnimatedValue
-                  value={`${clampedReaderPageIndex + 1} / ${readerPages.length}`}
-                />
-                {lang === "zh" ? " 页" : ""}
-              </span>
-              <span>
-                <AnimatedValue value={`${currentLayerProgressPercent}%`} />
-              </span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-[#F6F1EE] dark:bg-gray-800">
-              <div
-                className="h-full rounded-full bg-[#FBB929]"
-                style={{
-                  width: `${currentLayerProgressPercent}%`,
-                }}
-              />
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-sans font-bold text-[#7D746D] dark:text-gray-400">
-              <span>
-                {focusMode
-                  ? lang === "zh"
-                    ? "专注中"
-                    : "Focus on"
-                  : lang === "zh"
-                  ? "普通阅读"
-                  : "Standard reading"}
-              </span>
-            </div>
-          </div>
-          <div className="relative flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowReaderSettings((value) => !value)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
-            >
-              <GearSix size={17} weight="bold" />
-              {lang === "zh" ? "阅读设置" : "Reading"}
-            </button>
-            {showReaderSettings && (
-              <div className="absolute right-0 top-full z-20 mt-3 w-[min(92vw,34rem)] rounded-[1.5rem] border border-[#E8DED8] bg-white p-3 shadow-[0_22px_46px_rgba(47,43,40,0.16)] dark:border-gray-700 dark:bg-gray-900">
-                <div className="grid gap-3">
-                  <ReaderToolbar
-                    settings={preferences.readerSettings}
-                    onChange={setReaderSettings}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setFocusMode((value) => !value)}
-                    className="rounded-2xl border border-[#E8DED8] px-4 py-2 text-left font-sans text-sm font-black text-[#2F2B28] hover:border-[#FBB929] dark:border-gray-700 dark:text-gray-100"
-                  >
-                    {focusMode
-                      ? lang === "zh"
-                        ? "退出专注阅读"
-                        : "Exit focus mode"
-                      : lang === "zh"
-                      ? "开启专注阅读"
-                      : "Enter focus mode"}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Layer tabs */}
-      <div className="mb-6 overflow-x-auto scrollbar-hide">
-        <div className="flex gap-2 pb-2">
-          {LAYERS.map((layer) => {
-            const hasLayer = currentStory.layers.some(
-              (l) => l.level === layer.level
-            );
-            const isActive = currentStory.currentLayer === layer.level;
-            const isLoading = loadingLayer === layer.level;
-
-            return (
-              <button
-                key={layer.level}
-                onClick={() => handleSwitchLayer(layer.level)}
-                disabled={isLoading}
-                className={`flex-shrink-0 px-4 py-2 rounded-xl text-sm font-sans transition-all ${
-                  isActive
-                    ? "bg-goose-500 text-white shadow-sm"
-                    : hasLayer
-                    ? "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-goose-300 dark:hover:border-goose-600"
-                    : "bg-gray-50 dark:bg-gray-800/50 text-gray-400 dark:text-gray-500 border border-gray-100 dark:border-gray-700 hover:text-gray-600 dark:hover:text-gray-300"
-                } ${isLoading ? "opacity-70" : ""}`}
-              >
-                {isLoading ? (
-                  <span className="animate-pulse">{layer.code}...</span>
-                ) : (
-                  <>
-                    <span title={layer.description[lang]}>
-                      {layer.code}
-                    </span>
-                    <span className="ml-1 text-xs opacity-75" title={layer.description[lang]}>
-                      {layer.readTimeLabel[lang]}
-                    </span>
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mb-6 text-sm font-sans text-gray-500 dark:text-gray-400">
-        {getLayerByLevel(currentStory.currentLayer).displayName[lang]} ·{" "}
-        {getLayerByLevel(currentStory.currentLayer).description[lang]}
       </div>
 
       {shareState.shareUrl && (
@@ -1589,16 +1494,69 @@ export default function ReaderPage() {
         </section>
       )}
 
-      <div className={`mb-8 grid gap-6 xl:grid-cols-[14rem_minmax(0,76ch)_14rem] xl:justify-center ${focusMode ? "xl:grid-cols-[minmax(0,82ch)]" : ""}`}>
-        <aside className={`lg:sticky lg:top-24 lg:self-start ${focusMode ? "hidden" : ""}`}>
-          <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
-            {lang === "zh" ? "目录" : "Contents"}
-          </div>
-          <ReaderToc
-            chapters={activeChapters}
-            activeChapterId={activeChapterId}
-            onSelect={handleSelectChapter}
+      <div className="mb-4 xl:hidden">
+        <button
+          type="button"
+          onClick={() => setReaderDrawerOpen(true)}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-[#E8DED8] bg-white px-4 py-3 font-sans text-sm font-black text-[#2F2B28] shadow-[0_14px_30px_rgba(47,43,40,0.07)] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+        >
+          <List size={18} weight="bold" />
+          {lang === "zh" ? "目录与阅读设置" : "Contents and reading settings"}
+        </button>
+      </div>
+
+      {readerDrawerOpen && (
+        <div className="fixed inset-0 z-50 xl:hidden">
+          <button
+            type="button"
+            aria-label={lang === "zh" ? "关闭阅读面板" : "Close reading panel"}
+            className="absolute inset-0 bg-[#2F2B28]/35 backdrop-blur-sm"
+            onClick={() => setReaderDrawerOpen(false)}
           />
+          <aside className="relative h-full w-[min(22rem,88vw)] overflow-y-auto border-r border-[#E8DED8] bg-[#FBF8F4] px-4 py-5 shadow-[20px_0_44px_rgba(47,43,40,0.18)] dark:border-gray-700 dark:bg-gray-950">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div>
+                <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+                  {lang === "zh" ? "阅读面板" : "Reading Panel"}
+                </div>
+                <div className="mt-1 font-sans text-lg font-black text-[#2F2B28] dark:text-gray-100">
+                  {currentStory.title}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReaderDrawerOpen(false)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                aria-label={lang === "zh" ? "关闭阅读面板" : "Close reading panel"}
+              >
+                <X size={18} weight="bold" />
+              </button>
+            </div>
+            <div className="space-y-6">
+              {readerSettingsPanel}
+              <div>{renderTocPanel(() => setReaderDrawerOpen(false))}</div>
+              <div>{bookmarkPanel}</div>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <div className={`mb-8 grid gap-6 xl:grid-cols-[14rem_minmax(0,76ch)_14rem] xl:justify-center ${focusMode ? "xl:grid-cols-[minmax(0,82ch)]" : ""}`}>
+        <aside className={`hidden xl:block xl:sticky xl:top-24 xl:self-start ${focusMode ? "xl:hidden" : ""}`}>
+          <div className="mb-4">
+            <button
+              type="button"
+              onClick={() => setShowReaderSettings((value) => !value)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+            >
+              <GearSix size={17} weight="bold" />
+              {lang === "zh" ? "阅读设置" : "Reading"}
+            </button>
+            {showReaderSettings && (
+              <div className="mt-3">{readerSettingsPanel}</div>
+            )}
+          </div>
+          {renderTocPanel()}
         </aside>
 
         <article className="rounded-[2rem] border border-[#E8DED8] bg-white px-5 py-7 shadow-[0_22px_48px_rgba(47,43,40,0.07)] dark:border-gray-800 dark:bg-gray-900 sm:px-10">
@@ -1675,38 +1633,8 @@ export default function ReaderPage() {
           </div>
         </article>
 
-        <aside className={`lg:sticky lg:top-24 lg:self-start ${focusMode ? "hidden" : ""}`}>
-          <div className="mb-3 font-sans text-xs uppercase tracking-wider text-gray-400">
-            {lang === "zh" ? "书签" : "Bookmarks"}
-          </div>
-          <div className="mb-4 rounded-2xl border border-[#E8DED8] bg-white p-3 dark:border-gray-700 dark:bg-gray-900">
-            <input
-              value={bookmarkNote}
-              onChange={(event) => setBookmarkNote(event.target.value)}
-              placeholder={
-                lang === "zh" ? "书签备注（可选）" : "Bookmark note (optional)"
-              }
-              className="mb-2 w-full rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-sm text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-            />
-            <button
-              type="button"
-              onClick={() => void handleAddBookmark()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
-            >
-              <BookmarkSimple size={17} weight="bold" />
-              {lang === "zh" ? "加书签" : "Bookmark"}
-            </button>
-          </div>
-          <BookmarkPanel
-            bookmarks={(currentStory.bookmarks ?? []).filter(
-              (bookmark) => bookmark.layerLevel === currentStory.currentLayer
-            )}
-            chapters={activeChapters}
-            onDelete={(bookmarkId) =>
-              void removeBookmark(currentStory.id, bookmarkId)
-            }
-            onSelect={handleSelectBookmark}
-          />
+        <aside className={`hidden xl:block xl:sticky xl:top-24 xl:self-start ${focusMode ? "xl:hidden" : ""}`}>
+          {bookmarkPanel}
         </aside>
       </div>
 
@@ -1746,58 +1674,6 @@ export default function ReaderPage() {
                 </div>
               </Link>
             ))}
-          </div>
-        </section>
-      )}
-
-      {explorationPath.length > 1 && (
-        <section className="mb-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-          <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
-            {lang === "zh" ? "当前故事路径" : "Current Story Path"}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {explorationPath.map((step, index) => (
-              <div key={step.storyId} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => router.push(`/reader?id=${step.storyId}`)}
-                  className="rounded-full bg-goose-50 px-3 py-1 text-sm font-sans text-goose-700 dark:bg-goose-900/20 dark:text-goose-300"
-                >
-                  {step.topic}
-                </button>
-                {index < explorationPath.length - 1 && (
-                  <span className="text-gray-400 dark:text-gray-500">→</span>
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                downloadMarkdown(
-                  `${currentStory.title}-path.md`,
-                  exportExplorationPathToMarkdown(
-                    lang === "zh" ? "当前故事路径" : "Current Story Path",
-                    explorationPath
-                  )
-                )
-              }
-              className="rounded-full border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
-            >
-              {lang === "zh" ? "导出路径 Markdown" : "Export Path Markdown"}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                router.push(
-                  `/settings?tab=journey&view=current-story&storyId=${currentStory.id}`
-                )
-              }
-              className="rounded-full border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 dark:border-goose-700 dark:text-goose-300"
-            >
-              {lang === "zh" ? "查看关联图谱" : "Open Related Graph"}
-            </button>
           </div>
         </section>
       )}
@@ -1873,64 +1749,12 @@ export default function ReaderPage() {
         </section>
       )}
 
-      <section className="mt-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_34px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
-        <div className="mb-3 text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
-          {t("reader.feedback")}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <FeedbackButton
-            label={t("reader.feedbackUpvote")}
-            onClick={() => void handleFeedback("upvote")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackDownvote")}
-            onClick={() => void handleFeedback("downvote")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackTooShallow")}
-            onClick={() => void handleFeedback("too-shallow")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackTooDeep")}
-            onClick={() => void handleFeedback("too-deep")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackNotInteresting")}
-            onClick={() => void handleFeedback("not-interesting")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackFactQuestionable")}
-            onClick={() => void handleFeedback("fact-questionable")}
-          />
-          <FeedbackButton
-            label={t("reader.feedbackStyleMismatch")}
-            onClick={() => void handleFeedback("style-mismatch")}
-          />
-        </div>
-        {feedbackMessage && (
-          <div className="mt-3 text-sm font-sans font-semibold text-[#E89B00]">
-            {feedbackMessage}
-          </div>
-        )}
-      </section>
-
-      {/* Bottom toolbar */}
-      <div className="mt-8 pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-sm text-gray-400 dark:text-gray-500 font-sans">
-        <div className="flex items-center gap-4">
-          <span>
-            {lang === "zh" ? `字号 ${fontSize}px` : `Font ${fontSize}px`}
-          </span>
-        </div>
-        <div className="text-xs">
-          {currentStory.layers.length} / 5 {lang === "zh" ? "层" : "layers"}
-        </div>
-      </div>
       <PublishDialog
         authorDefaults={publishAuthorDefaults}
         layerLabel={publishLayerLabel}
         lang={lang}
         open={showPublishDialog}
-        sharedLayer={shareState.sharedLayer}
+        sharedLayer={currentStory.currentLayer}
         story={currentStory}
         onClose={() => setShowPublishDialog(false)}
         onPublished={(payload) => {
@@ -1945,33 +1769,5 @@ export default function ReaderPage() {
         }}
       />
     </div>
-  );
-}
-
-function downloadMarkdown(filename: string, content: string): void {
-  const blob = new Blob([content], { type: "text/markdown" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-function FeedbackButton({
-  label,
-  onClick,
-}: {
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="rounded-full border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-600 transition-colors hover:border-goose-300 hover:bg-goose-50 hover:text-goose-700 dark:border-gray-600 dark:text-gray-200 dark:hover:border-goose-600 dark:hover:bg-goose-900/20 dark:hover:text-goose-300"
-    >
-      {label}
-    </button>
   );
 }

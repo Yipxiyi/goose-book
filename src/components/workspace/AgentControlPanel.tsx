@@ -262,7 +262,7 @@ export function AgentControlPanel({
   };
 
   return (
-    <aside className="space-y-4 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
+    <aside className="space-y-4 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto">
       <div>
         <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
           {lang === "zh" ? "AI 协作" : "AI Studio"}
@@ -304,7 +304,7 @@ export function AgentControlPanel({
       </div>
 
       {activeSection === "plan" && (
-        <div id="workspace-inspector-plan" role="tabpanel">
+        <div id="workspace-inspector-plan" role="tabpanel" className="space-y-4">
       <Panel title={lang === "zh" ? "基础设置" : "Controls"}>
         <SelectField
           label={lang === "zh" ? "文体" : "Genre"}
@@ -345,21 +345,6 @@ export function AgentControlPanel({
             { value: "page-turner", label: lang === "zh" ? "推进感" : "Page-turner" },
             { value: "lyrical", label: lang === "zh" ? "抒情" : "Lyrical" },
           ]}
-        />
-        <Field
-          label={lang === "zh" ? "语气" : "Tone"}
-          help={
-            lang === "zh"
-              ? "给 AI 的语言气质提示，例如：温暖、克制、幽默、观察感。"
-              : "Voice hints for AI, such as warm, restrained, witty, observational."
-          }
-          value={project.generationSettings.tone}
-          onChange={(tone) =>
-            onSettingsChange({
-              ...project.generationSettings,
-              tone,
-            })
-          }
         />
         <LevelField
           label={lang === "zh" ? "创造性" : "Creativity"}
@@ -411,7 +396,7 @@ export function AgentControlPanel({
         />
       </Panel>
 
-      {isStoryBibleEnabled ? (
+      {isStoryBibleEnabled && (
         <Panel title={lang === "zh" ? "Story Bible" : "Story Bible"}>
           <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
             {lang === "zh"
@@ -453,14 +438,6 @@ export function AgentControlPanel({
             }
           />
         </Panel>
-      ) : (
-        <Panel title={lang === "zh" ? "Story Bible" : "Story Bible"}>
-          <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
-            {lang === "zh"
-              ? "当前文体更依赖观点、段落逻辑和语言节奏，暂不显示 Story Bible。需要长篇连续性时可切换到小说、传记、回忆录或旅行日记。"
-              : "This genre depends more on argument, paragraph logic, and rhythm, so Story Bible is hidden. Switch to a continuity-heavy genre to use it."}
-          </p>
-        </Panel>
       )}
 
       <Panel title={lang === "zh" ? "Writer Memory" : "Writer Memory"}>
@@ -469,22 +446,39 @@ export function AgentControlPanel({
             ? "Writer Memory 是本书的长期写作记忆。它不会替你发布内容，而是让 AI 续写时记住作者声音、前文设定和需要避免的重复。适合写下“保持什么”和“不要再犯什么”。"
             : "Writer Memory is long-running book memory. It does not publish for you; it helps AI remember voice, continuity, and repeated mistakes to avoid."}
         </p>
-        <TextArea
-          label={lang === "zh" ? "作者声音" : "Voice Notes"}
-          help={
-            lang === "zh"
-              ? "例如：温暖、具体、不要像说明书。"
-              : "For example: warm, specific, not instruction-manual-like."
-          }
-          value={project.writerMemory.voiceNotes}
-          onChange={(voiceNotes) =>
-            onWriterMemoryChange({
-              ...project.writerMemory,
-              voiceNotes,
-              updatedAt: new Date().toISOString(),
-            })
-          }
-        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextArea
+            label={lang === "zh" ? "写作风格" : "Writing Style"}
+            help={
+              lang === "zh"
+                ? "长期规则：句子质感、表达禁区和作者偏好。"
+                : "Durable rules for sentence texture, avoidances, and author preferences."
+            }
+            value={project.writerMemory.voiceNotes}
+            onChange={(voiceNotes) =>
+              onWriterMemoryChange({
+                ...project.writerMemory,
+                voiceNotes,
+                updatedAt: new Date().toISOString(),
+              })
+            }
+          />
+          <TextArea
+            label={lang === "zh" ? "语气" : "Tone"}
+            help={
+              lang === "zh"
+                ? "本书当前气质：温暖、克制、幽默或观察感。"
+                : "The current book mood: warm, restrained, witty, or observational."
+            }
+            value={project.generationSettings.tone}
+            onChange={(tone) =>
+              onSettingsChange({
+                ...project.generationSettings,
+                tone,
+              })
+            }
+          />
+        </div>
         <TextArea
           label={lang === "zh" ? "连续性记忆" : "Continuity Notes"}
           help={
@@ -506,7 +500,7 @@ export function AgentControlPanel({
       )}
 
       {activeSection === "world" && (
-        <div id="workspace-inspector-world" role="tabpanel">
+        <div id="workspace-inspector-world" role="tabpanel" className="space-y-4">
       <Panel title={lang === "zh" ? "动态大纲" : "Dynamic Outline"}>
         <div className="space-y-2">
           {project.outline.map((node) => (
@@ -530,112 +524,126 @@ export function AgentControlPanel({
         </div>
       </Panel>
 
-      <Panel
-        title={lang === "zh" ? "Character Studio" : "Character Studio"}
-        actionLabel={lang === "zh" ? "新增角色" : "Add character"}
-        onAction={addCharacter}
-      >
-        <div className="space-y-3">
-          {project.characters.map((character) => (
-            <div
-              key={character.id}
-              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <Field
-                  label={lang === "zh" ? "姓名" : "Name"}
-                  value={character.name}
-                  onChange={(name) => updateCharacter(character.id, { name })}
-                />
-                <IconButton
-                  label={lang === "zh" ? "删除角色" : "Delete character"}
-                  onClick={() => removeCharacter(character.id)}
-                  danger
+      {isStoryBibleEnabled && (
+        <>
+          <Panel
+            title={lang === "zh" ? "Character Studio" : "Character Studio"}
+            actionLabel={lang === "zh" ? "新增角色" : "Add character"}
+            onAction={addCharacter}
+          >
+            <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+              {lang === "zh"
+                ? "用于管理长篇连续叙事里的角色、动机、缺陷和对白风格，让 AI 续写时保持人物一致。"
+                : "Manages characters, motivations, flaws, and speech style so continuity-heavy drafts stay consistent."}
+            </p>
+            <div className="space-y-3">
+              {project.characters.map((character) => (
+                <div
+                  key={character.id}
+                  className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
                 >
-                  <Trash size={14} weight="bold" />
-                </IconButton>
-              </div>
-              <Field
-                label={lang === "zh" ? "角色定位" : "Role"}
-                value={character.role}
-                onChange={(role) => updateCharacter(character.id, { role })}
-              />
-              <TextArea
-                label={lang === "zh" ? "动机" : "Motivations"}
-                value={character.motivations}
-                onChange={(motivations) =>
-                  updateCharacter(character.id, { motivations })
-                }
-              />
-              <TextArea
-                label={lang === "zh" ? "缺陷" : "Flaws"}
-                value={character.flaws}
-                onChange={(flaws) => updateCharacter(character.id, { flaws })}
-              />
-              <TextArea
-                label={lang === "zh" ? "人物弧光" : "Character arc"}
-                value={character.arc}
-                onChange={(arc) => updateCharacter(character.id, { arc })}
-              />
-              <TextArea
-                label={lang === "zh" ? "对白风格" : "Speech style"}
-                value={character.speechStyle}
-                onChange={(speechStyle) =>
-                  updateCharacter(character.id, { speechStyle })
-                }
-              />
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <Field
+                      label={lang === "zh" ? "姓名" : "Name"}
+                      value={character.name}
+                      onChange={(name) => updateCharacter(character.id, { name })}
+                    />
+                    <IconButton
+                      label={lang === "zh" ? "删除角色" : "Delete character"}
+                      onClick={() => removeCharacter(character.id)}
+                      danger
+                    >
+                      <Trash size={14} weight="bold" />
+                    </IconButton>
+                  </div>
+                  <Field
+                    label={lang === "zh" ? "角色定位" : "Role"}
+                    value={character.role}
+                    onChange={(role) => updateCharacter(character.id, { role })}
+                  />
+                  <TextArea
+                    label={lang === "zh" ? "动机" : "Motivations"}
+                    value={character.motivations}
+                    onChange={(motivations) =>
+                      updateCharacter(character.id, { motivations })
+                    }
+                  />
+                  <TextArea
+                    label={lang === "zh" ? "缺陷" : "Flaws"}
+                    value={character.flaws}
+                    onChange={(flaws) => updateCharacter(character.id, { flaws })}
+                  />
+                  <TextArea
+                    label={lang === "zh" ? "人物弧光" : "Character arc"}
+                    value={character.arc}
+                    onChange={(arc) => updateCharacter(character.id, { arc })}
+                  />
+                  <TextArea
+                    label={lang === "zh" ? "对白风格" : "Speech style"}
+                    value={character.speechStyle}
+                    onChange={(speechStyle) =>
+                      updateCharacter(character.id, { speechStyle })
+                    }
+                  />
+                </div>
+              ))}
+              {project.characters.length === 0 && <EmptyState>{emptyText(lang)}</EmptyState>}
             </div>
-          ))}
-          {project.characters.length === 0 && <EmptyState>{emptyText(lang)}</EmptyState>}
-        </div>
-      </Panel>
+          </Panel>
 
-      <Panel
-        title={lang === "zh" ? "Lore" : "Lore"}
-        actionLabel={lang === "zh" ? "新增设定" : "Add lore"}
-        onAction={addLore}
-      >
-        <div className="space-y-3">
-          {project.lore.map((entry) => (
-            <div
-              key={entry.id}
-              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <SelectField
-                  label={lang === "zh" ? "类型" : "Type"}
-                  value={entry.type}
-                  onChange={(type) =>
-                    updateLore(entry.id, { type: type as WorkspaceLoreEntryType })
-                  }
-                  options={loreTypes.map((item) => ({
-                    value: item.value,
-                    label: lang === "zh" ? item.zh : item.en,
-                  }))}
-                />
-                <IconButton
-                  label={lang === "zh" ? "删除设定" : "Delete lore"}
-                  onClick={() => removeLore(entry.id)}
-                  danger
+          <Panel
+            title={lang === "zh" ? "Lore" : "Lore"}
+            actionLabel={lang === "zh" ? "新增设定" : "Add lore"}
+            onAction={addLore}
+          >
+            <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+              {lang === "zh"
+                ? "用于记录世界规则、地点、组织、时间线和写作约束，避免长篇内容前后冲突。"
+                : "Stores world rules, locations, factions, timelines, and constraints to prevent continuity conflicts."}
+            </p>
+            <div className="space-y-3">
+              {project.lore.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
                 >
-                  <Trash size={14} weight="bold" />
-                </IconButton>
-              </div>
-              <Field
-                label={lang === "zh" ? "标题" : "Title"}
-                value={entry.title}
-                onChange={(title) => updateLore(entry.id, { title })}
-              />
-              <TextArea
-                label={lang === "zh" ? "内容" : "Body"}
-                value={entry.body}
-                onChange={(body) => updateLore(entry.id, { body })}
-              />
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <SelectField
+                      label={lang === "zh" ? "类型" : "Type"}
+                      value={entry.type}
+                      onChange={(type) =>
+                        updateLore(entry.id, { type: type as WorkspaceLoreEntryType })
+                      }
+                      options={loreTypes.map((item) => ({
+                        value: item.value,
+                        label: lang === "zh" ? item.zh : item.en,
+                      }))}
+                    />
+                    <IconButton
+                      label={lang === "zh" ? "删除设定" : "Delete lore"}
+                      onClick={() => removeLore(entry.id)}
+                      danger
+                    >
+                      <Trash size={14} weight="bold" />
+                    </IconButton>
+                  </div>
+                  <Field
+                    label={lang === "zh" ? "标题" : "Title"}
+                    value={entry.title}
+                    onChange={(title) => updateLore(entry.id, { title })}
+                  />
+                  <TextArea
+                    label={lang === "zh" ? "内容" : "Body"}
+                    value={entry.body}
+                    onChange={(body) => updateLore(entry.id, { body })}
+                  />
+                </div>
+              ))}
+              {project.lore.length === 0 && <EmptyState>{emptyText(lang)}</EmptyState>}
             </div>
-          ))}
-          {project.lore.length === 0 && <EmptyState>{emptyText(lang)}</EmptyState>}
-        </div>
-      </Panel>
+          </Panel>
+        </>
+      )}
 
       <Panel title={lang === "zh" ? "Story Graph" : "Story Graph"}>
         <div className="grid grid-cols-2 gap-2">
@@ -693,7 +701,7 @@ export function AgentControlPanel({
       )}
 
       {activeSection === "skills" && (
-      <div id="workspace-inspector-skills" role="tabpanel">
+      <div id="workspace-inspector-skills" role="tabpanel" className="space-y-4">
       <Panel title={lang === "zh" ? "Goose Skills" : "Goose Skills"}>
         {skillMessage && (
           <p className="rounded-2xl border border-[#E8DED8] bg-[#FFF5D6] p-3 font-sans text-xs leading-5 text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
@@ -729,7 +737,7 @@ export function AgentControlPanel({
       )}
 
       {activeSection === "versions" && (
-      <div id="workspace-inspector-versions" role="tabpanel">
+      <div id="workspace-inspector-versions" role="tabpanel" className="space-y-4">
       <Panel title={lang === "zh" ? "版本历史" : "Version History"}>
         <button
           type="button"
@@ -849,7 +857,7 @@ function InspectorTab({
       onClick={onClick}
       className={`min-w-0 rounded-2xl px-2 py-2 font-sans text-xs font-black transition-all active:scale-[0.98] ${
         active
-          ? "bg-white text-[#2F2B28] shadow-[0_8px_18px_rgba(47,43,40,0.08)] dark:bg-gray-900 dark:text-gray-100"
+          ? "bg-[#FBB929] text-[#2F2B28] shadow-[0_8px_18px_rgba(232,155,0,0.18)] dark:bg-[#FBB929] dark:text-[#2F2B28]"
           : "text-[#7D746D] hover:bg-white/70 hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-900/70"
       }`}
     >
@@ -1055,17 +1063,23 @@ function SelectField({
   return (
     <label className="block min-w-0 flex-1">
       <span className="font-sans text-xs font-black text-[#7D746D]">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <span className="relative mt-1 block">
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="w-full appearance-none rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 pr-10 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-4 top-1/2 h-2 w-2 -translate-y-2/3 rotate-45 border-b-2 border-r-2 border-[#7D746D] dark:border-gray-400"
+        />
+      </span>
       {help && (
         <span className="mt-1 block font-sans text-[0.7rem] leading-4 text-[#7D746D] dark:text-gray-400">
           {help}

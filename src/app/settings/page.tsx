@@ -107,36 +107,36 @@ const NARRATIVE_STYLE_EXAMPLES: Record<
   { zh: string; en: string }
 > = {
   story: {
-    zh: "小女孩把耳朵贴在旧收音机上，第一次听见来自宇宙深处的微弱电流声。她还不知道，那一点杂音背后藏着一整套关于星光和时间的秘密。",
-    en: "A child pressed her ear to an old radio and heard a faint hiss from deep space. She did not know yet that the noise carried a secret about starlight and time.",
+    zh: "候鸟把夜空当成一张缓慢展开的地图。星星、地磁和气味一起发光，像三位沉默的向导，把它们从北方送回温暖的南方。",
+    en: "Migratory birds read the night as a slowly opening map. Stars, Earth's magnetic field, and scent become three quiet guides leading them south.",
   },
   detective: {
-    zh: "线索一：杯子没有变重。线索二：冰块却让水位上升了。真正的答案，藏在浮力和密度共同制造的那场小骗局里。",
-    en: "Clue one: the cup did not become heavier. Clue two: the ice still raised the waterline. The answer hides inside a small trick staged by buoyancy and density.",
+    zh: "线索一：它们夜里也能飞。线索二：阴天不会完全迷路。真正的答案不在单一器官里，而在星图、地磁、气味和记忆的交叉验证中。",
+    en: "Clue one: they can fly at night. Clue two: clouds do not erase the route. The answer lies in cross-checking stars, magnetism, scent, and memory.",
   },
   timeTravel: {
-    zh: "让我们把钟拨回那个实验室还闻得到煤气灯味道的夜晚。一个看似普通的读数，正在把人类对光的理解推向另一个时代。",
-    en: "Let us turn the clock back to a lab still smelling of gaslight. One ordinary-looking reading was about to push humanity's understanding of light into another era.",
+    zh: "把时间拨回第一只幼鸟离巢的夜晚。它从未走过这条路，却继承了一套古老算法：抬头看星，低头感受地球，再把风里的气味记进身体。",
+    en: "Turn the clock back to a young bird's first departure. It has never flown the route, yet inherits an old algorithm: read stars, feel Earth, remember scent.",
   },
   conversation: {
-    zh: "“为什么云不会掉下来？”孩子问。老师没有急着回答，只把一杯热水放到窗边：“先看这团白雾，它正在替天空说话。”",
-    en: "\"Why don't clouds fall?\" the child asked. The teacher placed a cup of hot water near the window: \"Watch this mist first. It is speaking for the sky.\"",
+    zh: "“它们怎么知道往哪飞？”孩子问。老师指向窗外：“先别急着找导航仪。想象它们同时看星星、听地球、闻海岸线。”",
+    en: "\"How do they know where to go?\" the child asked. \"Don't look for a tiny GPS,\" the teacher said. \"Imagine them reading stars, Earth, and coastlines at once.\"",
   },
   experiment: {
-    zh: "拿一张纸、一支笔和一杯水。我们不先背结论，而是让纸张弯曲、光线偏折，再从你亲眼看到的现象里长出答案。",
-    en: "Take a sheet of paper, a pen, and a glass of water. We will not memorize the answer first; we will let the phenomenon reveal it.",
+    zh: "先画一条迁徙路线，再依次遮住星空、打乱气味、改变磁场提示。每次只拿掉一个线索，你会看到候鸟导航不是一把钥匙，而是一串备份。",
+    en: "Draw a migration route, then remove stars, scent, and magnetic cues one at a time. The pattern shows bird navigation is not one key but a chain of backups.",
   },
   poetic: {
-    zh: "潮汐像海洋的呼吸。月亮并不拉起整片海，而是在地球的身体两侧，轻轻按出两枚看不见的鼓点。",
-    en: "The tide is the ocean breathing. The moon does not lift the whole sea; it presses two invisible beats into Earth's body.",
+    zh: "候鸟把看不见的磁线缝进翅膀，把星光藏进眼睛。它们穿过几千公里的风，好像大地一直在低声念出回家的方向。",
+    en: "Migratory birds stitch invisible magnetic lines into their wings and keep starlight in their eyes. Across thousands of kilometers, Earth whispers home.",
   },
   dictionary: {
-    zh: "核心概念：熵。你可以把它理解为系统可能状态的数量。状态越多，越难回到某个精确排列，熵通常也越高。",
-    en: "Core concept: entropy. Think of it as the number of possible states in a system. More possible states usually mean higher entropy.",
+    zh: "核心概念：多线索导航。候鸟会综合星空、太阳位置、地球磁场、地形、气味和经验记忆；某个线索失效时，其他线索可以校正方向。",
+    en: "Core concept: multi-cue navigation. Birds combine stars, sun position, Earth's magnetic field, terrain, scent, and memory; one cue can correct another.",
   },
   casual: {
-    zh: "简单说，咖啡因像是抢了困意的停车位。困意分子来了以后发现没地方停，只好先在门口绕圈。",
-    en: "Put simply, caffeine steals sleepiness's parking spot. When the sleepy molecule arrives, it has nowhere to park and has to circle the block.",
+    zh: "简单说，候鸟不是只靠一个“内置 GPS”。它们更像开了好几个导航：星星一个、磁场一个、气味一个，谁信号好就多听谁的。",
+    en: "Put simply, birds do not rely on one built-in GPS. They run several maps at once: stars, magnetism, scent, and memory, then trust the best signal.",
   },
 };
 
@@ -1226,19 +1226,8 @@ export default function SettingsPage() {
               })
             }
             options={[
-              {
-                value: "system-serif",
-                label:
-                  preferences.uiLanguage === "zh"
-                    ? "多语言 Serif"
-                    : "Multilingual serif",
-              },
-              {
-                value: "system-sans",
-                label: preferences.uiLanguage === "zh" ? "系统黑体" : "System sans",
-              },
-              { value: "noto-serif-sc", label: "Noto Serif SC" },
-              { value: "lxgw-wenkai", label: "LXGW WenKai" },
+              { value: "noto-serif", label: "Noto Serif" },
+              { value: "noto-sans", label: "Noto Sans" },
               {
                 value: "custom",
                 label: preferences.uiLanguage === "zh" ? "自定义字体" : "Custom font",

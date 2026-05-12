@@ -112,7 +112,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
     dailyTokenWarning: 12000,
   },
   readerSettings: {
-    font: "system-serif",
+    font: "noto-serif",
     lineHeight: 1.6,
     letterSpacing: "normal",
     textAlign: "left",

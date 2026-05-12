@@ -10,9 +10,22 @@ import type {
   GooseHubRegistryEntry,
 } from "@/types";
 
+const LATEST_PAGE_SIZE = 6;
+const TRENDING_PREVIEW_LIMIT = 8;
+
+interface GooseHubFilters {
+  genre: string;
+  language: string;
+  tag: string;
+}
+
 interface GooseHubDashboardProps {
   discovery: GooseHubDiscovery;
   entries: GooseHubRegistryEntry[];
+  filterOptions: GooseHubDiscovery;
+  filters: GooseHubFilters;
+  languageOptions: string[];
+  page: number;
   query: string;
   statsByShareId: Record<string, GooseHubEntryStats>;
 }
@@ -20,6 +33,10 @@ interface GooseHubDashboardProps {
 export function GooseHubDashboard({
   discovery,
   entries,
+  filterOptions,
+  filters,
+  languageOptions,
+  page,
   query,
   statsByShareId,
 }: GooseHubDashboardProps) {
@@ -28,53 +45,83 @@ export function GooseHubDashboard({
     (state) => state.preferences.uiLanguage
   );
   const lang = isLoaded ? uiLanguage : "zh";
-  const latestEntries = entries.slice(0, 18);
+  const totalPages = Math.max(1, Math.ceil(entries.length / LATEST_PAGE_SIZE));
+  const currentPage = Math.min(Math.max(page, 1), totalPages);
+  const latestEntries = entries.slice(
+    (currentPage - 1) * LATEST_PAGE_SIZE,
+    currentPage * LATEST_PAGE_SIZE
+  );
+
+  const buildGooseHubHref = (nextPage: number) => {
+    const params = new URLSearchParams();
+
+    if (query) {
+      params.set("q", query);
+    }
+    if (filters.genre) {
+      params.set("genre", filters.genre);
+    }
+    if (filters.tag) {
+      params.set("tag", filters.tag);
+    }
+    if (filters.language) {
+      params.set("language", filters.language);
+    }
+    if (nextPage > 1) {
+      params.set("page", String(nextPage));
+    }
+
+    const search = params.toString();
+    return search ? `/goosehub?${search}` : "/goosehub";
+  };
 
   return (
     <main className="min-h-screen bg-[#F6F1EE] text-[#2F2B28] dark:bg-gray-950 dark:text-gray-100">
       <section className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid gap-6 rounded-[2rem] border border-[#E8DED8] bg-[#FEFCF9] p-6 shadow-[0_22px_60px_rgba(47,43,40,0.08)] dark:border-gray-800 dark:bg-gray-900 lg:grid-cols-[minmax(0,1fr)_22rem] lg:p-8">
+        <div className="mb-10 grid items-end gap-8 py-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(20rem,0.55fr)]">
           <div>
             <p className="font-sans text-sm font-black uppercase tracking-[0.18em] text-[#E89B00]">
               {lang === "zh" ? "GooseHub 书集" : "GooseHub Registry"}
             </p>
             <h1 className="mt-3 max-w-3xl font-serif text-5xl font-bold leading-tight sm:text-6xl">
               {lang === "zh"
-                ? "公开版本的温暖书架。"
+                ? "向世界分享你的创作"
                 : "Open shelves for public Goose Book editions."}
             </h1>
             <p className="mt-5 max-w-2xl font-sans text-base leading-7 text-[#7D746D] dark:text-gray-300">
               {lang === "zh"
-                ? "书集只索引公开图书的标题、作者、标签、语言、版本和阅读链接，不收录私密草稿。"
+                ? "在这里发现大家开源、分享和共创的书籍：有 AI 生成的知识故事，也有在 Goose Book 里打磨出来的公开作品。"
                 : "Metadata-first discovery for public books. GooseHub indexes title, author, tags, language, version, and links to the author-owned reading bundle."}
             </p>
           </div>
-          <div className="rounded-[1.5rem] border border-[#E8DED8] bg-white p-5 dark:border-gray-800 dark:bg-gray-950">
-            <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
-              {lang === "zh" ? "书集规则" : "Registry Rules"}
+          <div className="hidden justify-end lg:flex">
+            <div className="max-w-xs text-right">
+              <p className="font-sans text-6xl font-black leading-none text-[#FBB929]">
+                {entries.length}
+              </p>
+              <p className="mt-2 font-sans text-sm font-black text-[#7D746D] dark:text-gray-300">
+                {lang === "zh" ? "本公开图书" : "public editions"}
+              </p>
+              <p className="mt-4 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-400">
+                {lang === "zh"
+                  ? "这里展示的书籍都来自网络公开分享；私密草稿、API Key 和 Workspace 笔记不会进入书集。"
+                  : "Indexes public metadata only; private drafts, API keys, and workspace notes stay out of GooseHub."}
+              </p>
             </div>
-            <ul className="mt-4 space-y-3 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
-              <li>
-                {lang === "zh"
-                  ? "只保存公开元数据，不保存私密草稿。"
-                  : "Stores public metadata, not private drafts."}
-              </li>
-              <li>
-                {lang === "zh"
-                  ? "只上架公开图书；仅链接可见的分享不会进入书集。"
-                  : "Indexes public books only; unlisted links stay off GooseHub."}
-              </li>
-              <li>
-                {lang === "zh"
-                  ? "不会包含 API Key、原始 Writer Memory 或 Workspace 笔记。"
-                  : "Never includes API keys, raw Writer Memory, or workspace notes."}
-              </li>
-            </ul>
           </div>
         </div>
 
         <div className="mt-6">
-          <RegistrySearch lang={lang} query={query} />
+          <RegistrySearch
+            genres={filterOptions.genres}
+            lang={lang}
+            languageOptions={languageOptions}
+            query={query}
+            selectedGenre={filters.genre}
+            selectedLanguage={filters.language}
+            selectedTag={filters.tag}
+            tags={filterOptions.themes}
+          />
         </div>
 
         <div className="mt-8 flex items-center justify-between gap-4">
@@ -115,15 +162,23 @@ export function GooseHubDashboard({
                 </h2>
               </div>
             </div>
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {discovery.trending.slice(0, 6).map((item) => (
-                <RegistryBookCard
-                  key={item.entry.id}
-                  entry={item.entry}
-                  lang={lang}
-                  stats={item.stats}
-                />
-              ))}
+            <div className="-mx-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+              <div className="flex w-max gap-5">
+                {discovery.trending
+                  .slice(0, TRENDING_PREVIEW_LIMIT)
+                  .map((item) => (
+                    <div
+                      key={item.entry.id}
+                      className="w-[19rem] shrink-0 sm:w-[22rem] xl:w-[24rem]"
+                    >
+                      <RegistryBookCard
+                        entry={item.entry}
+                        lang={lang}
+                        stats={item.stats}
+                      />
+                    </div>
+                  ))}
+              </div>
             </div>
           </section>
         )}
@@ -197,6 +252,37 @@ export function GooseHubDashboard({
                 />
               ))}
             </div>
+            {totalPages > 1 && (
+              <div className="mt-6 flex items-center justify-between gap-3 rounded-[1.25rem] border border-[#E8DED8] bg-white px-4 py-3 font-sans text-sm font-black text-[#2F2B28] dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100">
+                {currentPage > 1 ? (
+                  <Link
+                    href={buildGooseHubHref(currentPage - 1)}
+                    className="rounded-full border border-[#E8DED8] px-4 py-2 transition-colors hover:border-[#FBB929] dark:border-gray-700"
+                  >
+                    {lang === "zh" ? "上一页" : "Previous"}
+                  </Link>
+                ) : (
+                  <span className="rounded-full border border-[#E8DED8] px-4 py-2 text-[#B6AAA2] dark:border-gray-800 dark:text-gray-600">
+                    {lang === "zh" ? "上一页" : "Previous"}
+                  </span>
+                )}
+                <span className="text-[#7D746D] dark:text-gray-400">
+                  {currentPage} / {totalPages}
+                </span>
+                {currentPage < totalPages ? (
+                  <Link
+                    href={buildGooseHubHref(currentPage + 1)}
+                    className="rounded-full border border-[#E8DED8] px-4 py-2 transition-colors hover:border-[#FBB929] dark:border-gray-700"
+                  >
+                    {lang === "zh" ? "下一页" : "Next"}
+                  </Link>
+                ) : (
+                  <span className="rounded-full border border-[#E8DED8] px-4 py-2 text-[#B6AAA2] dark:border-gray-800 dark:text-gray-600">
+                    {lang === "zh" ? "下一页" : "Next"}
+                  </span>
+                )}
+              </div>
+            )}
           </section>
         ) : (
           <section className="mt-5 rounded-[1.75rem] border border-dashed border-[#D8CBC2] bg-white p-8 text-center dark:border-gray-800 dark:bg-gray-900">

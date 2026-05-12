@@ -25,6 +25,188 @@
 
 ---
 
+### 2026-05-12 - Reader And Workspace Review Cleanup
+
+#### Summary
+
+按浏览器注释收敛 Reader、Workspace、Profile 与 Explore 的可见 UI：精简阅读器冗余卡片与反馈功能，发布入口改为当前版本发布，统一阅读设置下拉框与专注阅读卡片，移动端改为侧拉阅读面板，修正 Workspace 阶段/章节卡片排版与中文标签，并调整 PWA 按钮、图书编辑弹框和首页每日卡片配色。
+
+#### Changed Files
+
+- `src/app/reader/page.tsx` — 移除层级切换条、进度卡、故事路径、反馈卡和底部状态条；发布菜单默认使用当前版本；移动端目录/设置/书签收进侧拉面板
+- `src/components/reader/ReaderToolbar.tsx` — 统一 Reader 设置下拉框样式、字体与选项文案
+- `src/components/workspace/WorkspaceShell.tsx` — 移除阅读预览入口，统一当前阶段卡片样式
+- `src/components/workspace/ChapterListPanel.tsx` — 翻译章节状态/阶段并显示字数与阅读时长
+- `src/components/workspace/AgentControlPanel.tsx` — 隐藏不适用的 Story Bible/角色板块，并把语气与写作风格并列说明
+- `src/components/sync/CloudSyncPanel.tsx` — 将 PWA 安装与离线按钮移到副标题下方左右排列
+- `src/app/explore/page.tsx` — 修正图书编辑弹框的视口居中与最大尺寸
+- `src/app/globals.css` — 调整每日卡片为品牌暖色颗粒渐变
+
+#### Key Decisions
+
+- Reader 保留阅读、目录、阅读设置与发布四类核心动作，移除会分散阅读任务的反馈与路径辅助卡片。
+- Workspace 不再显示当前文体不适用的 Story Bible/角色连续性模块，避免用解释卡片替代清晰的信息架构。
+- 发布层级由当前图书/阅读版本决定，减少发布前的重复选择。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `git diff --check`
+- 浏览器烟测：Reader 移动端侧拉阅读面板、Reader 冗余卡片移除、Workspace 阶段翻译/统计、Profile PWA 按钮、首页每日卡片加载
+
+---
+
+### 2026-05-12 - Design System Source Of Truth
+
+#### Summary
+
+重组并增强 `docs/DESIGN.md`，把 Goose Book 现有温暖、圆润、书架/收藏、Reader 安静阅读、Workspace 写作空间等设计理念整理为唯一 UI / Design Source of Truth，并加入 UI Architecture、Component System、Component Reuse Rules、Styling Rules、Interaction Rules、Responsive Rules 与组件实现检查清单。
+
+#### Changed Files
+
+- `docs/DESIGN.md` — 重组为长期可扩展的设计系统文档
+- `AGENTS.md` — 明确任何 UI 任务必须先读取 `docs/DESIGN.md`
+- `src/components/share/PublicReaderActions.tsx` — 复用 `gb-button-*` 基础按钮样式
+- `src/app/offline/page.tsx` — 复用 `gb-surface` 与 `gb-button-*` 基础样式
+
+#### Key Decisions
+
+- 参考 ClawHub DESIGN.md 的组织结构与规范表达方式，但不替换 Goose Book 自有设计语言。
+- 不新增 `component-library.md`；组件规则统一收敛到 `docs/DESIGN.md`。
+- 字体规范明确 `JiangChengYuanTi` 是唯一 UI 主字体，其余字体只是技术 fallback；移除未落地的独立中文品牌字体要求。
+- 当前重复组件/样式只在文档中标记热点，并做最小补丁，不进行大规模 UI 重构。
+
+#### Verification
+
+- `npm run lint`
+- `git diff --check -- docs/DESIGN.md AGENTS.md src/components/share/PublicReaderActions.tsx src/app/offline/page.tsx docs/CHANGELOG_AI.md`
+
+---
+
+### 2026-05-12 - GitHub Release And Deployment Workflows
+
+#### Summary
+
+新增 GitHub Actions 自动化：`main` 分支推送后执行 lint、test、Cloudflare Pages bundle 与生产部署；`v*` tag 推送后自动创建或更新 GitHub Release。GitHub 仓库现在可以在 Actions、Environments 和 Releases 页面显示发布与部署动态。
+
+#### Changed Files
+
+- `.github/workflows/deploy.yml` — 新增 Cloudflare Pages 生产部署 workflow
+- `.github/workflows/release.yml` — 新增 tag 驱动的 GitHub Release workflow
+
+#### Key Decisions
+
+- 部署门禁复用现有 `npm run cf:pages:bundle`，避免只跑 `next build` 后遗漏 OpenNext / Pages 兼容问题。
+- Release 使用 GitHub CLI 和内置 `github.token`，不新增 npm 依赖。
+- Cloudflare 部署依赖仓库 Secrets：`CLOUDFLARE_ACCOUNT_ID` 与 `CLOUDFLARE_API_TOKEN`。
+
+#### Verification
+
+- `git diff --check -- .github/workflows/deploy.yml .github/workflows/release.yml docs/CHANGELOG_AI.md`
+- `ruby -e 'require "yaml"; ARGV.each { |path| YAML.load_file(path); puts "ok #{path}" }' .github/workflows/deploy.yml .github/workflows/release.yml`
+- 待执行：推送到 `main` 后检查 GitHub Actions 与 Cloudflare Pages production deployment
+- 待执行：推送 `v*` tag 后检查 GitHub Releases
+
+#### Remaining Work
+
+- 在 GitHub 仓库 Settings → Secrets and variables → Actions 配置 Cloudflare 部署凭据。
+
+---
+
+### 2026-05-12 - Review Comments UI And Sync Fixes
+
+#### Summary
+
+按浏览器注释调整 Explore、GooseHub、Workspace、Reader 和 Settings：探索入口改为控制行内 Tab，GooseHub 更新公开书集文案，Workspace 增加独立阅读预览页并整理 AI 协作侧栏，阅读器字体收敛为 Noto Serif / Noto Sans / Custom，同时修复 API Profiles 删除确认层级、云同步删除回弹和显示偏好同步覆盖问题。
+
+#### Changed Files
+
+- `src/app/explore/page.tsx` — 调整层级、入口 Tab、生成按钮顺序
+- `src/components/goosehub/GooseHubDashboard.tsx` — 更新 Hero 与公开来源文案
+- `src/components/home/DailyDrift.tsx` / `src/app/globals.css` — 优化首页每日好奇卡片 mesh 颗粒渐变
+- `src/components/workspace/*` / `src/app/workspace/preview/page.tsx` — 移动 Pipeline 卡片，新增阅读预览页，整理右侧 Inspector
+- `src/app/settings/page.tsx` / `src/components/reader/ReaderToolbar.tsx` / `src/app/reader/page.tsx` — 收敛阅读字体与设置文案
+- `src/lib/storage/localstorage.ts` / `src/lib/services/supabaseSync.ts` — 修复云同步偏好合并与 API Profile 删除标记
+
+#### Key Decisions
+
+- API Profile 删除增加本地/云端删除标记，避免远端只含 metadata 的旧 profile 在 merge 后重新出现。
+- 云同步合并设置时让远端用户偏好覆盖本地显示偏好，但保留本机 `syncMode`，避免登录态被远端快照误改。
+- Character Studio 和 Lore 只在需要连续性 Story Bible 的文体中显示，非通用文体不再占据侧栏空间。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- Browser smoke: `/explore`, `/goosehub`, `/workspace`, `/workspace/preview`, `/settings`
+
+---
+
+### 2026-05-12 - Apache 2.0 License
+
+#### Summary
+
+新增 Apache License 2.0 标准许可证文件，并将 README 中英文开源说明从 TBD 更新为 Apache-2.0。
+
+#### Changed Files
+
+- `LICENSE` — 新增 Apache License 2.0 全文
+- `README.md` — 更新开源说明并补充 License / 许可证章节
+
+#### Verification
+
+- `git diff --check -- LICENSE README.md docs/CHANGELOG_AI.md`
+- Manual license-source check against Apache Software Foundation canonical license text
+
+---
+
+### 2026-05-12 - README Visual Assets Section Removal
+
+#### Summary
+
+按要求移除 README 中英文两版的 `Visual Assets / 视觉资产` 独立板块，保留顶部品牌图片和项目介绍主体内容。
+
+#### Changed Files
+
+- `README.md` — 移除 Visual Assets / 视觉资产章节
+
+#### Verification
+
+- `git diff --check -- README.md docs/CHANGELOG_AI.md`
+
+---
+
+### 2026-05-12 - Project README Introduction
+
+#### Summary
+
+新增根目录 README，用中英文双版本介绍 Goose Book 的开源定位、产品目标、核心模块、项目架构、技术栈、视觉资产和项目优势。README 默认展示英文，并通过顶部锚点按钮切换到中文章节；图片全部复用项目现有 `public/brand/` / `docs/Assets/` 资产，没有生成或引入新的随机素材。
+
+#### Changed Files
+
+- `README.md` — 新增项目介绍、架构说明、视觉资产展示、快速开始和贡献说明
+
+#### Key Decisions
+
+- GitHub README 不支持可执行 JavaScript，因此语言切换使用顶部 `<kbd>` 锚点按钮实现，英文章节放在前面作为默认阅读版本。
+- 未新增 imagegen 生成图片；现有 logo、app icon、favicon 和 reading pose 已覆盖 README 视觉需求，继续遵守 `docs/Assets/` 资产系统。
+- 许可证选择属于项目治理决策，README 先标记 `LICENSE` 为 TBD，避免替项目擅自选择开源协议。
+
+#### Verification
+
+- `git diff --check -- README.md docs/CHANGELOG_AI.md`
+- Node README image-path check: all referenced `public/brand/` assets exist
+- Manual Markdown review for language anchors, architecture section, and asset references
+
+#### Remaining Work
+
+- 补充正式 `LICENSE` 文件后，README 的开源说明可从 TBD 调整为明确协议。
+
+---
+
 ### 2026-05-12 - v0.16.4 GooseHub Localization And Navigation Performance
 
 #### Summary
@@ -1823,6 +2005,32 @@
 - `npm run lint`
 - `npm run build`
 - 本地浏览器验收：确认顶部导航旧文案消失，探索页显示书柜入口；当前本地浏览器数据为空，详情卡编辑流需在有故事数据时继续手动点验
+
+---
+
+### 2026-05-12 - GooseHub Review UI Fixes
+
+#### Summary
+
+按浏览器注释调整探索页与 GooseHub：探索页左栏将“问题探索”和 Goose Workspace 合并为统一入口卡片；GooseHub 顶部改为首页式 Hero，移除规则卡；搜索区增加可展开自定义筛选；趋势预览改为限量横向滚动，新书区增加分页。
+
+#### Follow-up
+
+继续按注释优化探索页入口卡片：两个入口改为主题色 Tab 样式，说明文案跟随当前 Tab 动态切换；Workspace 入口保留为选中 Tab 后的明确进入按钮。
+
+#### Changed Files
+
+- `src/app/explore/page.tsx` — 合并左侧入口卡片并补充“问题探索”说明
+- `src/app/goosehub/page.tsx` — 接入 GooseHub 筛选与分页查询参数
+- `src/components/goosehub/GooseHubDashboard.tsx` — 重做 Hero、横向趋势预览和新书分页
+- `src/components/goosehub/RegistrySearch.tsx` — 增加可展开筛选器
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- Browser local smoke: `/explore` 左侧入口卡片、`/goosehub` Hero/筛选器/横向趋势/分页
 
 ---
 

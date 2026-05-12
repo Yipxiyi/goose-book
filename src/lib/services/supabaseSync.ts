@@ -16,8 +16,10 @@ import { exportAppData, importAppData } from "@/lib/storage";
 import {
   exportSettingsSnapshot,
   getApiProfiles,
+  getDeletedApiProfileIds,
   importSettingsSnapshot,
   saveApiProfiles,
+  saveDeletedApiProfileIds,
 } from "@/lib/storage/localstorage";
 
 type PersistedAppData = Awaited<ReturnType<typeof exportAppData>>;
@@ -34,6 +36,7 @@ export interface CloudSyncSnapshot {
   updatedAt: string;
   preferences: UserPreferences;
   apiProfiles: SyncedApiProfileMetadata[];
+  deletedApiProfileIds?: string[];
   narrativeStylePresets: NarrativeStylePreset[];
   appData: PersistedAppData;
 }
@@ -86,14 +89,22 @@ function mergeByKey<T>(
 
 function mergeSettingsProfiles(
   localProfiles: ApiProfile[],
-  remoteProfiles: SyncedApiProfileMetadata[]
+  remoteProfiles: SyncedApiProfileMetadata[],
+  deletedProfileIds: string[]
 ): ApiProfile[] {
+  const deletedIds = new Set(deletedProfileIds);
   const localById = new Map(localProfiles.map((profile) => [profile.id, profile]));
   const remoteActiveId =
-    remoteProfiles.find((profile) => profile.isActive && profile.apiKeyConfigured)?.id ??
-    null;
+    remoteProfiles.find(
+      (profile) =>
+        profile.isActive &&
+        profile.apiKeyConfigured &&
+        !deletedIds.has(profile.id)
+    )?.id ?? null;
 
-  const merged: ApiProfile[] = remoteProfiles.map((remoteProfile) => {
+  const merged: ApiProfile[] = remoteProfiles
+    .filter((remoteProfile) => !deletedIds.has(remoteProfile.id))
+    .map((remoteProfile) => {
     const local = localById.get(remoteProfile.id);
     const apiKey = local?.apiKey ?? "";
 
@@ -114,7 +125,7 @@ function mergeSettingsProfiles(
           ? local.updatedAt
           : remoteProfile.updatedAt,
     };
-  });
+    });
 
   for (const local of localProfiles) {
     if (!merged.some((profile) => profile.id === local.id)) {
@@ -163,6 +174,7 @@ export async function buildCloudSyncSnapshot(): Promise<CloudSyncSnapshot> {
     updatedAt: new Date().toISOString(),
     preferences: settings.preferences,
     apiProfiles: sanitizeApiProfiles(settings.apiProfiles),
+    deletedApiProfileIds: settings.deletedApiProfileIds,
     narrativeStylePresets: settings.narrativeStylePresets,
     appData: cloudSafeAppData,
   };
@@ -266,6 +278,12 @@ export async function mergeRemoteSnapshotIntoLocal(
 ): Promise<CloudSyncSnapshot> {
   const localAppData = await exportAppData();
   const localProfiles = await getApiProfiles();
+  const deletedApiProfileIds = Array.from(
+    new Set([
+      ...getDeletedApiProfileIds(),
+      ...(snapshot.deletedApiProfileIds ?? []),
+    ])
+  );
 
   const mergedAppData: PersistedAppData = {
     stories: mergeByKey(
@@ -357,13 +375,15 @@ export async function mergeRemoteSnapshotIntoLocal(
   await importSettingsSnapshot(
     {
       preferences: snapshot.preferences,
+      deletedApiProfileIds,
       narrativeStylePresets: snapshot.narrativeStylePresets,
     },
     "merge"
   );
   await saveApiProfiles(
-    mergeSettingsProfiles(localProfiles, snapshot.apiProfiles)
+    mergeSettingsProfiles(localProfiles, snapshot.apiProfiles, deletedApiProfileIds)
   );
+  saveDeletedApiProfileIds(deletedApiProfileIds);
   await importAppData(mergedAppData, "overwrite");
 
   return buildCloudSyncSnapshot();

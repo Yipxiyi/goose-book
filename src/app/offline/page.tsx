@@ -9,7 +9,7 @@ export default function OfflinePage() {
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-2xl flex-col justify-center px-6 py-16">
-      <div className="rounded-[28px] border border-gray-200 bg-white p-8 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+      <div className="gb-surface p-8">
         <Image
           src="/brand/logo.png"
           alt="Goose Book"
@@ -28,13 +28,13 @@ export default function OfflinePage() {
         <div className="mt-6 flex flex-wrap gap-3">
           <a
             href="/"
-            className="rounded-xl bg-goose-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-goose-600"
+            className="gb-button-primary"
           >
             {lang === "zh" ? "返回首页" : "Back home"}
           </a>
           <a
             href="/settings?tab=journey"
-            className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+            className="gb-button-secondary"
           >
             {lang === "zh" ? "打开旅程" : "Open Journey"}
           </a>

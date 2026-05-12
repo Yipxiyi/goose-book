@@ -23,7 +23,7 @@ export function PublicReaderActions({
           shareUrl
         )}&text=${encodeURIComponent(title)}`}
         onClick={() => recordPublicEngagement(shareId, "share", eventToken)}
-        className="inline-flex items-center gap-2 rounded-full bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28]"
+        className="gb-button-primary rounded-full"
       >
         <ShareNetwork size={17} weight="bold" />
         Share
@@ -33,7 +33,7 @@ export function PublicReaderActions({
           title
         )}&body=${encodeURIComponent(shareUrl)}`}
         onClick={() => recordPublicEngagement(shareId, "save", eventToken)}
-        className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-black text-[#2F2B28]"
+        className="gb-button-secondary rounded-full"
       >
         <BookmarkSimple size={17} weight="bold" />
         Save Link

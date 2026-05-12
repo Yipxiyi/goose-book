@@ -70,7 +70,7 @@ export function DailyDrift({
         type="button"
         onClick={() => onOpen(activeTopic)}
         disabled={isRefreshing}
-        className="fade-in mb-4 block w-full rounded-[1.35rem] border border-[#E8DED8] bg-gradient-to-br from-white via-[#FFF7DC] to-[#F8D98E] p-6 text-left shadow-[0_18px_38px_rgba(47,43,40,0.08)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_46px_rgba(47,43,40,0.12)] disabled:cursor-wait disabled:opacity-70 dark:border-goose-800/30 dark:from-goose-900/20 dark:to-gray-800"
+        className="daily-drift-feature-card fade-in mb-4 block w-full rounded-[1.35rem] border border-[#E1D4CA] p-6 text-left shadow-[0_18px_38px_rgba(47,43,40,0.08)] transition-all hover:-translate-y-0.5 hover:shadow-[0_24px_46px_rgba(47,43,40,0.12)] disabled:cursor-wait disabled:opacity-70 dark:border-goose-800/30"
       >
         <div className="text-2xl font-black text-[#2F2B28] dark:text-gray-100">
           {activeTopic.topic}
