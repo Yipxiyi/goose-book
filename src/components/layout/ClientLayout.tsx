@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { memo, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,20 +12,35 @@ import { useStoryStore } from "@/lib/stores/storyStore";
 
 export function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { isLoaded, loadPreferences, preferences, refreshStorageMode, setTheme, t } =
-    usePreferencesStore();
-  const {
-    loadDailyCuriosities,
-    loadDailyDriftState,
-    loadFavorites,
-    loadHistory,
-    loadJournal,
-    loadKnowledgeGraphs,
-    loadLearningPaths,
-    loadShelves,
-    loadStories,
-    loadTopicSubmissions,
-  } = useStoryStore();
+  const isLoaded = usePreferencesStore((state) => state.isLoaded);
+  const uiLanguage = usePreferencesStore(
+    (state) => state.preferences.uiLanguage
+  );
+  const theme = usePreferencesStore((state) => state.preferences.theme);
+  const loadPreferences = usePreferencesStore((state) => state.loadPreferences);
+  const refreshStorageMode = usePreferencesStore(
+    (state) => state.refreshStorageMode
+  );
+  const setTheme = usePreferencesStore((state) => state.setTheme);
+  const t = usePreferencesStore((state) => state.t);
+  const loadDailyCuriosities = useStoryStore(
+    (state) => state.loadDailyCuriosities
+  );
+  const loadDailyDriftState = useStoryStore(
+    (state) => state.loadDailyDriftState
+  );
+  const loadFavorites = useStoryStore((state) => state.loadFavorites);
+  const loadHistory = useStoryStore((state) => state.loadHistory);
+  const loadJournal = useStoryStore((state) => state.loadJournal);
+  const loadKnowledgeGraphs = useStoryStore(
+    (state) => state.loadKnowledgeGraphs
+  );
+  const loadLearningPaths = useStoryStore((state) => state.loadLearningPaths);
+  const loadShelves = useStoryStore((state) => state.loadShelves);
+  const loadStories = useStoryStore((state) => state.loadStories);
+  const loadTopicSubmissions = useStoryStore(
+    (state) => state.loadTopicSubmissions
+  );
 
   useEffect(() => {
     loadPreferences();
@@ -66,15 +81,15 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   // Update html lang attribute when language changes
   useEffect(() => {
     if (isLoaded) {
-      document.documentElement.lang = preferences.uiLanguage;
+      document.documentElement.lang = uiLanguage;
       document.title = t("app.title");
     }
-  }, [isLoaded, preferences.uiLanguage, t]);
+  }, [isLoaded, uiLanguage, t]);
 
   useEffect(() => {
     if (
       typeof window === "undefined" ||
-      preferences.theme !== "system"
+      theme !== "system"
     ) {
       return;
     }
@@ -84,7 +99,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
     mediaQuery.addEventListener("change", handleChange);
 
     return () => mediaQuery.removeEventListener("change", handleChange);
-  }, [preferences.theme, setTheme]);
+  }, [theme, setTheme]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
@@ -140,8 +155,10 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
-function GlobalFooter() {
-  const { preferences } = usePreferencesStore();
+const GlobalFooter = memo(function GlobalFooter() {
+  const uiLanguage = usePreferencesStore(
+    (state) => state.preferences.uiLanguage
+  );
   const year = new Date().getFullYear();
 
   return (
@@ -157,10 +174,10 @@ function GlobalFooter() {
           />
           <div>
             <div className="font-black text-[#2F2B28] dark:text-gray-100">
-              {preferences.uiLanguage === "zh" ? "故思书" : "Goose Book"}
+              {uiLanguage === "zh" ? "故思书" : "Goose Book"}
             </div>
             <div className="mt-1">
-              {preferences.uiLanguage === "zh"
+              {uiLanguage === "zh"
                 ? "把好奇心变成故事"
                 : "Turn curiosity into stories"}
             </div>
@@ -171,12 +188,12 @@ function GlobalFooter() {
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:justify-end sm:gap-3">
           {[
-            ["/explore", preferences.uiLanguage === "zh" ? "探索" : "Explore"],
-            ["/library", preferences.uiLanguage === "zh" ? "书架" : "Shelves"],
-            ["/settings?tab=journey", preferences.uiLanguage === "zh" ? "旅程" : "Journey"],
-            ["/profile", preferences.uiLanguage === "zh" ? "个人中心" : "Profile"],
-            ["/privacy", preferences.uiLanguage === "zh" ? "隐私政策" : "Privacy"],
-            ["/terms", preferences.uiLanguage === "zh" ? "用户协议" : "Terms"],
+            ["/explore", uiLanguage === "zh" ? "探索" : "Explore"],
+            ["/library", uiLanguage === "zh" ? "书架" : "Shelves"],
+            ["/settings?tab=journey", uiLanguage === "zh" ? "旅程" : "Journey"],
+            ["/profile", uiLanguage === "zh" ? "个人中心" : "Profile"],
+            ["/privacy", uiLanguage === "zh" ? "隐私政策" : "Privacy"],
+            ["/terms", uiLanguage === "zh" ? "用户协议" : "Terms"],
           ].map(([href, label]) => (
             <Link
               key={href}
@@ -190,4 +207,4 @@ function GlobalFooter() {
       </div>
     </footer>
   );
-}
+});

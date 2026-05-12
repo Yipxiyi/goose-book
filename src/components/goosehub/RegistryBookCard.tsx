@@ -4,10 +4,15 @@ import type { GooseHubEntryStats, GooseHubRegistryEntry } from "@/types";
 
 interface RegistryBookCardProps {
   entry: GooseHubRegistryEntry;
+  lang?: "zh" | "en";
   stats?: GooseHubEntryStats;
 }
 
-export function RegistryBookCard({ entry, stats }: RegistryBookCardProps) {
+export function RegistryBookCard({
+  entry,
+  lang = "en",
+  stats,
+}: RegistryBookCardProps) {
   const readingMinutes = Math.max(1, Math.round(entry.readingTime / 60));
   const completionRate =
     stats && stats.reads > 0
@@ -45,11 +50,15 @@ export function RegistryBookCard({ entry, stats }: RegistryBookCardProps) {
         <div className="mt-5 flex flex-wrap gap-3 font-sans text-xs font-bold text-[#7D746D] dark:text-gray-400">
           <span className="inline-flex items-center gap-1">
             <Clock size={15} weight="bold" />
-            {readingMinutes} min
+            {readingMinutes} {lang === "zh" ? "分钟" : "min"}
           </span>
           <span>{entry.language}</span>
           <span>{entry.version}</span>
-          {stats && stats.reads > 0 && <span>{completionRate}% complete</span>}
+          {stats && stats.reads > 0 && (
+            <span>
+              {completionRate}% {lang === "zh" ? "读完" : "complete"}
+            </span>
+          )}
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-3 pt-6">
@@ -64,7 +73,7 @@ export function RegistryBookCard({ entry, stats }: RegistryBookCardProps) {
             className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00] hover:text-white"
           >
             <BookOpen size={17} weight="bold" />
-            Read
+            {lang === "zh" ? "阅读" : "Read"}
           </Link>
         </div>
       </div>

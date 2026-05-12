@@ -25,6 +25,41 @@
 
 ---
 
+### 2026-05-12 - v0.16.4 GooseHub Localization And Navigation Performance
+
+#### Summary
+
+修复书集页仍显示英文的问题：GooseHub 页面改为服务端读取公开书集数据、客户端按用户 UI 语言渲染文案，搜索框、空状态、统计标签、阅读按钮和页面主文案都支持中文/英文切换。同时优化导航切换的性能路径：布局层、导航和页脚改为 Zustand 精准字段订阅，避免故事、同步或偏好大对象变化导致顶层布局不必要重渲染；导航链接在 hover/focus 时主动预取目标页面，降低点击后的等待感。
+
+#### Changed Files
+
+- `src/app/goosehub/page.tsx` — 保留服务端数据读取，只负责组装数据
+- `src/components/goosehub/GooseHubDashboard.tsx` — 新增客户端书集页面渲染，按 UI 语言切换文案
+- `src/components/goosehub/RegistryBookCard.tsx` / `RegistrySearch.tsx` — 补齐中英文标签
+- `src/components/layout/ClientLayout.tsx` — 改为按字段订阅 store，减少顶层重渲染
+- `src/components/layout/Navigation.tsx` — 改为按字段订阅并为导航链接显式 prefetch
+- `tests/e2e/main-flow.spec.ts` — 增加书集页中文标题回归断言
+- `package.json` / `package-lock.json` — 版本升级到 `0.16.4`
+
+#### Key Decisions
+
+- 不把 GooseHub 的服务端数据读取搬到客户端，避免泄露或重复实现 server store；只把展示层拆成客户端组件来读取用户语言。
+- 性能优化优先处理确定的重渲染源，不引入新依赖或复杂路由动画系统。
+
+#### Verification
+
+- `npm run lint`
+- `npx tsc --noEmit`
+- `npm run build`
+- `npm run test`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+
+#### Remaining Work
+
+- 完成 Code Review 后提交、推送并确认 Cloudflare Pages 生产部署。
+
 ### 2026-05-12 - v0.16.3 Design Taste Polish
 
 #### Summary

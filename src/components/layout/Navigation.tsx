@@ -1,8 +1,9 @@
 "use client";
 
+import { memo } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   CloudCheck,
   GearSix,
@@ -22,15 +23,28 @@ const navItems = [
   { href: "/settings", labelKey: "nav.settings", icon: GearSix },
 ];
 
-export function Navigation() {
+export const Navigation = memo(function Navigation() {
   const pathname = usePathname();
-  const { preferences, t } = usePreferencesStore();
-  const { isScheduled, isSyncing, phase } = useCloudSyncStore();
-  const isCloudSync = preferences.syncMode === "cloud";
+  const router = useRouter();
+  const uiLanguage = usePreferencesStore(
+    (state) => state.preferences.uiLanguage
+  );
+  const syncMode = usePreferencesStore((state) => state.preferences.syncMode);
+  const avatarDataUrl = usePreferencesStore(
+    (state) => state.preferences.profile.avatarDataUrl
+  );
+  const displayName = usePreferencesStore(
+    (state) => state.preferences.profile.displayName
+  );
+  const t = usePreferencesStore((state) => state.t);
+  const isScheduled = useCloudSyncStore((state) => state.isScheduled);
+  const isSyncing = useCloudSyncStore((state) => state.isSyncing);
+  const phase = useCloudSyncStore((state) => state.phase);
+  const isCloudSync = syncMode === "cloud";
   const isSyncActive = isCloudSync && isSyncing;
   const isSyncQueued = isCloudSync && isScheduled && !isSyncing;
   const syncLabel =
-    preferences.uiLanguage === "zh"
+    uiLanguage === "zh"
       ? isSyncActive
         ? "同步中"
         : isSyncQueued
@@ -59,7 +73,7 @@ export function Navigation() {
             className="rounded-xl"
           />
           <span className="whitespace-nowrap font-sans text-lg font-black leading-none text-[#2F2B28] dark:text-gray-100">
-            {preferences.uiLanguage === "zh" ? "故思书" : "Goose Book"}
+            {uiLanguage === "zh" ? "故思书" : "Goose Book"}
           </span>
         </Link>
 
@@ -82,6 +96,8 @@ export function Navigation() {
               <Link
                 key={item.href}
                 href={item.href}
+                onFocus={() => router.prefetch(item.href)}
+                onPointerEnter={() => router.prefetch(item.href)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-sans font-bold transition-colors ${
                   isActive
                     ? "bg-white text-[#E89B00] shadow-[0_8px_22px_rgba(47,43,40,0.08)] dark:bg-gray-900 dark:text-goose-300"
@@ -96,6 +112,8 @@ export function Navigation() {
 
           <Link
             href="/profile"
+            onFocus={() => router.prefetch("/profile")}
+            onPointerEnter={() => router.prefetch("/profile")}
             className={`ml-1 inline-flex min-h-10 w-10 items-center justify-center rounded-full border bg-white/90 p-1 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 sm:w-auto sm:justify-start sm:gap-2 sm:pr-3 ${
               isSyncActive
                 ? "border-[#FBB929] ring-2 ring-[#FBB929]/25"
@@ -106,7 +124,7 @@ export function Navigation() {
                 : "border-[#E8DED8] dark:border-gray-700"
             }`}
             title={
-              preferences.uiLanguage === "zh"
+              uiLanguage === "zh"
                 ? isSyncActive
                   ? "正在同步云端数据"
                   : isSyncQueued
@@ -119,7 +137,7 @@ export function Navigation() {
                 : "Open personal center"
             }
             aria-label={
-              preferences.uiLanguage === "zh"
+              uiLanguage === "zh"
                 ? isSyncActive
                   ? "正在同步云端数据"
                   : isSyncQueued
@@ -135,17 +153,17 @@ export function Navigation() {
             <span
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cover bg-center text-xs font-black text-[#E89B00]"
               style={
-                preferences.profile.avatarDataUrl
+                avatarDataUrl
                   ? {
-                      backgroundImage: `url(${preferences.profile.avatarDataUrl})`,
+                      backgroundImage: `url(${avatarDataUrl})`,
                     }
                   : undefined
               }
               aria-hidden="true"
             >
-              {!preferences.profile.avatarDataUrl &&
-                (preferences.profile.displayName.trim() ||
-                  (preferences.uiLanguage === "zh" ? "本" : "L"))
+              {!avatarDataUrl &&
+                (displayName.trim() ||
+                  (uiLanguage === "zh" ? "本" : "L"))
                   .slice(0, 1)
                   .toUpperCase()}
             </span>
@@ -162,4 +180,4 @@ export function Navigation() {
       </div>
     </nav>
   );
-}
+});

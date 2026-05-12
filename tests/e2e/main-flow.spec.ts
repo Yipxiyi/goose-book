@@ -148,6 +148,9 @@ test("configures an API profile, generates a story, shares it, opens the public 
   ).toBeVisible();
   await page.goto("/goosehub");
   await expect(
+    page.getByRole("heading", { name: "公开版本的温暖书架。" })
+  ).toBeVisible();
+  await expect(
     page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()
   ).toBeVisible();
   await page.goto(readerUrl);
