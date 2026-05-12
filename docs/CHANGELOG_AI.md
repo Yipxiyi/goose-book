@@ -25,6 +25,44 @@
 
 ---
 
+### 2026-05-13 - v0.16.6 Illustration Release
+
+#### Summary
+
+发布小版本 `0.16.6`，接入用户提供的 GooseHub Hero 与 404 插图，新增全局 404 页面，并清理 README 顶部的 logo、app icon、favicon 和旧阅读插图，改用 imagegen 生成的同风格 16:9 README Hero。
+
+#### Changed Files
+
+- `package.json` / `package-lock.json` — 版本升级到 `0.16.6`
+- `README.md` — 移除 logo、app icon、favicon 与旧阅读插图，改用新 README Hero
+- `docs/Assets/Illustrations/404.png` — 新增 404 插图源资产
+- `docs/Assets/Illustrations/goose hub.png` — 新增 GooseHub Hero 源资产
+- `docs/Assets/Illustrations/readme-hero.png` — 新增 imagegen 生成的 README 16:9 插图
+- `public/brand/illustrations/goosehub-hero.png` — 新增运行时 GooseHub Hero 图
+- `public/brand/illustrations/not-found.png` — 新增运行时 404 图
+- `src/components/goosehub/GooseHubDashboard.tsx` — Hero 右侧接入 GooseHub 插图
+- `src/app/not-found.tsx` / `src/components/shared/NotFoundPanel.tsx` — 新增全局 404 视觉页
+- `src/app/share/[id]/page.tsx` / `src/app/author/[id]/page.tsx` — 缺失内容统一进入全局 404
+- `public/sw.js` — 更新缓存版本并预缓存新增运行时插图
+
+#### Key Decisions
+
+- README 视觉只使用项目插画资产，不再展示 Logo、App Icon 或 favicon。
+- GooseHub 和 404 的源图继续保留在 `docs/Assets/Illustrations/`，运行时副本放入 `public/brand/illustrations/`。
+- Release 流程通过 `v0.16.6` tag 触发，不把 Release 与 `main` 部署混为一条流程。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+- 浏览器烟测：`/goosehub` Hero 图片、全局 404 图片、缺失 author 进入统一 404
+- 待执行：push `v0.16.6` tag 后检查 GitHub Release workflow
+
+---
+
 ### 2026-05-12 - GitHub Actions And Main Protection Bootstrap
 
 #### Summary

@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="public/brand/logo.png" alt="Goose Book logo" width="132" />
-</p>
-
 <h1 align="center">Goose Book</h1>
 
 <p align="center">
@@ -14,12 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="public/brand/illustrations/reading-pose.png" alt="Goose Book reading illustration" width="720" />
-</p>
-
-<p align="center">
-  <img src="public/brand/app-icon.png" alt="Goose Book app icon" width="96" />
-  <img src="public/brand/favicon.png" alt="Goose Book favicon" width="96" />
+  <img src="docs/Assets/Illustrations/readme-hero.png" alt="Goose Book warm reading and writing room illustration" width="960" />
 </p>
 
 ---

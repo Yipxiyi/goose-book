@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { PublicReaderShell } from "@/components/share/PublicReaderShell";
 import { APP_SITE_URL } from "@/constants/appRuntime";
 import {
@@ -59,21 +60,7 @@ export default async function SharedStoryPage(
   const record = await getSharedStoryRecord(id);
 
   if (!isReadableSharedStoryRecord(record)) {
-    return (
-      <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col justify-center px-4 py-16">
-        <div className="rounded-2xl border border-[#E8DED8] bg-white p-8">
-          <div className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
-            Goose Book
-          </div>
-          <h1 className="mt-3 font-serif text-4xl font-bold text-[#2F2B28]">
-            Share unavailable
-          </h1>
-          <p className="mt-4 font-sans text-sm leading-6 text-[#7D746D]">
-            This public reading link has been revoked or no longer exists.
-          </p>
-        </div>
-      </main>
-    );
+    notFound();
   }
 
   const eventToken =

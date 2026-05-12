@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { RegistryBookCard } from "@/components/goosehub/RegistryBookCard";
 import { listRegistryEntries } from "@/lib/server/registryStore";
 
@@ -14,27 +15,7 @@ export default async function AuthorPage(props: {
   const author = entries[0]?.author;
 
   if (!author) {
-    return (
-      <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col justify-center px-4 py-16">
-        <section className="rounded-[1.75rem] border border-[#E8DED8] bg-white p-8">
-          <div className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
-            GooseHub
-          </div>
-          <h1 className="mt-3 font-serif text-4xl font-bold text-[#2F2B28]">
-            Author not found
-          </h1>
-          <p className="mt-4 font-sans text-sm leading-6 text-[#7D746D]">
-            This author has no public registry entries.
-          </p>
-          <Link
-            href="/goosehub"
-            className="mt-6 inline-flex rounded-full bg-[#FBB929] px-5 py-3 font-sans text-sm font-black text-[#2F2B28]"
-          >
-            Open GooseHub
-          </Link>
-        </section>
-      </main>
-    );
+    notFound();
   }
 
   return (

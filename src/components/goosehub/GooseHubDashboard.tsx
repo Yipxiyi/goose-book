@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { RegistryBookCard } from "@/components/goosehub/RegistryBookCard";
 import { RegistrySearch } from "@/components/goosehub/RegistrySearch";
@@ -95,18 +96,32 @@ export function GooseHubDashboard({
             </p>
           </div>
           <div className="hidden justify-end lg:flex">
-            <div className="max-w-xs text-right">
-              <p className="font-sans text-6xl font-black leading-none text-[#FBB929]">
-                {entries.length}
-              </p>
-              <p className="mt-2 font-sans text-sm font-black text-[#7D746D] dark:text-gray-300">
-                {lang === "zh" ? "本公开图书" : "public editions"}
-              </p>
-              <p className="mt-4 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-400">
-                {lang === "zh"
-                  ? "这里展示的书籍都来自网络公开分享；私密草稿、API Key 和 Workspace 笔记不会进入书集。"
-                  : "Indexes public metadata only; private drafts, API keys, and workspace notes stay out of GooseHub."}
-              </p>
+            <div className="w-full max-w-md">
+              <Image
+                src="/brand/illustrations/goosehub-hero.png"
+                alt={
+                  lang === "zh"
+                    ? "GooseHub 公开书架插图"
+                    : "GooseHub public bookshelf illustration"
+                }
+                width={1536}
+                height={1024}
+                priority
+                className="h-auto w-full select-none object-contain drop-shadow-[0_24px_34px_rgba(47,43,40,0.14)]"
+              />
+              <div className="mt-3 text-right">
+                <p className="font-sans text-5xl font-black leading-none text-[#FBB929]">
+                  {entries.length}
+                </p>
+                <p className="mt-2 font-sans text-sm font-black text-[#7D746D] dark:text-gray-300">
+                  {lang === "zh" ? "本公开图书" : "public editions"}
+                </p>
+                <p className="mt-4 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-400">
+                  {lang === "zh"
+                    ? "这里展示的书籍都来自网络公开分享；私密草稿、API Key 和 Workspace 笔记不会进入书集。"
+                    : "Indexes public metadata only; private drafts, API keys, and workspace notes stay out of GooseHub."}
+                </p>
+              </div>
             </div>
           </div>
         </div>
