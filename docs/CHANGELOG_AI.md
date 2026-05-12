@@ -25,6 +25,24 @@
 
 ---
 
+### 2026-05-12 - Apache 2.0 License
+
+#### Summary
+
+新增 Apache License 2.0 标准许可证文件，并将 README 中英文开源说明从 TBD 更新为 Apache-2.0。
+
+#### Changed Files
+
+- `LICENSE` — 新增 Apache License 2.0 全文
+- `README.md` — 更新开源说明并补充 License / 许可证章节
+
+#### Verification
+
+- `git diff --check -- LICENSE README.md docs/CHANGELOG_AI.md`
+- Manual license-source check against Apache Software Foundation canonical license text
+
+---
+
 ### 2026-05-12 - README Visual Assets Section Removal
 
 #### Summary

@@ -32,7 +32,7 @@ Goose Book is an open-source, AI-native reading and publishing web app. It turns
 
 The product direction is simple: Goose Book should feel like a warm digital bookshelf and writing room, not a chat window. Users bring their own model key, keep their stories locally by default, and can optionally sync or publish when they choose.
 
-> Open-source note: this repository is presented as an open-source project. The final license file is currently TBD and should be added before a formal public release.
+> Open-source note: Goose Book is released under the Apache License 2.0.
 
 ### Why It Exists
 
@@ -167,6 +167,10 @@ Contributions should follow the project documents before code changes:
 
 Keep changes small, readable, and aligned with the existing product direction. Do not introduce new dependencies or parallel asset systems without a clear reason.
 
+### License
+
+Goose Book is licensed under the [Apache License 2.0](LICENSE).
+
 ---
 
 <a id="zh"></a>
@@ -177,7 +181,7 @@ Goose Book（故思书）是一个开源的 AI-native 阅读与出版 Web 应用
 
 它的方向不是“聊天窗口”，而是一个温暖的数字书架和写作房间。用户自带模型 API Key，故事默认保存在本地，也可以在需要时选择同步、分享或发布。
 
-> 开源说明：本仓库按开源项目介绍与组织。正式公开发布前仍需补充明确的 `LICENSE` 文件，目前许可证为 TBD。
+> 开源说明：Goose Book 使用 Apache License 2.0 发布。
 
 ### 项目目标
 
@@ -311,3 +315,7 @@ Goose Book 使用 BYOK 模式。启动应用后，在 Settings 中添加模型�
 - `docs/BRAND.md`
 
 贡献应保持小而清晰，遵守现有产品方向。不要无理由引入新依赖，也不要在 `docs/Assets/` 之外创建平行资产系统。
+
+### 许可证
+
+Goose Book 使用 [Apache License 2.0](LICENSE)。
