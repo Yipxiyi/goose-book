@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 
 export default function OfflinePage() {
@@ -26,18 +27,18 @@ export default function OfflinePage() {
             : "Goose Book can still open stories, journey data, and local settings you have already cached, but new generation, link imports, and cloud sync resume after the network returns."}
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <a
+          <Link
             href="/"
             className="gb-button-primary"
           >
             {lang === "zh" ? "返回首页" : "Back home"}
-          </a>
-          <a
+          </Link>
+          <Link
             href="/settings?tab=journey"
             className="gb-button-secondary"
           >
             {lang === "zh" ? "打开旅程" : "Open Journey"}
-          </a>
+          </Link>
         </div>
       </div>
     </div>
