@@ -35,6 +35,7 @@ export interface WorkspaceSkillRunResult {
   project: BookProject;
   skillId: WorkspaceSkillId;
   baseUpdatedAt: string;
+  baseChapterUpdatedAt?: string;
   affectedChapterId?: string;
   output: string;
   message: string;
@@ -164,6 +165,7 @@ export async function executeWorkspaceSkill({
     project: touchBookProject(syncOutlineWithChapters(nextProject)),
     skillId,
     baseUpdatedAt: project.updatedAt,
+    baseChapterUpdatedAt: activeChapter?.updatedAt,
     affectedChapterId: activeChapter?.id,
     output: content,
     message:
@@ -196,10 +198,9 @@ export function mergeWorkspaceSkillResult(
     const latestChapter = latestProject.chapters.find(
       (chapter) => chapter.id === result.affectedChapterId
     );
-    if (
-      latestChapter?.updatedAt &&
-      latestChapter.updatedAt > result.baseUpdatedAt
-    ) {
+    const baseChapterUpdatedAt =
+      result.baseChapterUpdatedAt ?? result.baseUpdatedAt;
+    if (latestChapter?.updatedAt && latestChapter.updatedAt > baseChapterUpdatedAt) {
       return appendSkillNote(
         latestProject,
         skill,

@@ -129,6 +129,11 @@ describe("workspace skills", () => {
 
   it("merges a returned skill patch without dropping newer local edits", async () => {
     const project = createBookProjectFromStory(makeStory());
+    project.updatedAt = "2026-05-11T10:00:00.000Z";
+    project.chapters[0] = {
+      ...project.chapters[0]!,
+      updatedAt: "2026-05-11T10:00:00.005Z",
+    };
     const result = await executeWorkspaceSkill({
       project,
       skillId: "humanize-prose",

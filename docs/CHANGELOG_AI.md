@@ -43,6 +43,7 @@
 - `tests/unit/requestGuards.test.ts` / `tests/unit/urlSafety.test.ts` — 覆盖新增请求体限制和私网 URL 校验
 - `public/sw.js` — 更新 PWA cache namespace 到 `0.16.7`，确保已安装用户拿到新版离线缓存
 - `cloudflare/pages/_routes.json` — 让 Cloudflare Pages 直接服务 `/sw.js`，避免被 Next server 接管为 404
+- `src/lib/services/workspaceSkills.ts` — 合并技能结果时按章节基准时间判断冲突，避免 CI 上毫秒级时间差导致误判
 - `.npmrc` — 移除仓库级 npm 镜像锁定，避免公开仓库默认 audit 失效
 
 #### Key Decisions
