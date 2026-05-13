@@ -58,6 +58,7 @@ type ProjectUpdater = (project: BookProject) => BookProject;
 export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
   const initialProject = normalizeBookProject(project);
   const llmConfig = usePreferencesStore((state) => state.llmConfig);
+  const profile = usePreferencesStore((state) => state.preferences.profile);
   const [draftProject, setDraftProject] = useState(initialProject);
   const [publishOpen, setPublishOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
@@ -601,7 +602,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
       <PublishDialog
         authorDefaults={{
           id: "workspace-author",
-          displayName: "Goose Book Author",
+          displayName: profile.displayName.trim() || "Goose Book Author",
+          avatarDataUrl: profile.avatarDataUrl,
           bio: "",
           themes: [],
         }}

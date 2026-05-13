@@ -1,4 +1,8 @@
-import type { BookChapterDraft, BookChapterDraftStatus } from "@/types";
+import type {
+  BookChapterDraft,
+  BookChapterDraftStatus,
+  WritingPipelineStage,
+} from "@/types";
 
 interface WritingCanvasProps {
   chapter: BookChapterDraft | null;
@@ -7,6 +11,13 @@ interface WritingCanvasProps {
   onChange: (chapter: BookChapterDraft) => void;
   onGenerate?: () => void;
 }
+
+const STATUS_TO_STAGE: Record<BookChapterDraftStatus, WritingPipelineStage> = {
+  outline: "chapter-outline",
+  draft: "draft-writing",
+  revising: "rewrite-pass",
+  complete: "continuity-pass",
+};
 
 export function WritingCanvas({
   chapter,
@@ -70,14 +81,16 @@ export function WritingCanvas({
             </span>
             <select
               value={chapter.status}
-              onChange={(event) =>
+              onChange={(event) => {
+                const status = event.target.value as BookChapterDraftStatus;
                 onChange({
                   ...chapter,
-                  status: event.target.value as BookChapterDraftStatus,
+                  status,
+                  stage: STATUS_TO_STAGE[status],
                   updatedAt: new Date().toISOString(),
-                })
-              }
-              className="rounded-full border border-[#FBB929]/50 bg-[#FFF5D6] px-3 py-2 pr-8 font-sans text-xs font-black uppercase tracking-[0.08em] text-[#8A5B00] outline-none"
+                });
+              }}
+              className="gb-select rounded-full border-[#FBB929]/50 bg-[#FFF5D6] py-2 pl-3 pr-10 text-xs uppercase tracking-[0.08em] text-[#8A5B00]"
             >
               <option value="outline">{lang === "zh" ? "大纲" : "Outline"}</option>
               <option value="draft">{lang === "zh" ? "草稿" : "Draft"}</option>

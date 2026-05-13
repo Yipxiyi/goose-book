@@ -74,9 +74,10 @@ export function CloudSyncPanel() {
     HOSTED_SYNC_CONFIG.projectUrl.trim() &&
       HOSTED_SYNC_CONFIG.publishableKey.trim()
   );
+  const isCloudSyncSelected = preferences.syncMode === "cloud";
   const canRunCloudSync =
     hasSyncConfig &&
-    preferences.syncMode === "cloud" &&
+    isCloudSyncSelected &&
     syncRuntime.status === "authenticated";
   const isAuthenticated = syncRuntime.status === "authenticated";
   const hasSignedInUser = isAuthenticated || Boolean(syncRuntime.userEmail);
@@ -725,7 +726,7 @@ export function CloudSyncPanel() {
             </button>
           </div>
 
-          {!hasSyncConfig && (
+          {isCloudSyncSelected && !hasSyncConfig && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 font-sans text-sm leading-6 text-amber-800 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
               <div className="font-black">
                 {preferences.uiLanguage === "zh"
@@ -740,6 +741,7 @@ export function CloudSyncPanel() {
             </div>
           )}
 
+          {isCloudSyncSelected && (
           <div className="grid gap-3 sm:grid-cols-2">
             <InfoCard
               label={preferences.uiLanguage === "zh" ? "当前用户" : "Current user"}
@@ -758,8 +760,9 @@ export function CloudSyncPanel() {
               }
             />
           </div>
+          )}
 
-          {hasSyncConfig && !hasSignedInUser && (
+          {isCloudSyncSelected && hasSyncConfig && !hasSignedInUser && (
             <div className="rounded-[20px] border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-800">
               <label
                 htmlFor="sync-email"
@@ -817,6 +820,7 @@ export function CloudSyncPanel() {
             </div>
           )}
 
+          {isCloudSyncSelected && (
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
@@ -834,7 +838,9 @@ export function CloudSyncPanel() {
               {preferences.uiLanguage === "zh" ? "重置登录态" : "Reset session"}
             </button>
           </div>
+          )}
 
+          {isCloudSyncSelected && (
           <div className="grid gap-3 sm:grid-cols-2">
             <button
               type="button"
@@ -855,8 +861,9 @@ export function CloudSyncPanel() {
                 : "Replace cloud with this device"}
             </button>
           </div>
+          )}
 
-          {syncRuntime.lastError && (
+          {isCloudSyncSelected && syncRuntime.lastError && (
             <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-sans text-red-700 dark:border-red-800/30 dark:bg-red-900/20 dark:text-red-300">
               {syncRuntime.lastError}
             </div>

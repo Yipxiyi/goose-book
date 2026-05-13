@@ -25,6 +25,38 @@
 
 ---
 
+### 2026-05-13 - Review Comment UI and Publishing Polish
+
+#### Summary
+
+按 Codex diff comments 收敛 Workspace、GooseHub、公开分享页、Settings 和 Profile 的产品细节：让章节状态驱动写作阶段进度，统一下拉框 padding，重组 Writer Memory，修复发布弹框打开位置，并把公开分享页拆成“落地页 + 阅读页”。
+
+#### Changed Files
+
+- `src/components/workspace/WritingCanvas.tsx` / `AgentControlPanel.tsx` / `WorkspaceShell.tsx` — 章节状态同步 pipeline stage，Writer Memory 专注作者记忆，发布作者默认读取用户昵称。
+- `src/components/publishing/PublishDialog.tsx` / `src/app/globals.css` — 发布弹框打开时聚焦容器并统一 `gb-select` 下拉框样式。
+- `src/components/goosehub/GooseHubDashboard.tsx` / `RegistryBookCard.tsx` / `RegistrySearch.tsx` / `src/lib/services/goosehubRegistry.ts` — GooseHub hero 插图位置、社区分享话术、精选书架汉化和真实封面展示。
+- `src/components/share/PublicReaderShell.tsx` / `PublicReaderActions.tsx` / `AuthorCard.tsx` / `src/app/share/[id]/read/page.tsx` — 公开页移除正文展示，新增阅读入口、保存到我的所有图书弹框、中文标题与真实封面。
+- `src/lib/services/publishing.ts` / `tests/unit/publishing.test.ts` — 公开摘要改为元信息摘要，不再直接使用正文内容。
+- `src/app/settings/page.tsx` / `src/components/sync/CloudSyncPanel.tsx` / `src/components/reader/ReaderToolbar.tsx` / `src/app/explore/page.tsx` — 合并深度探索说明，云同步详情仅在选择云同步后显示，并补齐下拉框样式一致性。
+
+#### Key Decisions
+
+- `/share/[id]` 作为公开详情页，只展示摘要和目录；正文保留在 `/share/[id]/read`。
+- 保存公开图书先进入“我的所有图书”，书架选择作为附加动作，不改变现有书架模型。
+- 公开摘要优先使用 subtitle / keyTakeaway / topic fallback，避免把正文或 markdown 原文塞进摘要。
+
+#### Verification
+
+- Browser: GooseHub hero copy / curated shelves, Share landing + read route, save modal, Workspace stage / Writer Memory / publish dialog, Settings deep exploration, Profile cloud-sync toggle.
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+
+#### Remaining Work
+
+- 无已知遗留项。
+
 ### 2026-05-13 - v0.17.2 Settings / Journey Visual Convergence
 
 #### Summary

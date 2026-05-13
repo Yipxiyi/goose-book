@@ -86,7 +86,7 @@ export function RegistrySearch({
             <select
               name="genre"
               defaultValue={selectedGenre}
-              className="mt-2 min-h-11 w-full rounded-2xl border border-transparent bg-[#F6F1EE] px-3 font-sans text-sm font-bold normal-case tracking-normal text-[#2F2B28] outline-none focus:border-[#FBB929] dark:bg-gray-800 dark:text-gray-100"
+              className="gb-select mt-2 min-h-11 w-full border-transparent bg-[#F6F1EE] py-2.5 pl-3 pr-10 normal-case tracking-normal dark:bg-gray-800"
             >
               <option value="">{lang === "zh" ? "全部文体" : "All genres"}</option>
               {genres.slice(0, 10).map((genre) => (
@@ -101,7 +101,7 @@ export function RegistrySearch({
             <select
               name="tag"
               defaultValue={selectedTag}
-              className="mt-2 min-h-11 w-full rounded-2xl border border-transparent bg-[#F6F1EE] px-3 font-sans text-sm font-bold normal-case tracking-normal text-[#2F2B28] outline-none focus:border-[#FBB929] dark:bg-gray-800 dark:text-gray-100"
+              className="gb-select mt-2 min-h-11 w-full border-transparent bg-[#F6F1EE] py-2.5 pl-3 pr-10 normal-case tracking-normal dark:bg-gray-800"
             >
               <option value="">{lang === "zh" ? "全部标签" : "All tags"}</option>
               {tags.slice(0, 10).map((tag) => (
@@ -116,7 +116,7 @@ export function RegistrySearch({
             <select
               name="language"
               defaultValue={selectedLanguage}
-              className="mt-2 min-h-11 w-full rounded-2xl border border-transparent bg-[#F6F1EE] px-3 font-sans text-sm font-bold normal-case tracking-normal text-[#2F2B28] outline-none focus:border-[#FBB929] dark:bg-gray-800 dark:text-gray-100"
+              className="gb-select mt-2 min-h-11 w-full border-transparent bg-[#F6F1EE] py-2.5 pl-3 pr-10 normal-case tracking-normal dark:bg-gray-800"
             >
               <option value="">{lang === "zh" ? "全部语言" : "All languages"}</option>
               {languageOptions.map((language) => (

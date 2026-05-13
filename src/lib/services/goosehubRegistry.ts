@@ -74,6 +74,7 @@ export function buildRegistryEntryFromShare(
     title: record.title,
     subtitle: record.subtitle,
     description,
+    cover: record.cover,
     coverUrl: `/api/shares/${record.id}/og`,
     author: normalizeRegistryAuthor(record.author),
     bundleUrl: `/api/shares/${record.id}`,

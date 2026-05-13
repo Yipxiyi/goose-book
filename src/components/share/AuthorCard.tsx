@@ -2,9 +2,10 @@ import type { PublicAuthorProfile } from "@/types";
 
 interface AuthorCardProps {
   author: PublicAuthorProfile;
+  lang?: "zh" | "en";
 }
 
-export function AuthorCard({ author }: AuthorCardProps) {
+export function AuthorCard({ author, lang = "en" }: AuthorCardProps) {
   const initials = author.displayName.slice(0, 1).toUpperCase();
 
   return (
@@ -24,7 +25,7 @@ export function AuthorCard({ author }: AuthorCardProps) {
         )}
         <div className="min-w-0">
           <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
-            Author
+            {lang === "zh" ? "作者" : "Author"}
           </div>
           <h2 className="mt-1 font-sans text-xl font-black text-[#2F2B28]">
             {author.displayName}

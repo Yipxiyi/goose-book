@@ -637,6 +637,7 @@ export interface GooseHubRegistryEntry {
   title: string;
   subtitle?: string;
   description: string;
+  cover?: StoryCover;
   coverUrl: string;
   author: PublicAuthorProfile;
   bundleUrl: string;

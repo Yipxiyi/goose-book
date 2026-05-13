@@ -1657,17 +1657,10 @@ export default function SettingsPage() {
           </div>
 
           <div className="grid gap-4">
-            <div className={settingsSoftPanelClass}>
-              <div className="text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-300">
-              {preferences.uiLanguage === "zh"
-                ? "深度探索用于 Gaggle 和 V-Formation 这类长篇阅读：系统会先生成目录或分支地图，再让你按章节、按分支继续。"
-                : "Deep Exploration powers longer Gaggle and V-Formation reads. Goose Book creates an outline or branch map first, then lets you continue chapter by chapter or branch by branch."}
-              </div>
-            </div>
             <div className="rounded-xl border border-goose-200 bg-goose-50 p-4 text-sm font-sans text-goose-800 dark:border-goose-800/30 dark:bg-goose-900/20 dark:text-goose-200">
               {preferences.uiLanguage === "zh"
-                ? "使用方式：在阅读器里切换到 Gaggle 或 V-Formation，先确认结构，再点击继续下一章或进入某个分支。"
-                : "How to use it: switch to Gaggle or V-Formation in the reader, review the structure, then continue the next chapter or enter a branch."}
+                ? "深度探索用于 Gaggle 和 V-Formation 这类长篇阅读：系统会先生成目录或分支地图。使用时在阅读器里确认结构，再继续下一章或进入某个分支。"
+                : "Deep Exploration powers longer Gaggle and V-Formation reads. Goose Book creates an outline or branch map first; review the structure in the reader, then continue the next chapter or enter a branch."}
             </div>
           </div>
         </div>
@@ -2398,23 +2391,17 @@ function SelectField({
       <span className="mb-1 block text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
         {label}
       </span>
-      <span className="relative block">
-        <select
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="w-full appearance-none rounded-full border border-[#E8DED8] bg-[#FBF8F4] py-2.5 pl-4 pr-10 text-sm font-sans font-semibold text-[#2F2B28] shadow-[0_10px_24px_rgba(47,43,40,0.05)] outline-none transition-colors focus:border-[#FBB929] focus:bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus:border-goose-500"
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute right-4 top-1/2 h-2 w-2 -translate-y-2/3 rotate-45 border-b-2 border-r-2 border-[#7D746D] dark:border-gray-400"
-        />
-      </span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="gb-select w-full rounded-full bg-[#FBF8F4] py-2.5 font-semibold shadow-[0_10px_24px_rgba(47,43,40,0.05)] dark:bg-gray-900"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
     </label>
   );
 }

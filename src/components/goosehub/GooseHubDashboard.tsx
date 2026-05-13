@@ -31,6 +31,42 @@ interface GooseHubDashboardProps {
   statsByShareId: Record<string, GooseHubEntryStats>;
 }
 
+function getEditorialCopy(
+  section: GooseHubDiscovery["editorial"][number],
+  lang: "zh" | "en"
+) {
+  if (lang !== "zh") {
+    return {
+      description: section.description,
+      title: section.title,
+    };
+  }
+
+  const zhCopies: Record<string, { description: string; title: string }> = {
+    "weekly-picks": {
+      title: "精选书架预览",
+      description: "基于早期阅读信号挑出的草稿书架。",
+    },
+    "hidden-gems": {
+      title: "隐藏好书",
+      description: "阅读量不高，但完成信号更好的公开图书。",
+    },
+    experimental: {
+      title: "实验书架",
+      description: "结构和形式更特别的公开作品。",
+    },
+    literary: {
+      title: "文学感书架",
+      description: "更偏散文与叙事质感的公开作品。",
+    },
+  };
+
+  return zhCopies[section.id] ?? {
+    description: section.description,
+    title: section.title,
+  };
+}
+
 export function GooseHubDashboard({
   discovery,
   entries,
@@ -79,7 +115,7 @@ export function GooseHubDashboard({
   return (
     <main className="min-h-screen bg-[#F6F1EE] text-[#2F2B28] dark:bg-gray-950 dark:text-gray-100">
       <section className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-10 grid items-end gap-8 py-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(20rem,0.55fr)]">
+        <div className="mb-10 grid items-start gap-8 py-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(16rem,0.35fr)]">
           <div>
             <p className="font-sans text-sm font-black uppercase tracking-[0.18em] text-[#E89B00]">
               {lang === "zh" ? "GooseHub 书集" : "GooseHub Registry"}
@@ -94,9 +130,7 @@ export function GooseHubDashboard({
                 ? "在这里发现大家开源、分享和共创的书籍：有 AI 生成的知识故事，也有在 Goose Book 里打磨出来的公开作品。"
                 : "Metadata-first discovery for public books. GooseHub indexes title, author, tags, language, version, and links to the author-owned reading bundle."}
             </p>
-          </div>
-          <div className="hidden justify-end lg:flex">
-            <div className="w-full max-w-md">
+            <div className="mt-6 w-full max-w-xl">
               <Image
                 src="/brand/illustrations/goosehub-hero.png"
                 alt={
@@ -109,19 +143,21 @@ export function GooseHubDashboard({
                 priority
                 className="h-auto w-full select-none object-contain drop-shadow-[0_24px_34px_rgba(47,43,40,0.14)]"
               />
-              <div className="mt-3 text-right">
-                <p className="font-sans text-5xl font-black leading-none text-[#FBB929]">
-                  {entries.length}
-                </p>
-                <p className="mt-2 font-sans text-sm font-black text-[#7D746D] dark:text-gray-300">
-                  {lang === "zh" ? "本公开图书" : "public editions"}
-                </p>
-                <p className="mt-4 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-400">
-                  {lang === "zh"
-                    ? "这里展示的书籍都来自网络公开分享；私密草稿、API Key 和 Workspace 笔记不会进入书集。"
-                    : "Indexes public metadata only; private drafts, API keys, and workspace notes stay out of GooseHub."}
-                </p>
-              </div>
+              <p className="mt-4 max-w-lg font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-400">
+                {lang === "zh"
+                  ? "目前收录的图书均来源于 Goose Book 社区分享；每本公开图书都会保留作者署名与阅读入口。"
+                  : "Every book collected here comes from Goose Book community sharing, with author credit and a public reading entry preserved."}
+              </p>
+            </div>
+          </div>
+          <div className="rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_14px_34px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 lg:mt-10">
+            <div>
+              <p className="font-sans text-5xl font-black leading-none text-[#FBB929]">
+                {entries.length}
+              </p>
+              <p className="mt-2 font-sans text-sm font-black text-[#7D746D] dark:text-gray-300">
+                {lang === "zh" ? "本公开图书" : "public editions"}
+              </p>
             </div>
           </div>
         </div>
@@ -204,30 +240,34 @@ export function GooseHubDashboard({
               {lang === "zh" ? "精选书架预览" : "Curated Shelves Preview"}
             </p>
             <div className="mt-3 grid gap-5 lg:grid-cols-2">
-              {discovery.editorial.map((section) => (
-                <article
-                  key={section.id}
-                  className="rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_14px_34px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900"
-                >
-                  <h2 className="font-serif text-2xl font-bold">
-                    {section.title}
-                  </h2>
-                  <p className="mt-2 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
-                    {section.description}
-                  </p>
-                  <div className="mt-4 space-y-3">
-                    {section.entries.slice(0, 4).map((item) => (
-                      <Link
-                        key={item.entry.id}
-                        href={item.entry.shareUrl}
-                        className="block rounded-2xl bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-black text-[#2F2B28] hover:bg-[#FFF5D6] dark:bg-gray-800 dark:text-gray-100"
-                      >
-                        {item.entry.title}
-                      </Link>
-                    ))}
-                  </div>
-                </article>
-              ))}
+              {discovery.editorial.map((section) => {
+                const copy = getEditorialCopy(section, lang);
+
+                return (
+                  <article
+                    key={section.id}
+                    className="rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_14px_34px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900"
+                  >
+                    <h2 className="font-serif text-2xl font-bold">
+                      {copy.title}
+                    </h2>
+                    <p className="mt-2 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
+                      {copy.description}
+                    </p>
+                    <div className="mt-4 space-y-3">
+                      {section.entries.slice(0, 4).map((item) => (
+                        <Link
+                          key={item.entry.id}
+                          href={item.entry.shareUrl}
+                          className="block rounded-2xl bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-black text-[#2F2B28] hover:bg-[#FFF5D6] dark:bg-gray-800 dark:text-gray-100"
+                        >
+                          {item.entry.title}
+                        </Link>
+                      ))}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </section>
         )}

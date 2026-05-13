@@ -112,19 +112,13 @@ function ReaderSelect({
   value: string | number;
 }) {
   return (
-    <span className="relative block">
-      <select
-        aria-label={ariaLabel}
-        value={value}
-        onChange={onChange}
-        className="gb-input w-full appearance-none rounded-xl py-2 pl-4 pr-12"
-      >
-        {children}
-      </select>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute right-5 top-1/2 h-2 w-2 -translate-y-2/3 rotate-45 border-b-2 border-r-2 border-[#7D746D] dark:border-gray-400"
-      />
-    </span>
+    <select
+      aria-label={ariaLabel}
+      value={value}
+      onChange={onChange}
+      className="gb-select w-full rounded-xl py-2"
+    >
+      {children}
+    </select>
   );
 }

@@ -802,7 +802,7 @@ export default function ExplorePage() {
                 event.target.value === "auto" ? "auto" : Number(event.target.value)
               )
             }
-            className="bg-transparent font-semibold text-gray-800 outline-none dark:text-gray-100"
+            className="gb-select min-w-24 rounded-xl border-transparent bg-transparent py-1.5 pl-3 pr-9 font-semibold text-gray-800 dark:text-gray-100"
           >
             <option value="auto">
               {lang === "zh" ? "Auto 自动" : "Auto"}

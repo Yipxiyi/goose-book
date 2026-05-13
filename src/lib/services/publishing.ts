@@ -102,6 +102,43 @@ function createGovernanceHooks(): OpenPublishingGovernance {
   };
 }
 
+function stripInlineMarkdown(value: string): string {
+  return value
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/!\[[^\]]*]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)]\([^)]*\)/g, "$1")
+    .replace(/[#>*_\-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildShareSummary(
+  story: Story,
+  targetLayer: Story["layers"][number]
+): string {
+  const eggLayer = story.layers.find((layer) => layer.level === 1);
+  const summary =
+    story.subtitle?.trim() ||
+    targetLayer.keyTakeaway?.trim() ||
+    eggLayer?.keyTakeaway?.trim();
+
+  if (summary) {
+    return stripInlineMarkdown(summary).slice(0, 220);
+  }
+
+  const topic = story.topic.trim();
+  if (story.language.startsWith("zh")) {
+    return topic && topic !== story.title
+      ? `围绕「${topic}」展开的公开阅读版本。`
+      : "这是一份来自 Goose Book 的公开阅读版本。";
+  }
+
+  return topic && topic !== story.title
+    ? `A public reading edition about ${topic}.`
+    : "A public reading edition from Goose Book.";
+}
+
 export function buildPublicShareRecord(
   id: string,
   input: PublishStoryInput
@@ -109,8 +146,6 @@ export function buildPublicShareRecord(
   const targetLayer =
     input.story.layers.find((layer) => layer.level === input.sharedLayer) ??
     input.story.layers[0];
-  const eggLayer =
-    input.story.layers.find((layer) => layer.level === 1) ?? targetLayer;
   const chapters = parseChaptersFromLayer(targetLayer).map(
     (chapter): PublicShareChapter => ({
       id: chapter.id,
@@ -137,7 +172,7 @@ export function buildPublicShareRecord(
     storyId: input.story.id,
     title: input.story.title,
     subtitle: input.story.subtitle,
-    summary: eggLayer.content,
+    summary: buildShareSummary(input.story, targetLayer),
     sharedLayer: targetLayer.level,
     content: targetLayer.content,
     chapters,
