@@ -443,7 +443,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           onChange={handleChapterChange}
           onGenerate={() => void handleRunSkill("draft-chapter")}
         />
-        <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+        <div className="space-y-4 xl:sticky xl:top-24 xl:self-start">
           <WorkspacePipelineOverview
             activeStage={activeChapter?.stage}
             lang={lang}

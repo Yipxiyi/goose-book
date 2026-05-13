@@ -8,9 +8,9 @@ const iconUrl = (path: string) => `${path}?v=${ICON_VERSION}`;
 
 export const metadata: Metadata = {
   applicationName: "Goose Book",
-  title: "故思书 — 把好奇心变成故事",
+  title: "故思书 — 把好奇心变成书",
   description:
-    "输入任何好奇的问题，Goose Book 将其转化为引人入胜的故事。支持从 10 秒速览到 2 小时深度探索的五级分层阅读体验。",
+    "输入任何好奇的问题，Goose Book 将其转化为可收藏的图书与引人入胜的故事。支持从 10 秒速览到 2 小时深度探索的五级分层阅读体验。",
   manifest: "/manifest.webmanifest",
   metadataBase: new URL(APP_SITE_URL),
   icons: {

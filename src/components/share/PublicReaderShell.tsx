@@ -17,7 +17,32 @@ export function PublicReaderShell({
   eventToken,
   record,
 }: PublicReaderShellProps) {
-  const publishDate = new Intl.DateTimeFormat("en", {
+  const lang = record.language.startsWith("zh") ? "zh" : "en";
+  const labels =
+    lang === "zh"
+      ? {
+          chapters: "章节",
+          chapter: "第",
+          edition: "公开阅读版本",
+          eggSummary: "蛋壳摘要",
+          goosehubCopy:
+            "标记为可发现的公开版本会作为元数据进入 GooseHub，并保留回到阅读页的入口。",
+          goosehubOpen: "打开 GooseHub",
+          minutes: "分钟",
+          report: "报告问题",
+        }
+      : {
+          chapters: "Chapters",
+          chapter: "Chapter",
+          edition: "Public Reading Edition",
+          eggSummary: "Egg Summary",
+          goosehubCopy:
+            "Public editions marked for discovery are indexed as metadata, with links back to their reading pages.",
+          goosehubOpen: "Open GooseHub",
+          minutes: "min",
+          report: "Report",
+        };
+  const publishDate = new Intl.DateTimeFormat(lang === "zh" ? "zh-CN" : "en", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -26,11 +51,11 @@ export function PublicReaderShell({
   const shareUrl = `${APP_SITE_URL}/share/${record.id}`;
 
   return (
-    <main className="min-h-screen bg-[#FEFCF9] text-[#2F2B28]">
+    <main className="min-h-screen bg-[#FEFCF9] text-[#2F2B28] dark:bg-gray-950 dark:text-gray-100">
       <PublicEngagementTracker eventToken={eventToken} shareId={record.id} />
-      <section className="border-b border-[#E8DED8] bg-[#F6F1EE]">
+      <section className="border-b border-[#E8DED8] bg-[#F6F1EE] dark:border-gray-800 dark:bg-gray-900">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:px-8 lg:py-16">
-          <div className="aspect-[3/4] rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_24px_60px_rgba(47,43,40,0.12)]">
+          <div className="aspect-[3/4] rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_24px_60px_rgba(47,43,40,0.12)] dark:border-gray-800 dark:bg-gray-950">
             <div className="flex h-full flex-col justify-between rounded-[1.25rem] bg-[#2F2B28] p-5 text-white">
               <div className="font-sans text-xs font-black uppercase tracking-[0.18em] text-[#FBB929]">
                 Goose Book
@@ -53,19 +78,19 @@ export function PublicReaderShell({
 
           <div className="flex min-w-0 flex-col justify-center">
             <div className="font-sans text-xs font-black uppercase tracking-[0.18em] text-[#E89B00]">
-              Public Reading Edition
+              {labels.edition}
             </div>
             <h1 className="mt-3 max-w-3xl font-serif text-5xl font-bold leading-tight sm:text-6xl">
               {record.title}
             </h1>
             {record.subtitle && (
-              <p className="mt-5 max-w-2xl font-sans text-lg leading-8 text-[#7D746D]">
+              <p className="mt-5 max-w-2xl font-sans text-lg leading-8 text-[#7D746D] dark:text-gray-300">
                 {record.subtitle}
               </p>
             )}
-            <div className="mt-7 flex flex-wrap gap-3 font-sans text-sm font-bold text-[#7D746D]">
+            <div className="mt-7 flex flex-wrap gap-3 font-sans text-sm font-bold text-[#7D746D] dark:text-gray-300">
               <span>{record.author.displayName}</span>
-              <span>{readingMinutes} min</span>
+              <span>{readingMinutes} {labels.minutes}</span>
               <span>{record.narrativeStyle}</span>
               <span>{publishDate}</span>
               <span>{record.visibility}</span>
@@ -83,16 +108,16 @@ export function PublicReaderShell({
 
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[16rem_minmax(0,1fr)_18rem] lg:px-8">
         <aside className="hidden lg:block">
-          <div className="sticky top-8 rounded-2xl border border-[#E8DED8] bg-white p-4">
+          <div className="sticky top-8 rounded-2xl border border-[#E8DED8] bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
-              Chapters
+              {labels.chapters}
             </div>
             <nav className="mt-3 space-y-2">
               {record.chapters.map((chapter) => (
                 <a
                   key={chapter.id}
                   href={`#${chapter.id}`}
-                  className="block rounded-xl px-3 py-2 font-sans text-sm font-bold text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28]"
+                  className="block rounded-xl px-3 py-2 font-sans text-sm font-bold text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100"
                 >
                   {chapter.order}. {chapter.title}
                 </a>
@@ -107,11 +132,11 @@ export function PublicReaderShell({
               <LineagePanel item={record} />
             </div>
           )}
-          <section className="mb-8 rounded-2xl border border-[#E8DED8] bg-white p-5">
+          <section className="mb-8 rounded-2xl border border-[#E8DED8] bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
-              Egg Summary
+              {labels.eggSummary}
             </div>
-            <p className="mt-3 font-sans text-base leading-8 text-[#5F5751]">
+            <p className="mt-3 font-sans text-base leading-8 text-[#5F5751] dark:text-gray-300">
               {record.summary}
             </p>
           </section>
@@ -120,12 +145,12 @@ export function PublicReaderShell({
             {record.chapters.map((chapter) => (
               <section key={chapter.id} id={chapter.id} className="scroll-mt-8">
                 <div className="mb-4 font-sans text-sm font-black uppercase tracking-[0.14em] text-[#E89B00]">
-                  Chapter {chapter.order}
+                  {labels.chapter} {chapter.order}
                 </div>
                 <h2 className="mb-5 font-serif text-3xl font-bold leading-tight">
                   {chapter.title}
                 </h2>
-                <div className="whitespace-pre-wrap font-serif text-lg leading-9 text-[#2F2B28]">
+                <div className="whitespace-pre-wrap font-serif text-lg leading-9 text-[#2F2B28] dark:text-gray-100">
                   {chapter.content}
                 </div>
               </section>
@@ -136,29 +161,28 @@ export function PublicReaderShell({
         <aside className="space-y-4">
           <AuthorCard author={record.author} />
           <LineagePanel compact item={record} />
-          <section className="rounded-2xl border border-[#E8DED8] bg-white p-5">
+          <section className="rounded-2xl border border-[#E8DED8] bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
               GooseHub
             </div>
-            <p className="mt-3 font-sans text-sm leading-6 text-[#7D746D]">
-              Public editions marked for discovery are indexed as metadata,
-              with links back to their reading pages.
+            <p className="mt-3 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
+              {labels.goosehubCopy}
             </p>
             <Link
               href="/goosehub"
-              className="mt-4 inline-flex rounded-full bg-[#FFF5D6] px-4 py-2 font-sans text-sm font-black text-[#2F2B28]"
+              className="mt-4 inline-flex rounded-full bg-[#FFF5D6] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] dark:bg-goose-900/30 dark:text-goose-200"
             >
-              Open GooseHub
+              {labels.goosehubOpen}
             </Link>
           </section>
           <a
             href={`mailto:abuse@goose-book.pages.dev?subject=${encodeURIComponent(
               `Report Goose Book share ${record.id}`
             )}`}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-black text-[#7D746D]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-black text-[#7D746D] dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300"
           >
             <Flag size={17} weight="bold" />
-            Report
+            {labels.report}
           </a>
         </aside>
       </div>

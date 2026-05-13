@@ -1114,6 +1114,11 @@ export default function ReaderPage() {
                 ? t("reader.unfavorite")
                 : t("reader.favorite")
             }
+            aria-label={
+              currentStory.isFavorited
+                ? t("reader.unfavorite")
+                : t("reader.favorite")
+            }
           >
             <Heart
               size={19}
@@ -1129,6 +1134,7 @@ export default function ReaderPage() {
               }}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900"
               title={t("reader.export")}
+              aria-label={t("reader.export")}
             >
               <Export size={19} weight="bold" />
             </button>

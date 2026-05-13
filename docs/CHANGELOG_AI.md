@@ -25,6 +25,42 @@
 
 ---
 
+### 2026-05-13 - v0.17.1 Design System UI/UX Polish
+
+#### Summary
+
+基于 `docs/DESIGN.md` 和 `docs/BRAND.md` 对全站 UI/UX 做发布前审查与细节修复：统一 “Turn curiosity into books / 把好奇心变成书” 产品口径，收紧移动导航、Public Share 深色与双语显示、Reader icon-only 可访问性、Workspace 中间断点滚动行为和 reduced-motion 支持。
+
+#### Changed Files
+
+- `src/lib/i18n/translations.ts` / `src/app/layout.tsx` / `src/app/manifest.ts` / `src/components/layout/ClientLayout.tsx` — 统一品牌主张与 manifest 描述
+- `src/components/layout/Navigation.tsx` — 移动端导航改为稳定图标布局，并为首屏 logo 加 `priority`
+- `src/components/share/PublicReaderShell.tsx` — 增加公开阅读页语言标签映射与 dark mode 样式
+- `src/app/reader/page.tsx` — 为 Reader icon-only 收藏/导出按钮补充 `aria-label`
+- `src/components/library/ShelfCard.tsx` — 使用 Phosphor `CaretDown` 替代文本符号
+- `src/components/workspace/WorkspaceShell.tsx` / `src/components/workspace/AgentControlPanel.tsx` — 将 sticky 与内部滚动断点收敛到 `xl`
+- `src/app/globals.css` — 增加 `prefers-reduced-motion` 降级规则
+- `package.json` / `package-lock.json` / `public/sw.js` — 版本与 PWA cache namespace 更新到 `0.17.1`
+
+#### Key Decisions
+
+- 不在本轮重写 Settings/Journey；先修影响规范合规、移动可用性、可访问性和发布一致性的最小高价值问题。
+- “故事”仍保留为内容对象语言；产品级 slogan 与元信息统一为 “books / 书”。
+
+#### Verification
+
+- Browser: desktop + mobile route screenshots for Home, Explore, Library, Reader, Workspace, GooseHub, Journey, Graph, Settings, Profile, legal/offline, share missing, author missing
+- Browser: 320px mobile navigation check
+- `npm run lint`
+- `/opt/homebrew/opt/node@20/bin/npm run test`
+- `npm run build`
+- `/opt/homebrew/opt/node@20/bin/npm run cf:pages:bundle`
+- `git diff --check`
+
+#### Remaining Work
+
+- Settings / Journey 仍有较多历史 gray surface 与控制台气质，建议后续单独做一次组件级视觉收敛，不在本轮发布里大改。
+
 ### 2026-05-13 - Release Workflow Governance Patch
 
 #### Summary

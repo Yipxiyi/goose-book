@@ -371,7 +371,7 @@ export function AgentControlPanel({
   };
 
   return (
-    <aside className="space-y-4 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 lg:max-h-[calc(100vh-12rem)] lg:overflow-y-auto">
+    <aside className="space-y-4 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 xl:max-h-[calc(100vh-12rem)] xl:overflow-y-auto">
       <div>
         <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
           {lang === "zh" ? "AI 协作" : "AI Studio"}

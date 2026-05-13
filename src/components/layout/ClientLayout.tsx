@@ -178,8 +178,8 @@ const GlobalFooter = memo(function GlobalFooter() {
             </div>
             <div className="mt-1">
               {uiLanguage === "zh"
-                ? "把好奇心变成故事"
-                : "Turn curiosity into stories"}
+                ? "把好奇心变成书"
+                : "Turn curiosity into books"}
             </div>
             <div className="mt-1 text-xs text-[#9B918A] dark:text-gray-500">
               © {year} Goose Book. All rights reserved.

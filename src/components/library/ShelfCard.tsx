@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { CaretDown } from "@phosphor-icons/react";
 import type { Story, StoryShelf } from "@/types";
 import { StoryCover } from "@/components/story/StoryCover";
 
@@ -136,7 +137,12 @@ function ShelfPicker({
         className="flex w-full items-center justify-between rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-2 py-1.5 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
       >
         <span>{lang === "zh" ? "加入其他书架" : "Pin to shelf"}</span>
-        <span className="text-[#E89B00]">⌄</span>
+        <CaretDown
+          aria-hidden="true"
+          className={`text-[#E89B00] transition-transform ${open ? "rotate-180" : ""}`}
+          size={14}
+          weight="bold"
+        />
       </button>
       {open && (
         <div className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-20 overflow-hidden rounded-2xl border border-[#E8DED8] bg-white p-1 shadow-[0_18px_38px_rgba(47,43,40,0.14)] dark:border-gray-700 dark:bg-gray-900">

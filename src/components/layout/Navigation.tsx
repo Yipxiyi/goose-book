@@ -70,14 +70,15 @@ export const Navigation = memo(function Navigation() {
             alt="Goose Book"
             width={36}
             height={36}
+            priority
             className="rounded-xl"
           />
-          <span className="whitespace-nowrap font-sans text-lg font-black leading-none text-[#2F2B28] dark:text-gray-100">
+          <span className="hidden whitespace-nowrap font-sans text-lg font-black leading-none text-[#2F2B28] dark:text-gray-100 min-[360px]:inline">
             {uiLanguage === "zh" ? "故思书" : "Goose Book"}
           </span>
         </Link>
 
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
           {navItems.map((item) => {
             const isActive =
               item.href === "/"
@@ -98,7 +99,8 @@ export const Navigation = memo(function Navigation() {
                 href={item.href}
                 onFocus={() => router.prefetch(item.href)}
                 onPointerEnter={() => router.prefetch(item.href)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-sans font-bold transition-colors ${
+                aria-label={t(item.labelKey)}
+                className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full text-sm font-sans font-bold transition-colors sm:w-auto sm:px-3 sm:py-2 ${
                   isActive
                     ? "bg-white text-[#E89B00] shadow-[0_8px_22px_rgba(47,43,40,0.08)] dark:bg-gray-900 dark:text-goose-300"
                     : "text-[#7D746D] hover:bg-white/70 hover:text-[#2F2B28] dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-100"
@@ -114,7 +116,7 @@ export const Navigation = memo(function Navigation() {
             href="/profile"
             onFocus={() => router.prefetch("/profile")}
             onPointerEnter={() => router.prefetch("/profile")}
-            className={`ml-1 inline-flex min-h-10 w-10 items-center justify-center rounded-full border bg-white/90 p-1 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 sm:w-auto sm:justify-start sm:gap-2 sm:pr-3 ${
+            className={`ml-0.5 inline-flex min-h-10 w-10 items-center justify-center rounded-full border bg-white/90 p-1 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 sm:ml-1 sm:w-auto sm:justify-start sm:gap-2 sm:pr-3 ${
               isSyncActive
                 ? "border-[#FBB929] ring-2 ring-[#FBB929]/25"
                 : isSyncQueued

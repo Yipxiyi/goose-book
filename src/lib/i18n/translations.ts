@@ -5,7 +5,7 @@ type TranslationMap = Record<TranslationKey, string>;
 
 const zh: TranslationMap = {
   // App
-  "app.title": "故思书 — 把好奇心变成故事",
+  "app.title": "故思书 — 把好奇心变成书",
 
   // Nav
   "nav.home": "首页",
@@ -19,13 +19,13 @@ const zh: TranslationMap = {
 
   // Home
   "home.title": "故思书",
-  "home.subtitle": "把好奇心变成故事",
+  "home.subtitle": "把好奇心变成书",
   "home.startJourney": "开启探索之旅",
   "home.dailyCuriosity": "今日好奇",
   "home.dailyPrimary": "主推荐",
   "home.dailyAlternatives": "备用推荐",
   "home.swapDaily": "换一个",
-  "home.submitCuriosity": "提交一个好奇问题",
+  "home.submitCuriosity": "存下一条好奇",
   "home.submitCuriosityHint": "先保存在本地候选池里，之后会参与每日推荐。",
   "home.submissionSaved": "已加入本地候选池",
   "home.recentReading": "最近阅读",
@@ -222,7 +222,7 @@ const zh: TranslationMap = {
 
 const en: TranslationMap = {
   // App
-  "app.title": "Goose Book — Turn curiosity into stories",
+  "app.title": "Goose Book — Turn curiosity into books",
 
   // Nav
   "nav.home": "Home",
@@ -236,13 +236,13 @@ const en: TranslationMap = {
 
   // Home
   "home.title": "Goose Book",
-  "home.subtitle": "Turn curiosity into stories",
+  "home.subtitle": "Turn curiosity into books",
   "home.startJourney": "Start exploring",
   "home.dailyCuriosity": "Daily Curiosity",
   "home.dailyPrimary": "Primary Pick",
   "home.dailyAlternatives": "Backup Picks",
   "home.swapDaily": "Swap",
-  "home.submitCuriosity": "Submit a curiosity",
+  "home.submitCuriosity": "Save a curiosity",
   "home.submitCuriosityHint": "Saved locally as a candidate for future daily picks.",
   "home.submissionSaved": "Saved to the local candidate pool",
   "home.recentReading": "Recent Reading",
