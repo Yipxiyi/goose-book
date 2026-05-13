@@ -51,7 +51,6 @@ export function PublishDialog({
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState("");
   const dialogRef = useRef<HTMLDivElement>(null);
-  const publishButtonRef = useRef<HTMLButtonElement>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -67,12 +66,27 @@ export function PublishDialog({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    publishButtonRef.current?.focus();
+    dialogRef.current?.focus();
 
     return () => {
       previousActiveElementRef.current?.focus();
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    setDisplayName(authorDefaults.displayName?.trim() || "Goose Book Author");
+    setBio(authorDefaults.bio ?? "");
+    setThemes(authorDefaults.themes?.join(", ") ?? "");
+  }, [
+    authorDefaults.bio,
+    authorDefaults.displayName,
+    authorDefaults.themes,
+    open,
+  ]);
 
   const handleDialogKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
@@ -156,14 +170,15 @@ export function PublishDialog({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2B28]/55 px-4 py-6">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#2F2B28]/55 px-4 py-6 sm:py-10">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="publish-dialog-title"
+        tabIndex={-1}
         onKeyDown={handleDialogKeyDown}
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[1.75rem] border border-[#E8DED8] bg-[#FEFCF9] p-6 shadow-[0_28px_80px_rgba(47,43,40,0.22)]"
+        className="my-auto max-h-none w-full max-w-2xl rounded-[1.75rem] border border-[#E8DED8] bg-[#FEFCF9] p-6 shadow-[0_28px_80px_rgba(47,43,40,0.22)] outline-none"
       >
         <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
           {lang === "zh" ? "公开版本" : "Public Edition"}
@@ -190,7 +205,7 @@ export function PublishDialog({
               onChange={(event) =>
                 setVisibility(event.target.value as BookVisibility)
               }
-              className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-white px-3 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929]"
+              className="gb-select mt-1 w-full"
             >
               <option value="unlisted">
                 {lang === "zh" ? "仅链接可见" : "Unlisted"}
@@ -213,7 +228,7 @@ export function PublishDialog({
                   setSharedUniverseEnabled(false);
                 }
               }}
-              className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-white px-3 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929]"
+              className="gb-select mt-1 w-full"
             >
               <option value="no-remix">
                 {lang === "zh" ? "不开放改编" : "No remix"}
@@ -279,7 +294,7 @@ export function PublishDialog({
                       event.target.value as SharedUniverseContributionMode
                     )
                   }
-                  className="mt-1 w-full rounded-2xl border border-[#E8DED8] bg-[#FEFCF9] px-3 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929]"
+                  className="gb-select mt-1 w-full bg-[#FEFCF9]"
                 >
                   <option value="closed">
                     {lang === "zh" ? "只保留世界观说明" : "Lore only"}
@@ -338,7 +353,6 @@ export function PublishDialog({
 
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
           <button
-            ref={publishButtonRef}
             type="button"
             onClick={onClose}
             className="rounded-full border border-[#E8DED8] bg-white px-5 py-3 font-sans text-sm font-black text-[#2F2B28]"

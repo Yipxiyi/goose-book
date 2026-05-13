@@ -84,7 +84,8 @@ describe("publishing", () => {
     expect(record.governance.manualReviewState).toBe("none");
     expect(record.author.displayName).toBe("A Writer");
     expect(record.language).toBe("en");
-    expect(record.summary).toContain("Libraries feel alive");
+    expect(record.summary).toBe("A quiet essay about shelves");
+    expect(record.summary).not.toContain("Libraries feel alive");
     expect(record.chapters).toHaveLength(2);
     expect(JSON.stringify(record)).not.toContain("apiKey");
     expect(JSON.stringify(record)).not.toContain("writerMemory");

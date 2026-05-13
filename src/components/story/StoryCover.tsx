@@ -62,13 +62,19 @@ import {
   Wrench,
 } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
-import type { Story } from "@/types";
+import type { Story, StoryCover as StoryCoverModel } from "@/types";
 import { generateStoryCover } from "@/lib/services/coverGenerator";
 import type { StoryCoverIcon } from "@/types";
 
 interface StoryCoverProps {
   story: Story;
   compact?: boolean;
+}
+
+interface StoryCoverArtProps {
+  className?: string;
+  compact?: boolean;
+  cover: StoryCoverModel;
 }
 
 export const STORY_COVER_ICON_LABELS: Record<
@@ -204,8 +210,11 @@ export const STORY_COVER_ICON_COMPONENTS: Record<StoryCoverIcon, Icon> = {
   wrench: Wrench,
 };
 
-export function StoryCover({ story, compact = false }: StoryCoverProps) {
-  const cover = story.cover ?? generateStoryCover(story);
+export function StoryCoverArt({
+  className = "",
+  compact = false,
+  cover,
+}: StoryCoverArtProps) {
   const [primary, secondary] = cover.palette;
   const CoverIcon =
     STORY_COVER_ICON_COMPONENTS[cover.icon] ?? STORY_COVER_ICON_COMPONENTS.book;
@@ -220,7 +229,7 @@ export function StoryCover({ story, compact = false }: StoryCoverProps) {
     <div
       className={`relative overflow-hidden rounded-[0.55rem] border border-white/50 shadow-[0_18px_30px_rgba(47,43,40,0.18)] ${
         compact ? "aspect-[2/3]" : "aspect-[2/3]"
-      }`}
+      } ${className}`}
       style={{
         background: surfaceGradient,
       }}
@@ -231,4 +240,10 @@ export function StoryCover({ story, compact = false }: StoryCoverProps) {
       </div>
     </div>
   );
+}
+
+export function StoryCover({ story, compact = false }: StoryCoverProps) {
+  const cover = story.cover ?? generateStoryCover(story);
+
+  return <StoryCoverArt cover={cover} compact={compact} />;
 }

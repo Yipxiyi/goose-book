@@ -71,6 +71,7 @@ export default async function SharedStoryPage(
   return (
     <PublicReaderShell
       eventToken={eventToken}
+      mode="landing"
       record={toPublicPageRecord(record)}
     />
   );

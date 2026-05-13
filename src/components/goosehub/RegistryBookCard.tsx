@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BookOpen, Clock, GlobeHemisphereEast } from "@phosphor-icons/react/dist/ssr";
+import { StoryCoverArt } from "@/components/story/StoryCover";
 import type { GooseHubEntryStats, GooseHubRegistryEntry } from "@/types";
 
 interface RegistryBookCardProps {
@@ -21,14 +22,18 @@ export function RegistryBookCard({
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-[#E8DED8] bg-white shadow-[0_18px_44px_rgba(47,43,40,0.08)] transition-transform hover:-translate-y-1 dark:border-gray-800 dark:bg-gray-900">
-      <div className="aspect-[5/3] bg-[#2F2B28] p-5 text-white">
-        <div className="flex items-center justify-between font-sans text-xs font-black uppercase tracking-[0.16em] text-[#FBB929]">
-          <span>GooseHub</span>
-          <GlobeHemisphereEast size={20} weight="bold" />
-        </div>
-        <h2 className="mt-10 line-clamp-3 font-serif text-3xl font-bold leading-tight">
-          {entry.title}
-        </h2>
+      <div className="flex aspect-[5/3] items-center justify-center bg-[#F6F1EE] p-5 dark:bg-gray-800">
+        {entry.cover ? (
+          <StoryCoverArt
+            cover={entry.cover}
+            compact
+            className="h-full w-auto max-w-[48%] shadow-[0_18px_30px_rgba(47,43,40,0.2)]"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center rounded-[1.25rem] border border-[#E8DED8] bg-white text-[#E89B00] dark:border-gray-700 dark:bg-gray-900">
+            <GlobeHemisphereEast size={36} weight="duotone" />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col p-5">

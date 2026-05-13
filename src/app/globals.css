@@ -138,6 +138,19 @@
     @apply rounded-2xl border border-[#E8DED8] bg-white px-4 py-3 font-sans text-sm font-semibold text-[#2F2B28] outline-none transition-colors placeholder:text-[#B4AAA2] focus:border-[#FBB929] focus:bg-white focus:ring-2 focus:ring-[#FBB929]/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-500;
   }
 
+  .gb-select {
+    @apply appearance-none rounded-2xl border border-[#E8DED8] bg-white py-3 pl-4 pr-12 font-sans text-sm font-bold text-[#2F2B28] outline-none transition-colors focus:border-[#FBB929] focus:bg-white focus:ring-2 focus:ring-[#FBB929]/20 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100;
+    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M4 6L8 10L12 6' stroke='%237D746D' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-position: right 1rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+  }
+
+  .dark .gb-select,
+  body.dark .gb-select {
+    background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 16 16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M4 6L8 10L12 6' stroke='%23D1D5DB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+
   .gb-chip {
     @apply inline-flex items-center gap-1 rounded-full border border-[#E8DED8] bg-white px-3 py-1 font-sans text-xs font-black text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:text-gray-100;
   }

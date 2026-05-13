@@ -702,19 +702,21 @@ export function AgentControlPanel({
         </Panel>
       )}
 
-      <Panel title={lang === "zh" ? "Writer Memory" : "Writer Memory"}>
+      <Panel
+        title={lang === "zh" ? "作者记忆" : "Writer Memory"}
+      >
         <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
           {lang === "zh"
-            ? "Writer Memory 是本书的长期写作记忆。它不会替你发布内容，而是让 AI 续写时记住作者声音、前文设定和需要避免的重复。适合写下“保持什么”和“不要再犯什么”。"
-            : "Writer Memory is long-running book memory. It does not publish for you; it helps AI remember voice, continuity, and repeated mistakes to avoid."}
+            ? "保存这本书需要长期记住的作者声音、连续性事实和稳定偏好。语气已由上方 Style Guide 管理，这里只放可复用的写作记忆。"
+            : "Save durable voice, continuity facts, and reusable preferences for this book. Tone is managed in the Style Guide above; this panel only stores writer memory."}
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextArea
-            label={lang === "zh" ? "写作风格" : "Writing Style"}
+            label={lang === "zh" ? "作者声音记忆" : "Author Voice Memory"}
             help={
               lang === "zh"
-                ? "长期规则：句子质感、表达禁区和作者偏好。"
-                : "Durable rules for sentence texture, avoidances, and author preferences."
+                ? "记录稳定的句子质感、表达习惯和作者判断。"
+                : "Capture durable sentence texture, expression habits, and author judgment."
             }
             value={project.writerMemory.voiceNotes}
             onChange={(voiceNotes) =>
@@ -726,33 +728,34 @@ export function AgentControlPanel({
             }
           />
           <TextArea
-            label={lang === "zh" ? "语气" : "Tone"}
+            label={lang === "zh" ? "连续性记忆" : "Continuity Memory"}
             help={
               lang === "zh"
-                ? "本书当前气质：温暖、克制、幽默或观察感。"
-                : "The current book mood: warm, restrained, witty, or observational."
+                ? "记录角色、事实、时间线和前文已经发生的事情。"
+                : "Record characters, facts, timelines, and what has already happened."
             }
-            value={project.generationSettings.tone}
-            onChange={(tone) =>
-              onSettingsChange({
-                ...project.generationSettings,
-                tone,
+            value={project.writerMemory.continuityNotes}
+            onChange={(continuityNotes) =>
+              onWriterMemoryChange({
+                ...project.writerMemory,
+                continuityNotes,
+                updatedAt: new Date().toISOString(),
               })
             }
           />
         </div>
         <TextArea
-          label={lang === "zh" ? "连续性记忆" : "Continuity Notes"}
+          label={lang === "zh" ? "长期偏好" : "Durable Preferences"}
           help={
             lang === "zh"
-              ? "记录角色、事实、时间线和前文已经发生的事情。"
-              : "Record characters, facts, timeline, and what has already happened."
+              ? "保存可复用的写作禁区、偏好和下次续写要遵守的规则。"
+              : "Save reusable avoidances, preferences, and rules for future continuation."
           }
-          value={project.writerMemory.continuityNotes}
-          onChange={(continuityNotes) =>
+          value={project.writerMemory.stylePreferences}
+          onChange={(stylePreferences) =>
             onWriterMemoryChange({
               ...project.writerMemory,
-              continuityNotes,
+              stylePreferences,
               updatedAt: new Date().toISOString(),
             })
           }
@@ -1557,23 +1560,17 @@ function SelectField({
   return (
     <label className="block min-w-0 flex-1">
       <span className="font-sans text-xs font-black text-[#7D746D]">{label}</span>
-      <span className="relative mt-1 block">
-        <select
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="w-full appearance-none rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 pr-10 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-        >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute right-4 top-1/2 h-2 w-2 -translate-y-2/3 rotate-45 border-b-2 border-r-2 border-[#7D746D] dark:border-gray-400"
-        />
-      </span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="gb-select mt-1 w-full py-2 pl-3 pr-10"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
       {help && (
         <span className="mt-1 block font-sans text-[0.7rem] leading-4 text-[#7D746D] dark:text-gray-400">
           {help}
