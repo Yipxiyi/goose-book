@@ -85,7 +85,11 @@ components already exist.
 - 普通 feature branch push 只用于代码同步或 PR 检查，不代表生产发布。
 - 生产部署由 GitHub Actions 负责：代码进入 `main` 后会触发 `.github/workflows/deploy.yml`，执行 lint、test、Cloudflare Pages bundle 与生产部署。
 - GitHub Release 由 `v*` tag 触发：只有创建并 push 形如 `v0.16.4` 的 tag，才会触发 `.github/workflows/release.yml` 创建 Release。
-- 发布任务必须明确区分三步：合并或 push 到 `main`、创建并 push `v*` tag、检查 GitHub Actions / Cloudflare Pages 状态。
+- 默认发版必须走 PR release flow：从 `main` 切 `release/vX.Y.Z` 或 `codex/vX.Y.Z-*` 分支，完成实现、验证、提交、push、创建 PR，等待 CI / review，通过后合并到 `main`，再验证生产部署。
+- tag 必须打在已经合并到 `main` 的目标发布 commit 上；push `vX.Y.Z` tag 后检查 GitHub Release workflow。
+- direct release flow 只在用户明确说“直接上线”“直接推 main”“跳过 PR”“现在发布”等等价指令时使用；执行前必须明确告知这会跳过 PR 审核。
+- 发布任务必须明确区分四步：PR 合并或明确授权 push 到 `main`、创建并 push `v*` tag、检查 GitHub Actions / Cloudflare Pages 状态、整理 GitHub Release notes。
+- GitHub Release notes 不要保留自动生成的 compare-only body；发布后按 OpenArc 简洁模板整理为 `Added` / `Changed` / `Other` / `Full Changelog`，只写主要变更、关键注意点和必要部署状态。
 - 发布失败时，先检查 GitHub Actions 日志、`npm run cf:pages:bundle` 和 Cloudflare Pages 部署状态；不要在没有证据时修改业务代码。
 - 如用户只说“推送代码”，默认理解为推送当前分支；如需要上线生产，必须确认是否进入 `main` 并是否需要打 release tag。
 

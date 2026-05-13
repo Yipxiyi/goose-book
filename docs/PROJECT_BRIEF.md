@@ -25,6 +25,11 @@ space built around books, shelves, Reader, Workspace, and GooseHub.
 - Sync and publishing: optional Supabase sync, public share bundles, and
   GooseHub registry APIs.
 - Deployment: Cloudflare Pages / OpenNext-compatible build path.
+- Release workflow: default to PR-based release branches, then merge to `main`,
+  push a `v*` tag, verify Deploy / Release workflows, verify Cloudflare Pages
+  production, and update GitHub Release notes in the concise OpenArc
+  `Added` / `Changed` / `Other` / `Full Changelog` style. Direct `main` release
+  requires explicit user instruction.
 
 ## Source Of Truth
 
