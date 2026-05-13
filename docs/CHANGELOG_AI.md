@@ -25,6 +25,30 @@
 
 ---
 
+### 2026-05-13 - Release Workflow Governance Patch
+
+#### Summary
+
+将 Goose Book 发版流程固化到项目文档：默认使用 PR-based release flow，只有用户明确要求时才允许 direct release；GitHub Release notes 统一采用 OpenArc 简洁结构，避免只保留自动生成的 compare 链接。
+
+#### Changed Files
+
+- `AGENTS.md` — 补充默认 PR 发版、direct release 授权边界、tag / deploy / release 检查和 release notes 模板要求
+- `docs/PROJECT_BRIEF.md` — 在短上下文入口中加入发布流程摘要
+
+#### Key Decisions
+
+- 项目级规则必须写入 repo 文档，不能只依赖本地 Codex memory。
+- Release notes 默认使用 `Added` / `Changed` / `Other` / `Full Changelog`，保持短而清晰。
+
+#### Verification
+
+- `git diff --check`
+
+#### Remaining Work
+
+- 下次正式发版时按该流程创建 release branch 和 PR，除非用户明确要求跳过 PR 直接上线。
+
 ### 2026-05-13 - v0.17.0 Goose Workspace Publishing Pipeline
 
 #### Summary
