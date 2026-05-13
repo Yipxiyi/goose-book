@@ -849,23 +849,37 @@ export default function SettingsPage() {
 
   const tabSectionClass = (tab: SettingsTab) =>
     activeTab === tab ? "" : "hidden";
+  const settingsSectionClass = (tab: SettingsTab) =>
+    `${tabSectionClass(tab)} mb-10 gb-surface p-6`;
+  const settingsHeadingClass =
+    "text-xl font-sans font-black text-[#2F2B28] dark:text-gray-100";
+  const settingsLabelClass =
+    "text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100";
+  const settingsMutedClass =
+    "text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-300";
+  const settingsSoftPanelClass =
+    "rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/40";
+  const settingsChipActiveClass =
+    "bg-[#FBB929] text-[#2F2B28] shadow-[0_8px_18px_rgba(232,155,0,0.16)]";
+  const settingsChipInactiveClass =
+    "border border-[#E8DED8] bg-white text-[#7D746D] hover:border-[#FBB929] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800";
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-      <h1 className="mb-8 text-3xl font-bold text-gray-800 dark:text-gray-100">
+      <h1 className="mb-8 font-sans text-3xl font-black text-[#2F2B28] dark:text-gray-100">
         {t("settings.title")}
       </h1>
 
-      <div className="mb-6 flex gap-2 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-2 dark:border-gray-700 dark:bg-gray-800">
+      <div className="mb-6 flex gap-2 overflow-x-auto rounded-[1.35rem] border border-[#E8DED8] bg-white/85 p-2 shadow-[0_12px_30px_rgba(47,43,40,0.06)] backdrop-blur dark:border-gray-800 dark:bg-gray-900">
         {SETTINGS_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => handleTabChange(tab.id)}
-            className={`min-w-max rounded-xl px-4 py-2 font-sans text-sm font-semibold transition-colors ${
+            className={`min-w-max rounded-full px-4 py-2 font-sans text-sm font-black transition-all ${
               activeTab === tab.id
-                ? "bg-goose-500 text-white"
-                : "text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                ? settingsChipActiveClass
+                : "text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-800"
             }`}
           >
             {tab.label[preferences.uiLanguage]}
@@ -873,8 +887,8 @@ export default function SettingsPage() {
         ))}
       </div>
 
-      <section className={`${tabSectionClass("about")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("about")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {t("settings.versionInfo")}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -925,15 +939,15 @@ export default function SettingsPage() {
         </section>
       )}
 
-      <section className={`${tabSectionClass("api")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
+      <section className={settingsSectionClass("api")}>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+          <h2 className={settingsHeadingClass}>
             {t("settings.apiProfiles")}
           </h2>
           <button
             type="button"
             onClick={handleAddProfile}
-            className="rounded-lg border border-goose-200 px-3 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+            className="gb-button-secondary rounded-full px-3 py-2"
           >
             {t("settings.addProfile")}
           </button>
@@ -945,26 +959,26 @@ export default function SettingsPage() {
               key={profile.id}
               type="button"
               onClick={() => handleSelectProfile(profile)}
-              className={`rounded-xl border p-4 text-left transition-colors ${
+              className={`rounded-2xl border p-4 text-left transition-all ${
                 selectedProfileId === profile.id
-                  ? "border-goose-400 bg-goose-50 dark:border-goose-500 dark:bg-goose-900/20"
-                  : "border-gray-200 hover:border-goose-200 dark:border-gray-700 dark:hover:border-goose-700"
+                  ? "border-[#FBB929] bg-[#FFF5D6] shadow-[0_12px_28px_rgba(232,155,0,0.14)] dark:border-goose-500 dark:bg-goose-900/20"
+                  : "border-[#E8DED8] bg-[#FBF8F4] hover:border-[#FBB929] hover:bg-white dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-goose-700"
               }`}
             >
               <div className="mb-1 flex items-center justify-between">
-                <div className="font-semibold text-gray-800 dark:text-gray-100">
+                <div className="font-semibold text-[#2F2B28] dark:text-gray-100">
                   {profile.name}
                 </div>
                 {profile.isActive && (
-                  <span className="rounded-full bg-goose-500 px-2 py-0.5 text-xs font-sans text-white">
+                  <span className="rounded-full bg-[#FBB929] px-2 py-0.5 text-xs font-sans font-black text-[#2F2B28]">
                     {t("settings.active")}
                   </span>
                 )}
               </div>
-              <div className="text-sm text-gray-500 dark:text-gray-400 font-sans">
+              <div className="text-sm text-[#7D746D] dark:text-gray-400 font-sans">
                 {profile.provider} · {profile.model}
               </div>
-              <div className="mt-2 text-xs text-gray-400 dark:text-gray-500 font-sans">
+              <div className="mt-2 text-xs text-[#9F948B] dark:text-gray-500 font-sans">
                 {profile.lastTestStatus === "success"
                   ? t("settings.apiAvailable")
                   : profile.lastTestStatus === "failed"
@@ -1036,7 +1050,7 @@ export default function SettingsPage() {
                     handleProfileFieldChange("maxTokens", Number(value) || 4000)
                   }
                 />
-                <label className="mt-7 flex items-center gap-2 text-sm font-sans text-gray-600 dark:text-gray-300">
+                <label className="mt-7 flex items-center gap-2 text-sm font-sans text-[#7D746D] dark:text-gray-300">
                   <input
                     type="checkbox"
                     checked={profileForm.isActive}
@@ -1053,7 +1067,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={handleTestProfile}
                   disabled={!profileForm.apiKey || testStatus === "testing"}
-                  className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                  className="gb-button-secondary disabled:opacity-50"
                 >
                   {testStatus === "testing"
                     ? preferences.uiLanguage === "zh"
@@ -1064,7 +1078,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => void handleSaveProfile()}
-                  className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
+                  className="gb-button-primary"
                 >
                   {t("settings.saveProfile")}
                 </button>
@@ -1074,7 +1088,7 @@ export default function SettingsPage() {
                       <button
                         type="button"
                         onClick={() => void activateApiProfileAction(profileForm.id)}
-                        className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                        className="gb-button-secondary"
                       >
                         {t("settings.activate")}
                       </button>
@@ -1112,13 +1126,13 @@ export default function SettingsPage() {
         )}
       </section>
 
-      <section className={`${tabSectionClass("general")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("general")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {t("settings.language")}
         </h2>
         <div className="grid gap-6 lg:grid-cols-3">
           <div>
-            <label className="mb-2 block text-sm font-sans text-gray-600 dark:text-gray-300">
+            <label className="mb-2 block font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
               {t("settings.uiLanguage")}
             </label>
             <div className="flex gap-2">
@@ -1127,10 +1141,10 @@ export default function SettingsPage() {
                   key={language}
                   type="button"
                   onClick={() => setUILanguage(language)}
-                  className={`rounded-lg px-4 py-2 text-sm font-sans transition-colors ${
+                  className={`rounded-full px-4 py-2 text-sm font-sans font-black transition-all ${
                     preferences.uiLanguage === language
-                      ? "bg-goose-500 text-white"
-                      : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                      ? settingsChipActiveClass
+                      : settingsChipInactiveClass
                   }`}
                 >
                   {language === "zh" ? "中文" : "English"}
@@ -1153,7 +1167,7 @@ export default function SettingsPage() {
                 label: option.labels[preferences.uiLanguage],
               }))}
             />
-            <p className="mt-2 text-xs font-sans text-gray-500 dark:text-gray-400">
+            <p className="mt-2 text-xs font-sans text-[#7D746D] dark:text-gray-400">
               {t("settings.storyLanguageHint")}
             </p>
           </div>
@@ -1173,20 +1187,20 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className={`${tabSectionClass("general")} mb-10 rounded-2xl border border-[#E8DED8] bg-white p-6 shadow-[0_16px_36px_rgba(47,43,40,0.05)] dark:border-gray-700 dark:bg-gray-800`}>
+      <section className={settingsSectionClass("general")}>
         <div className="mb-3">
-          <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+          <h2 className={settingsHeadingClass}>
             {preferences.uiLanguage === "zh"
               ? "首页主动推荐"
               : "Home Recommendations"}
           </h2>
-          <p className="mt-2 text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-400">
+          <p className={`mt-2 ${settingsMutedClass}`}>
             {preferences.uiLanguage === "zh"
               ? "控制首页“今日好奇”是否每天第一次进入时在后台调用 AI 生成新内容。"
               : "Control whether Daily Curiosity calls AI in the background on the first home-page visit each day."}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/40">
+        <div className={settingsSoftPanelClass}>
           <label className="flex items-start gap-3">
             <input
               type="checkbox"
@@ -1212,8 +1226,8 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className={`${tabSectionClass("general")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("general")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {preferences.uiLanguage === "zh" ? "阅读排版" : "Reading Typography"}
         </h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -1302,20 +1316,20 @@ export default function SettingsPage() {
             </a>
           </div>
         )}
-        <p className="mt-3 text-xs font-sans leading-5 text-gray-500 dark:text-gray-400">
+        <p className="mt-3 text-xs font-sans leading-5 text-[#7D746D] dark:text-gray-400">
           {preferences.uiLanguage === "zh"
             ? "自定义字体需要填写 CSS font-family 名称，例如从 Google Fonts 页面复制字体名。设备未安装或页面未加载的字体会自动回退到系统字体。"
             : "For custom fonts, enter a CSS font-family name, such as one copied from Google Fonts. If the font is unavailable, Goose Book falls back to system fonts."}
         </p>
       </section>
 
-      <section className={`${tabSectionClass("narrative")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("narrative")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {t("settings.display")}
         </h2>
         <div className="grid gap-6">
           <div>
-            <label className="mb-2 block text-sm font-sans text-gray-600 dark:text-gray-300">
+            <label className={`mb-2 block ${settingsLabelClass}`}>
               {t("settings.fontSize")}: {preferences.fontSize}px
             </label>
             <div className="grid gap-3 sm:grid-cols-5">
@@ -1324,17 +1338,17 @@ export default function SettingsPage() {
                   key={option.value}
                   type="button"
                   onClick={() => setFontSize(option.value)}
-                  className={`rounded-2xl border p-3 text-left transition-colors ${
+                  className={`rounded-2xl border p-3 text-left transition-all ${
                     preferences.fontSize === option.value
-                      ? "border-goose-400 bg-goose-50 dark:border-goose-500 dark:bg-goose-900/20"
-                      : "border-gray-200 bg-white hover:border-goose-200 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-goose-700"
+                      ? "border-[#FBB929] bg-[#FFF5D6] shadow-[0_12px_28px_rgba(232,155,0,0.14)] dark:border-goose-500 dark:bg-goose-900/20"
+                      : "border-[#E8DED8] bg-[#FBF8F4] hover:border-[#FBB929] hover:bg-white dark:border-gray-700 dark:bg-gray-900 dark:hover:border-goose-700"
                   }`}
                 >
-                  <div className="mb-2 font-sans text-xs font-black text-gray-500 dark:text-gray-400">
+                  <div className="mb-2 font-sans text-xs font-black text-[#7D746D] dark:text-gray-400">
                     {option.label[preferences.uiLanguage]} · {option.value}px
                   </div>
                   <div
-                    className="font-serif leading-snug text-gray-800 dark:text-gray-100"
+                    className="font-serif leading-snug text-[#2F2B28] dark:text-gray-100"
                     style={{ fontSize: `${option.value}px` }}
                   >
                     Aa 故事
@@ -1345,7 +1359,7 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <label className="mb-3 block text-sm font-sans text-gray-600 dark:text-gray-300">
+            <label className={`mb-3 block ${settingsLabelClass}`}>
               {t("settings.defaultReadingDepth")}
             </label>
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -1354,21 +1368,21 @@ export default function SettingsPage() {
                   key={layer.level}
                   type="button"
                   onClick={() => setPreferredDepth(layer.level)}
-                  className={`rounded-xl border p-4 text-left transition-colors ${
+                  className={`rounded-2xl border p-4 text-left transition-all ${
                     preferences.preferredDepth === layer.level
-                      ? "border-goose-400 bg-goose-50 dark:border-goose-500 dark:bg-goose-900/20"
-                      : "border-gray-200 hover:border-goose-200 dark:border-gray-700 dark:hover:border-goose-700"
+                      ? "border-[#FBB929] bg-[#FFF5D6] shadow-[0_12px_28px_rgba(232,155,0,0.14)] dark:border-goose-500 dark:bg-goose-900/20"
+                      : "border-[#E8DED8] bg-[#FBF8F4] hover:border-[#FBB929] hover:bg-white dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-goose-700"
                   }`}
                 >
-                  <div className="mb-1 text-sm font-semibold text-gray-800 dark:text-gray-100">
+                  <div className="mb-1 text-sm font-semibold text-[#2F2B28] dark:text-gray-100">
                     {preferences.uiLanguage === "zh"
                       ? layer.displayName.zh
                       : layer.displayName.en}
                   </div>
-                  <div className="mb-2 text-xs font-sans text-gray-500 dark:text-gray-400">
+                  <div className="mb-2 text-xs font-sans text-[#7D746D] dark:text-gray-400">
                     {layer.code} · {layer.readTimeLabel[preferences.uiLanguage]}
                   </div>
-                  <div className="text-sm text-gray-600 dark:text-gray-300">
+                  <div className="text-sm text-[#7D746D] dark:text-gray-300">
                     {layer.description[preferences.uiLanguage]}
                   </div>
                 </button>
@@ -1377,7 +1391,7 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-sans text-gray-600 dark:text-gray-300">
+            <label className={`mb-2 block ${settingsLabelClass}`}>
               {t("settings.narrativeStyle")}
             </label>
             <NarrativeStyleSelector
@@ -1406,13 +1420,13 @@ export default function SettingsPage() {
                 </p>
               </div>
             )}
-            <div className="mt-4 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+            <div className={`mt-4 ${settingsSoftPanelClass}`}>
               <div
                 className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${
                   narrativeStylePresets.length > 0 ? "mb-3" : ""
                 }`}
               >
-                <div className="text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+                <div className={settingsLabelClass}>
                   {preferences.uiLanguage === "zh"
                     ? "自定义叙事风格"
                     : "Custom Narrative Styles"}
@@ -1425,7 +1439,7 @@ export default function SettingsPage() {
                       setStyleModalMode("editor");
                       setIsStyleModalOpen(true);
                     }}
-                    className="rounded-lg border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                    className="gb-button-secondary px-3 py-1.5"
                   >
                     {preferences.uiLanguage === "zh"
                       ? "创建风格"
@@ -1438,7 +1452,7 @@ export default function SettingsPage() {
                       setStyleModalMode("import");
                       setIsStyleModalOpen(true);
                     }}
-                    className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                    className="gb-button-secondary px-3 py-1.5"
                   >
                     {preferences.uiLanguage === "zh" ? "导入 JSON" : "Import JSON"}
                   </button>
@@ -1449,14 +1463,14 @@ export default function SettingsPage() {
                 {narrativeStylePresets.map((preset) => (
                   <div
                     key={preset.id}
-                    className="rounded-xl border border-gray-200 p-3 dark:border-gray-700"
+                    className="rounded-2xl border border-[#E8DED8] bg-white p-3 dark:border-gray-700 dark:bg-gray-900"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="font-semibold text-gray-800 dark:text-gray-100">
+                        <div className="font-semibold text-[#2F2B28] dark:text-gray-100">
                           {preset.name}
                         </div>
-                        <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        <div className="mt-1 text-sm text-[#7D746D] dark:text-gray-400">
                           {preset.description}
                         </div>
                       </div>
@@ -1467,7 +1481,7 @@ export default function SettingsPage() {
                           setStyleModalMode("editor");
                           setIsStyleModalOpen(true);
                         }}
-                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                        className="gb-button-secondary px-3 py-1.5"
                       >
                         {preferences.uiLanguage === "zh" ? "编辑" : "Edit"}
                       </button>
@@ -1476,7 +1490,7 @@ export default function SettingsPage() {
                       <button
                         type="button"
                         onClick={() => handleExportStylePreset(preset)}
-                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                        className="gb-button-secondary px-3 py-1.5"
                       >
                         {preferences.uiLanguage === "zh"
                           ? "复制 JSON"
@@ -1552,7 +1566,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={handleSaveStylePreset}
-                  className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
+                  className="gb-button-primary"
                 >
                   {t("settings.saveStyle")}
                 </button>
@@ -1571,7 +1585,7 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={handleImportStylePreset}
-              className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+              className="gb-button-primary"
             >
               {preferences.uiLanguage === "zh"
                 ? "导入"
@@ -1583,15 +1597,15 @@ export default function SettingsPage() {
         </Modal>
       )}
 
-      <section className={`${tabSectionClass("general")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("general")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {preferences.uiLanguage === "zh"
             ? "深度探索"
             : "Deep Exploration"}
         </h2>
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="space-y-4">
-            <label className="flex items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+            <label className={`${settingsSoftPanelClass} flex items-start gap-3`}>
               <input
                 type="checkbox"
                 checked={preferences.deepExploration.lowCostMode}
@@ -1603,12 +1617,12 @@ export default function SettingsPage() {
                 className="mt-1"
               />
               <div>
-                <div className="font-semibold text-gray-800 dark:text-gray-100">
+                <div className="font-semibold text-[#2F2B28] dark:text-gray-100">
                   {preferences.uiLanguage === "zh"
                     ? "低成本模式"
                     : "Low-cost mode"}
                 </div>
-                <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                <div className="mt-1 text-sm text-[#7D746D] dark:text-gray-400">
                   {preferences.uiLanguage === "zh"
                     ? "先生成大纲或分支地图，再决定逐步展开哪一部分。"
                     : "Generate the outline or branch map first, then decide what to expand step by step."}
@@ -1616,7 +1630,7 @@ export default function SettingsPage() {
               </div>
             </label>
 
-            <label className="flex items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+            <label className={`${settingsSoftPanelClass} flex items-start gap-3`}>
               <input
                 type="checkbox"
                 checked={preferences.deepExploration.autoContinue}
@@ -1628,12 +1642,12 @@ export default function SettingsPage() {
                 className="mt-1"
               />
               <div>
-                <div className="font-semibold text-gray-800 dark:text-gray-100">
+                <div className="font-semibold text-[#2F2B28] dark:text-gray-100">
                   {preferences.uiLanguage === "zh"
                     ? "自动续写 Gaggle"
                     : "Auto-continue Gaggle"}
                 </div>
-                <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                <div className="mt-1 text-sm text-[#7D746D] dark:text-gray-400">
                   {preferences.uiLanguage === "zh"
                     ? "生成大纲后按章节连续推进，直到你主动暂停。"
                     : "After the outline, keep moving chapter by chapter until you pause it."}
@@ -1643,10 +1657,12 @@ export default function SettingsPage() {
           </div>
 
           <div className="grid gap-4">
-            <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-300">
+            <div className={settingsSoftPanelClass}>
+              <div className="text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-300">
               {preferences.uiLanguage === "zh"
                 ? "深度探索用于 Gaggle 和 V-Formation 这类长篇阅读：系统会先生成目录或分支地图，再让你按章节、按分支继续。"
                 : "Deep Exploration powers longer Gaggle and V-Formation reads. Goose Book creates an outline or branch map first, then lets you continue chapter by chapter or branch by branch."}
+              </div>
             </div>
             <div className="rounded-xl border border-goose-200 bg-goose-50 p-4 text-sm font-sans text-goose-800 dark:border-goose-800/30 dark:bg-goose-900/20 dark:text-goose-200">
               {preferences.uiLanguage === "zh"
@@ -1657,8 +1673,8 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className={`${tabSectionClass("api")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("api")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {t("settings.tokenUsage")}
         </h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
@@ -1696,13 +1712,13 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className={`${tabSectionClass("sync")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
+      <section className={settingsSectionClass("sync")}>
         <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h2 className="text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+            <h2 className={settingsHeadingClass}>
               {preferences.uiLanguage === "zh" ? "合集导出" : "Collection export"}
             </h2>
-            <p className="mt-2 max-w-2xl text-sm font-sans text-gray-500 dark:text-gray-400">
+            <p className="mt-2 max-w-2xl text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-400">
               {preferences.uiLanguage === "zh"
                 ? "把收藏、某个标签、学习路径或最近日记整理成一个文件。先选导出范围，再选格式，最后点击导出。"
                 : "Package favorites, a tag, a learning path, or recent journal entries into one file. Choose the scope, choose the format, then export."}
@@ -1713,7 +1729,7 @@ export default function SettingsPage() {
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
           <div className="space-y-5">
             <div>
-              <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+              <div className={`mb-3 ${settingsLabelClass}`}>
                 {preferences.uiLanguage === "zh" ? "导出范围" : "Export scope"}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1740,10 +1756,10 @@ export default function SettingsPage() {
                     key={scope}
                     type="button"
                     onClick={() => setBatchExportScope(scope)}
-                    className={`rounded-full px-4 py-2 text-sm font-sans transition-colors ${
+                    className={`rounded-full px-4 py-2 text-sm font-sans font-black transition-all ${
                       batchExportScope === scope
-                        ? "bg-goose-500 text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                        ? settingsChipActiveClass
+                        : settingsChipInactiveClass
                     }`}
                   >
                     {label}
@@ -1810,15 +1826,15 @@ export default function SettingsPage() {
               />
             )}
 
-            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/30">
-              <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+            <div className={settingsSoftPanelClass}>
+              <div className={`mb-2 ${settingsLabelClass}`}>
                 {batchExportCollection.title}
               </div>
-              <div className="text-sm font-sans text-gray-500 dark:text-gray-400">
+              <div className={settingsMutedClass}>
                 {batchExportCollection.description}
               </div>
               {batchExportCollection.learningPath && (
-                <div className="mt-3 text-xs font-sans text-gray-500 dark:text-gray-400">
+                <div className="mt-3 text-xs font-sans text-[#7D746D] dark:text-gray-400">
                   {preferences.uiLanguage === "zh"
                     ? `已连接 ${batchExportCollection.learningPath.steps.length} 个学习节点`
                     : `${batchExportCollection.learningPath.steps.length} learning steps linked`}
@@ -1829,7 +1845,7 @@ export default function SettingsPage() {
 
           <div className="space-y-5">
             <div>
-              <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+              <div className={`mb-3 ${settingsLabelClass}`}>
                 {preferences.uiLanguage === "zh" ? "预估格式" : "Preview format"}
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -1848,10 +1864,10 @@ export default function SettingsPage() {
                     key={format}
                     type="button"
                     onClick={() => setBatchExportFormat(format)}
-                    className={`rounded-xl border px-4 py-3 text-left text-sm font-sans transition-colors ${
+                    className={`rounded-2xl border px-4 py-3 text-left text-sm font-sans font-black transition-all ${
                       batchExportFormat === format
-                        ? "border-goose-400 bg-goose-50 text-goose-700 dark:border-goose-500 dark:bg-goose-900/20 dark:text-goose-300"
-                        : "border-gray-200 text-gray-700 hover:border-goose-200 dark:border-gray-700 dark:text-gray-200 dark:hover:border-goose-700"
+                        ? "border-[#FBB929] bg-[#FFF5D6] text-[#2F2B28] shadow-[0_12px_28px_rgba(232,155,0,0.14)] dark:border-goose-500 dark:bg-goose-900/20 dark:text-goose-200"
+                        : "border-[#E8DED8] bg-white text-[#7D746D] hover:border-[#FBB929] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:border-goose-700"
                     }`}
                   >
                     {label}
@@ -1879,7 +1895,7 @@ export default function SettingsPage() {
               type="button"
               onClick={() => void handleBatchExport(batchExportFormat)}
               disabled={isBatchExporting}
-              className="w-full rounded-xl bg-goose-500 px-4 py-3 text-sm font-sans font-black text-white transition-colors hover:bg-goose-600 disabled:opacity-50"
+              className="gb-button-primary w-full px-4 py-3 disabled:opacity-50"
             >
               {isBatchExporting
                 ? preferences.uiLanguage === "zh"
@@ -1890,14 +1906,14 @@ export default function SettingsPage() {
                 : "Export selected format"}
             </button>
 
-            <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-300">
+            <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 text-sm font-sans leading-6 text-[#7D746D] dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
               {preferences.uiLanguage === "zh"
                 ? "Markdown 适合二次编辑，EPUB 适合大多数阅读器，Kindle 友好 EPUB 适合导入 Kindle，PDF 适合打印和归档。"
                 : "Markdown is best for editing, EPUB works for most readers, Kindle-friendly EPUB is for Kindle import, and PDF is best for printing or archiving."}
             </div>
 
             {batchExportMessage && (
-              <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-sans text-gray-600 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-300">
+              <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 text-sm font-sans text-[#7D746D] dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
                 {batchExportMessage}
               </div>
             )}
@@ -1905,14 +1921,14 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className={`${tabSectionClass("reading")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("reading")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {t("settings.interestProfile")}
         </h2>
         {interestProfile.topTags.length > 0 ? (
           <div className="grid gap-6 lg:grid-cols-2">
             <div>
-              <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+              <div className={`mb-2 ${settingsLabelClass}`}>
                 Tags
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1952,49 +1968,49 @@ export default function SettingsPage() {
             </div>
           </div>
         ) : (
-          <div className="text-sm font-sans text-gray-500 dark:text-gray-400">
+          <div className="text-sm font-sans text-[#7D746D] dark:text-gray-400">
             {t("settings.noInterestData")}
           </div>
         )}
       </section>
 
-      <section className={`${tabSectionClass("reading")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("reading")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {t("settings.feedbackStats")}
         </h2>
         <div className="flex flex-wrap gap-2">
           {Array.from(feedbackCounts.entries()).map(([kind, count]) => (
             <span
               key={kind}
-              className="rounded-full border border-gray-200 px-3 py-1 text-sm font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
+              className="rounded-full border border-[#E8DED8] bg-white px-3 py-1 text-sm font-sans font-black text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
             >
               {kind} · {count}
             </span>
           ))}
           {feedbackCounts.size === 0 && (
-            <span className="text-sm font-sans text-gray-500 dark:text-gray-400">
+            <span className="text-sm font-sans text-[#7D746D] dark:text-gray-400">
               {t("settings.noInterestData")}
             </span>
           )}
         </div>
       </section>
 
-      <section className={`${tabSectionClass("sync")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("sync")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {t("settings.backupRestore")}
         </h2>
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
             onClick={handleExportBackup}
-            className="rounded-lg bg-goose-500 px-4 py-2 text-sm font-sans text-white transition-colors hover:bg-goose-600"
+            className="gb-button-primary"
           >
             {t("settings.exportBackup")}
           </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-sans text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+            className="gb-button-secondary"
           >
             {t("settings.importBackup")}
           </button>
@@ -2008,8 +2024,8 @@ export default function SettingsPage() {
         </div>
 
         {backupPreview && (
-          <div className="mt-4 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-            <div className="mb-3 text-sm font-semibold text-gray-800 dark:text-gray-100">
+          <div className={`mt-4 ${settingsSoftPanelClass}`}>
+            <div className={`mb-3 ${settingsLabelClass}`}>
               {t("settings.restorePreview")}
             </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -2038,7 +2054,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-4">
-              <label className="text-sm font-sans text-gray-600 dark:text-gray-300">
+              <label className="text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
                 {t("settings.restoreMode")}
               </label>
               <div className="flex gap-2">
@@ -2047,10 +2063,10 @@ export default function SettingsPage() {
                     key={mode}
                     type="button"
                     onClick={() => setRestoreMode(mode)}
-                    className={`rounded-lg px-3 py-2 text-sm font-sans transition-colors ${
+                    className={`rounded-full px-3 py-2 text-sm font-sans font-black transition-all ${
                       restoreMode === mode
-                        ? "bg-goose-500 text-white"
-                        : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                        ? settingsChipActiveClass
+                        : settingsChipInactiveClass
                     }`}
                   >
                     {mode === "merge"
@@ -2062,7 +2078,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={handleRestoreBackup}
-                className="rounded-lg border border-goose-200 px-4 py-2 text-sm font-sans text-goose-700 transition-colors hover:bg-goose-50 dark:border-goose-700 dark:text-goose-300 dark:hover:bg-goose-900/20"
+                className="gb-button-secondary"
               >
                 {t("general.confirm")}
               </button>
@@ -2071,14 +2087,14 @@ export default function SettingsPage() {
         )}
 
         {restoreMessage && (
-          <div className="mt-3 text-sm font-sans text-gray-600 dark:text-gray-300">
+          <div className="mt-3 text-sm font-sans text-[#7D746D] dark:text-gray-300">
             {restoreMessage}
           </div>
         )}
       </section>
 
-      <section className={`${tabSectionClass("about")} mb-10 rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800`}>
-        <h2 className="mb-4 text-xl font-bold text-gray-700 dark:text-gray-200 font-sans">
+      <section className={settingsSectionClass("about")}>
+        <h2 className={`mb-4 ${settingsHeadingClass}`}>
           {preferences.uiLanguage === "zh" ? "统计" : "Statistics"}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -2128,10 +2144,10 @@ export default function SettingsPage() {
 function InfoCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="gb-metric-card">
-      <div className="mb-1 text-sm font-sans text-gray-500 dark:text-gray-400">
+      <div className="mb-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
         {label}
       </div>
-      <div className="break-words text-base font-semibold text-gray-800 dark:text-gray-100">
+      <div className="break-words text-base font-semibold text-[#2F2B28] dark:text-gray-100">
         <AnimatedValue value={value} />
       </div>
     </div>
@@ -2179,7 +2195,7 @@ function ApiConnectivityCard({
 
   return (
     <div className="gb-metric-card">
-      <div className="mb-1 text-sm font-sans text-gray-500 dark:text-gray-400">
+      <div className="mb-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
         {label}
       </div>
       <div
@@ -2188,21 +2204,21 @@ function ApiConnectivityCard({
             ? "text-green-700 dark:text-green-300"
             : status === "failed"
             ? "text-red-700 dark:text-red-300"
-            : "text-gray-800 dark:text-gray-100"
+            : "text-[#2F2B28] dark:text-gray-100"
         }`}
       >
         <span
           className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${
             isAvailable
               ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-200"
-              : "bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+              : "bg-[#F6F1EE] text-[#7D746D] dark:bg-gray-800 dark:text-gray-300"
           }`}
         >
           {isAvailable ? "✓" : checking ? "…" : "!"}
         </span>
         {statusLabel}
       </div>
-      <div className="mt-1 text-xs font-sans text-gray-500 dark:text-gray-400">
+      <div className="mt-1 text-xs font-sans text-[#7D746D] dark:text-gray-400">
         {lang === "zh" ? "上次检查：" : "Last checked: "}
         {timeLabel}
       </div>
@@ -2251,7 +2267,7 @@ function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-gray-950/45 px-3 py-3 backdrop-blur-sm sm:px-4 sm:py-6"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#2F2B28]/45 px-3 py-3 backdrop-blur-sm sm:px-4 sm:py-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -2262,19 +2278,19 @@ function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-[min(44rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800"
+        className="w-full max-w-[min(44rem,calc(100vw-1.5rem))] overflow-hidden rounded-[1.5rem] border border-[#E8DED8] bg-white shadow-[0_28px_80px_rgba(47,43,40,0.18)] dark:border-gray-700 dark:bg-gray-900"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-gray-100 bg-white px-4 py-3 dark:border-gray-700 dark:bg-gray-800 sm:px-6">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-[#E8DED8] bg-white/95 px-4 py-3 backdrop-blur dark:border-gray-700 dark:bg-gray-900/95 sm:px-6">
           <h3
             id={titleId}
-            className="text-lg font-semibold text-gray-800 dark:text-gray-100"
+            className="font-sans text-lg font-black text-[#2F2B28] dark:text-gray-100"
           >
             {title}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full border border-gray-200 px-3 py-1 text-sm font-sans text-gray-600 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+            className="gb-button-secondary rounded-full px-3 py-1"
           >
             ×
           </button>
@@ -2291,7 +2307,7 @@ function Modal({
 function InfoList({ label, values }: { label: string; values: string[] }) {
   return (
     <div>
-      <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+      <div className="mb-2 text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
         {label}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -2299,13 +2315,13 @@ function InfoList({ label, values }: { label: string; values: string[] }) {
           values.map((value) => (
             <span
               key={value}
-              className="rounded-full border border-gray-200 px-3 py-1 text-xs font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
+              className="rounded-full border border-[#E8DED8] bg-white px-3 py-1 text-xs font-sans font-black text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
             >
               <AnimatedValue value={value} />
             </span>
           ))
         ) : (
-          <span className="text-xs font-sans text-gray-500 dark:text-gray-400">
+          <span className="text-xs font-sans text-[#7D746D] dark:text-gray-400">
             —
           </span>
         )}
@@ -2325,14 +2341,14 @@ function MetricCard({
 }) {
   return (
     <div className="gb-metric-card">
-      <div className="mb-1 text-sm font-sans text-gray-500 dark:text-gray-400">
+      <div className="mb-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
         {label}
       </div>
-      <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">
+      <div className="text-2xl font-black text-[#2F2B28] dark:text-gray-100">
         <AnimatedValue value={primaryValue} />
       </div>
       {secondaryValue && (
-        <div className="mt-1 text-sm font-sans text-gray-500 dark:text-gray-400">
+        <div className="mt-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
           {secondaryValue}
         </div>
       )}
@@ -2353,14 +2369,14 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-sans text-gray-600 dark:text-gray-300">
+      <span className="mb-1 block text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
         {label}
       </span>
       <input
         type={type}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+        className="gb-input w-full py-2"
       />
     </label>
   );
@@ -2379,7 +2395,7 @@ function SelectField({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-sans text-gray-600 dark:text-gray-300">
+      <span className="mb-1 block text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
         {label}
       </span>
       <span className="relative block">
@@ -2414,14 +2430,14 @@ function TextAreaField({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-sans text-gray-600 dark:text-gray-300">
+      <span className="mb-1 block text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
         {label}
       </span>
       <textarea
         value={value}
         onChange={(event) => onChange(event.target.value)}
         rows={5}
-        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+        className="gb-input w-full py-2"
       />
     </label>
   );

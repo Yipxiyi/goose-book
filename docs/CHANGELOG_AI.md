@@ -25,6 +25,36 @@
 
 ---
 
+### 2026-05-13 - v0.17.2 Settings / Journey Visual Convergence
+
+#### Summary
+
+解决 v0.17.1 发布后记录的非阻塞视觉债：Settings 与 Journey 的历史 gray surface、控制台式描边按钮和冷色图谱节点收敛到 Goose Book 的暖纸面、鹅黄主操作与书本化信息层级。
+
+#### Changed Files
+
+- `src/app/settings/page.tsx` — 设置页 tab、区块、表单、弹窗、备份/导出、阅读/叙事配置等面板统一使用 `gb-*` 暖色组件样式。
+- `src/components/journey/JourneyDashboard.tsx` — 日记/图谱/路径视图统一卡片、chip、按钮和空状态样式，并移除重复 subtitle。
+- `src/components/journey/KnowledgeGraphCanvas.tsx` — 图谱容器、侧栏、移动节点列表和节点/边颜色切换到品牌暖色系。
+- `package.json` / `package-lock.json` / `public/sw.js` — 版本与 PWA cache namespace 更新到 `0.17.2`。
+
+#### Key Decisions
+
+- 不改 Settings / Journey 的状态管理、数据结构或路由，只做组件级视觉收敛。
+- 知识图谱仍保留 topic/story/tag 的区分，但用鹅黄、深金和 muted ink 替代绿色/靛蓝的控制台配色。
+
+#### Verification
+
+- Browser: Settings desktop, Journey embedded desktop, API modal desktop, Journey mobile, Graph mobile.
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `git diff --check`
+
+#### Remaining Work
+
+- 无已知 Settings / Journey 视觉收敛遗留项。
+
 ### 2026-05-13 - v0.17.1 Design System UI/UX Polish
 
 #### Summary

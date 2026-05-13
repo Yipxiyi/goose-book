@@ -29,10 +29,14 @@ interface RenderNode extends KnowledgeNode {
 }
 
 const TYPE_COLORS = {
-  topic: "#f59e0b",
-  story: "#10b981",
-  tag: "#6366f1",
+  topic: "#FBB929",
+  story: "#E89B00",
+  tag: "#7D746D",
 } as const;
+const WARM_PANEL_CLASS =
+  "rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/50";
+const GRAPH_BUTTON_CLASS =
+  "rounded-full border border-[#E8DED8] bg-white font-sans font-black text-[#7D746D] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800";
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -132,9 +136,9 @@ export function KnowledgeGraphCanvas({
   }, [snapshot.id]);
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+    <div className="gb-surface p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="text-sm font-sans text-gray-500 dark:text-gray-400">
+        <div className="text-sm font-sans text-[#7D746D] dark:text-gray-300">
           {snapshot.nodeCount} nodes · {snapshot.edgeCount} edges
           {hiddenCount > 0 ? ` · +${hiddenCount} ${labels.aggregatedSuffix}` : ""}
         </div>
@@ -142,7 +146,7 @@ export function KnowledgeGraphCanvas({
           <button
             type="button"
             onClick={() => setZoom((current) => clamp(current - 0.12, 0.6, 1.8))}
-            className="h-8 w-8 rounded-full border border-gray-200 text-sm text-gray-600 dark:border-gray-600 dark:text-gray-200"
+            className={`${GRAPH_BUTTON_CLASS} h-8 w-8 text-sm`}
           >
             -
           </button>
@@ -152,14 +156,14 @@ export function KnowledgeGraphCanvas({
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="rounded-full border border-gray-200 px-3 py-1 text-xs font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
+            className={`${GRAPH_BUTTON_CLASS} px-3 py-1 text-xs`}
           >
             {labels.reset}
           </button>
           <button
             type="button"
             onClick={() => setZoom((current) => clamp(current + 0.12, 0.6, 1.8))}
-            className="h-8 w-8 rounded-full border border-gray-200 text-sm text-gray-600 dark:border-gray-600 dark:text-gray-200"
+            className={`${GRAPH_BUTTON_CLASS} h-8 w-8 text-sm`}
           >
             +
           </button>
@@ -167,7 +171,7 @@ export function KnowledgeGraphCanvas({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
-        <div className="hidden min-h-[440px] overflow-hidden rounded-2xl border border-gray-100 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/50 sm:block">
+        <div className="hidden min-h-[440px] overflow-hidden rounded-[1.5rem] border border-[#E8DED8] bg-[#FBF8F4] shadow-inner dark:border-gray-700 dark:bg-gray-900/50 sm:block">
           <svg
             ref={svgRef}
             viewBox="0 0 720 440"
@@ -218,7 +222,7 @@ export function KnowledgeGraphCanvas({
                     y1={source.y}
                     x2={target.x}
                     y2={target.y}
-                    stroke="#94a3b8"
+                    stroke="#D8C8BD"
                     strokeWidth={edgeWidth(edge)}
                     strokeOpacity={edgeOpacity(edge)}
                   />
@@ -247,14 +251,14 @@ export function KnowledgeGraphCanvas({
                       r={node.radius + (highlighted ? 4 : 0)}
                       fill={node.fill}
                       fillOpacity={highlighted ? 0.98 : 0.82}
-                      stroke={highlighted ? "#111827" : "#ffffff"}
+                      stroke={highlighted ? "#2F2B28" : "#ffffff"}
                       strokeWidth={highlighted ? 3 : 2}
                     />
                     <text
                       x={node.x}
                       y={node.y + node.radius + 12}
                       textAnchor="middle"
-                      className="fill-gray-700 text-[10px] font-medium dark:fill-gray-200"
+                      className="fill-[#5E554F] text-[10px] font-medium dark:fill-gray-200"
                     >
                       {node.label.length > 18
                         ? `${node.label.slice(0, 18)}...`
@@ -268,8 +272,8 @@ export function KnowledgeGraphCanvas({
         </div>
 
         <div className="space-y-3">
-          <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-            <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+          <div className={WARM_PANEL_CLASS}>
+            <div className="mb-2 text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
               {labels.legend}
             </div>
             <LegendItem color={TYPE_COLORS.topic} label={labels.topic} />
@@ -277,13 +281,13 @@ export function KnowledgeGraphCanvas({
             <LegendItem color={TYPE_COLORS.tag} label={labels.tag} />
           </div>
 
-          <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50">
-            <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+          <div className={WARM_PANEL_CLASS}>
+            <div className="mb-2 text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
               {labels.hover}
             </div>
             {selectedNode ? (
-              <div className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-                <div className="font-semibold text-gray-800 dark:text-gray-100">
+              <div className="space-y-2 text-sm text-[#7D746D] dark:text-gray-300">
+                <div className="font-semibold text-[#2F2B28] dark:text-gray-100">
                   {clipText(selectedNode.label, 42)}
                 </div>
                 <div>{selectedNode.type}</div>
@@ -297,14 +301,14 @@ export function KnowledgeGraphCanvas({
                 )}
               </div>
             ) : (
-              <div className="text-sm text-gray-500 dark:text-gray-400">
+              <div className="text-sm text-[#7D746D] dark:text-gray-400">
                 {labels.hoverEmpty}
               </div>
             )}
           </div>
 
-          <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/50 sm:hidden">
-            <div className="mb-2 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+          <div className={`${WARM_PANEL_CLASS} sm:hidden`}>
+            <div className="mb-2 text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100">
               {labels.topNodes}
             </div>
             <div className="space-y-2">
@@ -316,7 +320,7 @@ export function KnowledgeGraphCanvas({
                     setSelectedNode(node);
                     onSelectNode?.(node);
                   }}
-                  className="block w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-left text-sm text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                  className="block w-full rounded-xl border border-[#E8DED8] bg-white px-3 py-2 text-left text-sm font-semibold text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
                 >
                   {node.label}
                 </button>
@@ -331,7 +335,7 @@ export function KnowledgeGraphCanvas({
 
 function LegendItem({ color, label }: { color: string; label: string }) {
   return (
-    <div className="mb-2 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+    <div className="mb-2 flex items-center gap-2 text-sm text-[#7D746D] dark:text-gray-300">
       <span
         className="inline-block h-3 w-3 rounded-full"
         style={{ backgroundColor: color }}

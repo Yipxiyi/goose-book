@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CaretRight } from "@phosphor-icons/react";
 import { resolveStoryLanguage } from "@/constants";
 import { KnowledgeGraphCanvas } from "@/components/journey/KnowledgeGraphCanvas";
 import {
@@ -19,6 +20,14 @@ import type { KnowledgeGraphViewMode, KnowledgeNode, LearningPath } from "@/type
 
 type JourneyTab = "journal" | "graph" | "paths";
 const JOURNAL_PAGE_SIZE = 8;
+const SURFACE_CLASS = "gb-surface p-5";
+const SOFT_SURFACE_CLASS = "gb-surface-soft p-4";
+const SECTION_LABEL_CLASS =
+  "mb-3 text-sm font-sans font-black text-[#2F2B28] dark:text-gray-100";
+const MUTED_TEXT_CLASS = "text-sm font-sans text-[#7D746D] dark:text-gray-300";
+const CHIP_ACTIVE_CLASS = "bg-[#FBB929] text-[#2F2B28] shadow-[0_8px_18px_rgba(232,155,0,0.16)]";
+const CHIP_INACTIVE_CLASS =
+  "border border-[#E8DED8] bg-white text-[#7D746D] hover:border-[#FBB929] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800";
 
 interface JourneyDashboardProps {
   embedded?: boolean;
@@ -224,10 +233,10 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
     >
       <div className="mb-8 flex flex-col gap-4">
         <div>
-          <h1 className="mb-3 text-3xl font-bold text-gray-800 dark:text-gray-100">
+          <h1 className="mb-3 font-sans text-3xl font-black text-[#2F2B28] dark:text-gray-100">
             {pageTitle}
           </h1>
-          <p className="text-sm font-sans text-gray-500 dark:text-gray-400">
+          <p className="text-sm font-sans leading-6 text-[#7D746D] dark:text-gray-300">
             {pageSubtitle}
           </p>
         </div>
@@ -249,9 +258,6 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
               onClick={() => setActiveTab("paths")}
             />
           </div>
-          <p className="mt-3 max-w-3xl text-sm font-sans leading-6 text-gray-500 dark:text-gray-400">
-            {pageSubtitle}
-          </p>
         </div>
       </div>
 
@@ -264,8 +270,8 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
       {activeTab === "journal" && (
         <>
           <div className="mb-8 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-            <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-              <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+            <section className={SURFACE_CLASS}>
+              <div className={SECTION_LABEL_CLASS}>
                 {t("journey.currentPath")}
               </div>
               {currentStoryPath.length > 0 ? (
@@ -283,28 +289,28 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                           )
                         )
                       }
-                      className="rounded-full border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
+                      className="gb-button-secondary rounded-full px-3 py-1.5"
                     >
                       {t("journey.exportPath")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab("graph")}
-                      className="rounded-full border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 dark:border-goose-700 dark:text-goose-300"
+                      className="gb-button-secondary rounded-full px-3 py-1.5"
                     >
                       {t("journey.openGraph")}
                     </button>
                   </div>
                 </>
               ) : (
-                <div className="text-sm text-gray-500 dark:text-gray-400">
+                <div className={MUTED_TEXT_CLASS}>
                   {t("journey.empty")}
                 </div>
               )}
             </section>
 
-            <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-              <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+            <section className={SURFACE_CLASS}>
+              <div className={SECTION_LABEL_CLASS}>
                 {t("journey.longestPath")}
               </div>
               {longestPath.length > 0 ? (
@@ -321,13 +327,13 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                         )
                       )
                     }
-                    className="mt-4 rounded-full border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
+                    className="gb-button-secondary mt-4 rounded-full px-3 py-1.5"
                   >
                     {t("journey.exportPath")}
                   </button>
                 </>
               ) : (
-                <div className="text-sm text-gray-500 dark:text-gray-400">
+                <div className={MUTED_TEXT_CLASS}>
                   {t("journey.empty")}
                 </div>
               )}
@@ -339,13 +345,13 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={t("journey.searchPlaceholder")}
-              className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+              className="gb-input w-full"
             />
           </div>
 
           {topFields.length > 0 && (
-            <section className="mb-6 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-              <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+            <section className={`mb-6 ${SURFACE_CLASS}`}>
+              <div className={SECTION_LABEL_CLASS}>
                 {t("journey.recentFields")}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -354,8 +360,8 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                   onClick={() => setJournalTag("")}
                   className={`rounded-full px-3 py-1 text-sm font-sans ${
                     !journalTag
-                      ? "bg-goose-500 text-white"
-                      : "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                      ? CHIP_ACTIVE_CLASS
+                      : CHIP_INACTIVE_CLASS
                   }`}
                 >
                   {t("journey.all")}
@@ -367,8 +373,8 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                     onClick={() => setJournalTag(tag)}
                     className={`rounded-full px-3 py-1 text-sm font-sans ${
                       journalTag === tag
-                        ? "bg-goose-500 text-white"
-                        : "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                        ? CHIP_ACTIVE_CLASS
+                        : CHIP_INACTIVE_CLASS
                     }`}
                   >
                     {tag}
@@ -384,24 +390,24 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                 <Link
                   key={entry.storyId}
                   href={`/reader?id=${entry.storyId}`}
-                  className="block rounded-2xl border border-gray-200 bg-white p-5 transition-colors hover:border-goose-300 dark:border-gray-700 dark:bg-gray-800 dark:hover:border-goose-700"
+                  className="gb-surface block p-5 transition-all hover:-translate-y-0.5 hover:border-[#FBB929] hover:shadow-[0_24px_54px_rgba(47,43,40,0.12)]"
                 >
                   <div className="mb-2 flex items-center justify-between gap-4">
                     <div>
-                      <div className="font-semibold text-gray-800 dark:text-gray-100">
+                      <div className="font-semibold text-[#2F2B28] dark:text-gray-100">
                         {entry.title}
                       </div>
-                      <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                      <div className="mt-1 text-sm text-[#7D746D] dark:text-gray-400">
                         {entry.topic}
                       </div>
                     </div>
-                    <div className="text-xs font-sans text-gray-400 dark:text-gray-500">
+                    <div className="text-xs font-sans text-[#9F948B] dark:text-gray-500">
                       {new Date(entry.lastReadAt).toLocaleDateString(
                         preferences.uiLanguage === "zh" ? "zh-CN" : "en-US"
                       )}
                     </div>
                   </div>
-                  <div className="mb-3 text-sm text-gray-600 dark:text-gray-300">
+                  <div className="mb-3 text-sm text-[#7D746D] dark:text-gray-300">
                     {entry.summary}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -417,7 +423,7 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                 </Link>
               ))}
               {filteredEntries.length > JOURNAL_PAGE_SIZE && (
-                <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 font-sans text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 sm:flex-row sm:items-center sm:justify-between">
+                <div className="gb-surface-soft flex flex-col gap-3 p-4 font-sans text-sm text-[#7D746D] dark:text-gray-300 sm:flex-row sm:items-center sm:justify-between">
                   <span>
                     {preferences.uiLanguage === "zh"
                       ? `第 ${journalPage} / ${totalJournalPages} 页，共 ${filteredEntries.length} 条`
@@ -430,7 +436,7 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                         setJournalPage((page) => Math.max(1, page - 1))
                       }
                       disabled={journalPage <= 1}
-                      className="rounded-full border border-gray-200 px-3 py-1.5 disabled:opacity-40 dark:border-gray-600"
+                      className="gb-button-secondary rounded-full px-3 py-1.5 disabled:opacity-40"
                     >
                       {preferences.uiLanguage === "zh" ? "上一页" : "Previous"}
                     </button>
@@ -442,7 +448,7 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                         )
                       }
                       disabled={journalPage >= totalJournalPages}
-                      className="rounded-full bg-goose-500 px-3 py-1.5 text-white disabled:opacity-40"
+                      className="gb-button-primary rounded-full px-3 py-1.5 disabled:opacity-40"
                     >
                       {preferences.uiLanguage === "zh" ? "下一页" : "Next"}
                     </button>
@@ -451,7 +457,7 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
               )}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500 dark:border-gray-700 dark:text-gray-400">
+            <div className="rounded-[1.5rem] border border-dashed border-[#D8C8BD] bg-[#FBF8F4] p-10 text-center text-[#7D746D] dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-400">
               {t("journey.empty")}
             </div>
           )}
@@ -497,8 +503,8 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                   onClick={() => setGraphTag(tag)}
                   className={`rounded-full px-3 py-1 text-sm font-sans ${
                     graphTag === tag
-                      ? "bg-goose-500 text-white"
-                      : "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                      ? CHIP_ACTIVE_CLASS
+                      : CHIP_INACTIVE_CLASS
                   }`}
                 >
                   {tag}
@@ -526,7 +532,7 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
               }}
             />
           ) : (
-            <div className="rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500 dark:border-gray-700 dark:text-gray-400">
+            <div className="rounded-[1.5rem] border border-dashed border-[#D8C8BD] bg-[#FBF8F4] p-10 text-center text-[#7D746D] dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-400">
               {t("journey.graphEmpty")}
             </div>
           )}
@@ -535,8 +541,8 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
 
       {activeTab === "paths" && (
         <>
-          <section className="mb-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-            <div className="mb-3 text-sm font-sans font-semibold text-gray-700 dark:text-gray-200">
+          <section className={`mb-8 ${SURFACE_CLASS}`}>
+            <div className={SECTION_LABEL_CLASS}>
               {t("journey.pathBuilder")}
             </div>
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
@@ -544,12 +550,12 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                 value={learningGoal}
                 onChange={(event) => setLearningGoal(event.target.value)}
                 placeholder={t("journey.pathGoalPlaceholder")}
-                className="w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                className="gb-input w-full"
               />
               <button
                 type="button"
                 onClick={() => void handleGeneratePath()}
-                className="rounded-2xl bg-goose-500 px-5 py-3 text-sm font-sans text-white"
+                className="gb-button-primary px-5 py-3"
               >
                 {t("journey.pathGenerate")}
               </button>
@@ -566,14 +572,14 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
               {learningPaths.map((path) => (
                 <section
                   key={path.id}
-                  className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800"
+                  className={SURFACE_CLASS}
                 >
                   <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
-                      <div className="font-semibold text-gray-800 dark:text-gray-100">
+                      <div className="font-semibold text-[#2F2B28] dark:text-gray-100">
                         {path.goal}
                       </div>
-                      <div className="mt-1 text-xs font-sans text-gray-500 dark:text-gray-400">
+                      <div className="mt-1 text-xs font-sans text-[#7D746D] dark:text-gray-400">
                         {t("journey.pathSourceStories")}: {path.sourceStoryIds.length}
                       </div>
                     </div>
@@ -585,7 +591,7 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                           exportLearningPathToMarkdown(path)
                         )
                       }
-                      className="rounded-full border border-gray-200 px-3 py-1.5 text-sm font-sans text-gray-600 dark:border-gray-600 dark:text-gray-200"
+                      className="gb-button-secondary rounded-full px-3 py-1.5"
                     >
                       {t("journey.pathExport")}
                     </button>
@@ -595,21 +601,21 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                     {path.steps.map((step, index) => (
                       <div
                         key={step.id}
-                        className="rounded-2xl border border-gray-100 px-4 py-4 dark:border-gray-700"
+                        className={SOFT_SURFACE_CLASS}
                       >
                         <div className="mb-2 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                           <div>
-                            <div className="font-medium text-gray-800 dark:text-gray-100">
+                            <div className="font-medium text-[#2F2B28] dark:text-gray-100">
                               {index + 1}. {step.topic}
                             </div>
-                            <div className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                            <div className="mt-1 text-sm text-[#7D746D] dark:text-gray-300">
                               {step.note}
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleOpenPathStep(path, index)}
-                            className="rounded-full border border-goose-200 px-3 py-1.5 text-sm font-sans text-goose-700 dark:border-goose-700 dark:text-goose-300"
+                            className="gb-button-secondary rounded-full px-3 py-1.5"
                           >
                             {step.generated
                               ? t("journey.pathOpenStory")
@@ -625,7 +631,7 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
                               {tag}
                             </span>
                           ))}
-                          <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-sans text-gray-500 dark:bg-gray-700 dark:text-gray-300">
+                          <span className="rounded-full border border-[#E8DED8] bg-white px-3 py-1 text-xs font-sans font-black text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
                             {step.generated
                               ? t("journey.pathOpenStory")
                               : t("journey.pathOnDemand")}
@@ -638,7 +644,7 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
               ))}
             </div>
           ) : (
-            <div className="rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500 dark:border-gray-700 dark:text-gray-400">
+            <div className="rounded-[1.5rem] border border-dashed border-[#D8C8BD] bg-[#FBF8F4] p-10 text-center text-[#7D746D] dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-400">
               {t("journey.pathEmpty")}
             </div>
           )}
@@ -650,9 +656,9 @@ export function JourneyDashboard({ embedded = false }: JourneyDashboardProps) {
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-      <div className="text-sm font-sans text-gray-500 dark:text-gray-400">{label}</div>
-      <div className="mt-2 text-2xl font-bold text-gray-800 dark:text-gray-100">
+    <div className="gb-metric-card p-5">
+      <div className="text-sm font-sans text-[#7D746D] dark:text-gray-400">{label}</div>
+      <div className="mt-2 text-2xl font-black text-[#2F2B28] dark:text-gray-100">
         {value}
       </div>
     </div>
@@ -672,10 +678,10 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-full px-3 py-1.5 text-sm font-sans ${
+      className={`rounded-full px-3 py-1.5 text-sm font-sans font-black transition-all ${
         active
-          ? "bg-goose-500 text-white"
-          : "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-200"
+          ? CHIP_ACTIVE_CLASS
+          : CHIP_INACTIVE_CLASS
       }`}
     >
       {label}
@@ -692,11 +698,16 @@ function PathPreview({
     <div className="flex flex-wrap items-center gap-2">
       {path.map((step, index) => (
         <div key={step.storyId} className="flex items-center gap-2">
-          <span className="rounded-full bg-goose-50 px-3 py-1 text-sm font-sans text-goose-700 dark:bg-goose-900/20 dark:text-goose-300">
+          <span className="rounded-full border border-[#E8DED8] bg-[#FFF5D6] px-3 py-1 text-sm font-sans font-black text-[#2F2B28] dark:border-goose-800/40 dark:bg-goose-900/20 dark:text-goose-200">
             {step.topic}
           </span>
           {index < path.length - 1 && (
-            <span className="text-gray-400 dark:text-gray-500">→</span>
+            <CaretRight
+              aria-hidden="true"
+              size={14}
+              weight="bold"
+              className="text-[#A89D95] dark:text-gray-500"
+            />
           )}
         </div>
       ))}

@@ -1,5 +1,5 @@
-const SHELL_CACHE = "goose-book-shell-v0.17.1-ui-polish";
-const RUNTIME_CACHE = "goose-book-runtime-v0.17.1-ui-polish";
+const SHELL_CACHE = "goose-book-shell-v0.17.2-settings-journey-polish";
+const RUNTIME_CACHE = "goose-book-runtime-v0.17.2-settings-journey-polish";
 const SHELL_ROUTES = [
   "/",
   "/explore",
