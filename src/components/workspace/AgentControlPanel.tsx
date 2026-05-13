@@ -8,7 +8,9 @@ import {
 } from "@phosphor-icons/react";
 import {
   countWorkspaceReadableUnits,
+  createWorkspaceQualityReport,
   STORY_BIBLE_GENRES,
+  WORKSPACE_QUALITY_PASS_LABELS,
   WRITING_GENRES,
 } from "@/lib/services/writingPipeline";
 import { analyzeWorkspaceStructure } from "@/lib/services/workspaceSkills";
@@ -21,6 +23,9 @@ import type {
   WorkspaceLoreEntryType,
   WorkspaceStoryGraphNodeType,
   WorkspaceGenerationSettings,
+  WorkspaceQualityPassType,
+  WorkspaceReferenceAssetKind,
+  WorkspaceReviewIssueStatus,
   WorkspaceSnapshotPayload,
   WriterMemory,
   WritingGenre,
@@ -49,6 +54,26 @@ const loreTypes: Array<{ value: WorkspaceLoreEntryType; zh: string; en: string }
   { value: "constraint", zh: "写作约束", en: "Constraint" },
 ];
 
+const referenceKinds: Array<{
+  value: WorkspaceReferenceAssetKind;
+  zh: string;
+  en: string;
+}> = [
+  { value: "markdown", zh: "Markdown", en: "Markdown" },
+  { value: "note", zh: "笔记", en: "Note" },
+  { value: "draft-fragment", zh: "草稿片段", en: "Draft Fragment" },
+  { value: "generated-story", zh: "生成故事", en: "Generated Story" },
+  { value: "link", zh: "链接", en: "Link" },
+];
+
+const qualityPasses: WorkspaceQualityPassType[] = [
+  "structure",
+  "continuity",
+  "style",
+  "fact",
+  "publishing",
+];
+
 const levelOptions = [
   { value: 0.1, zh: "很低", en: "Very Low" },
   { value: 0.3, zh: "偏低", en: "Low" },
@@ -73,7 +98,7 @@ export function AgentControlPanel({
   const updateProject = (nextProject: BookProject) => onProjectChange(nextProject);
   const [compareSnapshotId, setCompareSnapshotId] = useState("");
   const [activeSection, setActiveSection] = useState<
-    "world" | "skills" | "plan" | "versions"
+    "world" | "skills" | "plan" | "review" | "publish" | "versions"
   >("world");
   const compareSnapshot =
     project.versionHistory.find((snapshot) => snapshot.id === compareSnapshotId) ??
@@ -93,6 +118,90 @@ export function AgentControlPanel({
   const isStoryBibleEnabled = STORY_BIBLE_GENRES.has(
     project.generationSettings.genre
   );
+
+  const updateProjectMeta = (patch: Partial<BookProject>) => {
+    updateProject({
+      ...project,
+      ...patch,
+    });
+  };
+
+  const addReference = () => {
+    const now = new Date().toISOString();
+    updateProject({
+      ...project,
+      references: [
+        ...project.references,
+        {
+          id: crypto.randomUUID(),
+          kind: "note",
+          title: lang === "zh" ? "新参考素材" : "New Reference",
+          body: "",
+          updatedAt: now,
+        },
+      ],
+    });
+  };
+
+  const updateReference = (
+    referenceId: string,
+    patch: Partial<BookProject["references"][number]>
+  ) => {
+    const now = new Date().toISOString();
+    updateProject({
+      ...project,
+      references: project.references.map((reference) =>
+        reference.id === referenceId
+          ? { ...reference, ...patch, updatedAt: now }
+          : reference
+      ),
+    });
+  };
+
+  const removeReference = (referenceId: string) => {
+    updateProject({
+      ...project,
+      references: project.references.filter(
+        (reference) => reference.id !== referenceId
+      ),
+    });
+  };
+
+  const runQualityPass = (type: WorkspaceQualityPassType) => {
+    const report = createWorkspaceQualityReport(project, type, lang);
+    updateProject({
+      ...project,
+      status: "reviewing",
+      reviewReports: [report, ...project.reviewReports].slice(0, 20),
+    });
+  };
+
+  const updateReviewIssue = (
+    reportId: string,
+    issueId: string,
+    status: WorkspaceReviewIssueStatus
+  ) => {
+    const now = new Date().toISOString();
+    updateProject({
+      ...project,
+      reviewReports: project.reviewReports.map((report) => {
+        if (report.id !== reportId) {
+          return report;
+        }
+        const issues = report.issues.map((issue) =>
+          issue.id === issueId ? { ...issue, status } : issue
+        );
+        const openIssueCount = issues.filter((issue) => issue.status === "open")
+          .length;
+        return {
+          ...report,
+          issues,
+          status: openIssueCount === 0 ? "resolved" : "open",
+          updatedAt: now,
+        };
+      }),
+    });
+  };
 
   const addCharacter = () => {
     const now = new Date().toISOString();
@@ -273,7 +382,7 @@ export function AgentControlPanel({
       </div>
 
       <div
-        className="grid grid-cols-4 gap-1 rounded-[1.25rem] border border-[#E8DED8] bg-[#F6F1EE] p-1 dark:border-gray-700 dark:bg-gray-800"
+        className="grid grid-cols-3 gap-1 rounded-[1.25rem] border border-[#E8DED8] bg-[#F6F1EE] p-1 dark:border-gray-700 dark:bg-gray-800 sm:grid-cols-6"
         role="tablist"
         aria-label={lang === "zh" ? "Workspace 检查器" : "Workspace inspector"}
       >
@@ -290,10 +399,22 @@ export function AgentControlPanel({
           onClick={() => setActiveSection("skills")}
         />
         <InspectorTab
+          active={activeSection === "review"}
+          controls="workspace-inspector-review"
+          label={lang === "zh" ? "检查" : "Review"}
+          onClick={() => setActiveSection("review")}
+        />
+        <InspectorTab
           active={activeSection === "plan"}
           controls="workspace-inspector-plan"
           label={lang === "zh" ? "规划" : "Plan"}
           onClick={() => setActiveSection("plan")}
+        />
+        <InspectorTab
+          active={activeSection === "publish"}
+          controls="workspace-inspector-publish"
+          label={lang === "zh" ? "出版" : "Publish"}
+          onClick={() => setActiveSection("publish")}
         />
         <InspectorTab
           active={activeSection === "versions"}
@@ -305,6 +426,147 @@ export function AgentControlPanel({
 
       {activeSection === "plan" && (
         <div id="workspace-inspector-plan" role="tabpanel" className="space-y-4">
+      <Panel title={lang === "zh" ? "项目设定" : "Project Setup"}>
+        <SelectField
+          label={lang === "zh" ? "状态" : "Status"}
+          value={project.status}
+          onChange={(status) =>
+            updateProjectMeta({ status: status as BookProject["status"] })
+          }
+          options={[
+            { value: "planning", label: lang === "zh" ? "规划中" : "Planning" },
+            { value: "drafting", label: lang === "zh" ? "写作中" : "Drafting" },
+            { value: "reviewing", label: lang === "zh" ? "检查中" : "Reviewing" },
+            { value: "publishing", label: lang === "zh" ? "出版准备" : "Publishing" },
+            { value: "completed", label: lang === "zh" ? "已完成" : "Completed" },
+          ]}
+        />
+        <Field
+          label={lang === "zh" ? "目标读者" : "Target Reader"}
+          help={
+            lang === "zh"
+              ? "这本书主要写给谁。"
+              : "Who this book is primarily written for."
+          }
+          value={project.targetReader ?? ""}
+          onChange={(targetReader) => updateProjectMeta({ targetReader })}
+        />
+        <TextArea
+          label={lang === "zh" ? "写作目标" : "Writing Goal"}
+          help={
+            lang === "zh"
+              ? "定义完成后希望读者带走什么。"
+              : "Define what the reader should carry away when the book is finished."
+          }
+          value={project.writingGoal ?? ""}
+          onChange={(writingGoal) => updateProjectMeta({ writingGoal })}
+        />
+      </Panel>
+
+      <Panel title={lang === "zh" ? "Style Guide" : "Style Guide"}>
+        <TextArea
+          label={lang === "zh" ? "语气" : "Tone"}
+          value={project.styleGuide.tone}
+          onChange={(tone) =>
+            updateProjectMeta({
+              styleGuide: {
+                ...project.styleGuide,
+                tone,
+                updatedAt: new Date().toISOString(),
+              },
+            })
+          }
+        />
+        <TextArea
+          label={lang === "zh" ? "避免" : "Avoid"}
+          value={project.styleGuide.avoid}
+          onChange={(avoid) =>
+            updateProjectMeta({
+              styleGuide: {
+                ...project.styleGuide,
+                avoid,
+                updatedAt: new Date().toISOString(),
+              },
+            })
+          }
+        />
+        <TextArea
+          label={lang === "zh" ? "偏好" : "Prefer"}
+          value={project.styleGuide.prefer}
+          onChange={(prefer) =>
+            updateProjectMeta({
+              styleGuide: {
+                ...project.styleGuide,
+                prefer,
+                updatedAt: new Date().toISOString(),
+              },
+            })
+          }
+        />
+      </Panel>
+
+      <Panel
+        title={lang === "zh" ? "参考素材" : "References"}
+        actionLabel={lang === "zh" ? "新增参考素材" : "Add reference"}
+        onAction={addReference}
+      >
+        {project.references.map((reference) => (
+          <div
+            key={reference.id}
+            className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
+          >
+            <div className="mb-2 flex items-center gap-2">
+              <SelectField
+                label={lang === "zh" ? "类型" : "Kind"}
+                value={reference.kind}
+                onChange={(kind) =>
+                  updateReference(reference.id, {
+                    kind: kind as WorkspaceReferenceAssetKind,
+                  })
+                }
+                options={referenceKinds.map((item) => ({
+                  value: item.value,
+                  label: lang === "zh" ? item.zh : item.en,
+                }))}
+              />
+              <IconButton
+                label={lang === "zh" ? "删除参考素材" : "Delete reference"}
+                onClick={() => removeReference(reference.id)}
+                danger
+              >
+                <Trash size={14} weight="bold" />
+              </IconButton>
+            </div>
+            <Field
+              label={lang === "zh" ? "标题" : "Title"}
+              value={reference.title}
+              onChange={(title) => updateReference(reference.id, { title })}
+            />
+            <Field
+              label={lang === "zh" ? "来源链接" : "Source URL"}
+              value={reference.sourceUrl ?? ""}
+              onChange={(sourceUrl) =>
+                updateReference(reference.id, {
+                  sourceUrl: sourceUrl.trim() || undefined,
+                })
+              }
+            />
+            <TextArea
+              label={lang === "zh" ? "内容" : "Body"}
+              value={reference.body}
+              onChange={(body) => updateReference(reference.id, { body })}
+            />
+          </div>
+        ))}
+        {project.references.length === 0 && (
+          <EmptyState>
+            {lang === "zh"
+              ? "还没有参考素材。非虚构或知识类写作建议添加来源、笔记或草稿片段。"
+              : "No references yet. Non-fiction or knowledge writing should include sources, notes, or draft fragments."}
+          </EmptyState>
+        )}
+      </Panel>
+
       <Panel title={lang === "zh" ? "基础设置" : "Controls"}>
         <SelectField
           label={lang === "zh" ? "文体" : "Genre"}
@@ -736,6 +998,220 @@ export function AgentControlPanel({
       </div>
       )}
 
+      {activeSection === "review" && (
+      <div id="workspace-inspector-review" role="tabpanel" className="space-y-4">
+      <Panel title={lang === "zh" ? "Quality Passes" : "Quality Passes"}>
+        <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+          {lang === "zh"
+            ? "运行结构、连续性、风格、事实和出版检查。结果会保存为可处理的报告，不会自动改写正文。"
+            : "Run structure, continuity, style, fact, and publishing checks. Reports are saved as actionable notes and never rewrite prose automatically."}
+        </p>
+        <div className="grid gap-2">
+          {qualityPasses.map((passType) => (
+            <button
+              key={passType}
+              type="button"
+              onClick={() => runQualityPass(passType)}
+              className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 text-left transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800"
+            >
+              <span className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                {WORKSPACE_QUALITY_PASS_LABELS[passType][lang]}
+              </span>
+              <span className="mt-1 block font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                {passType === "structure"
+                  ? lang === "zh"
+                    ? "检查章节顺序、空章节和结构缺口。"
+                    : "Checks chapter order, empty chapters, and structural gaps."
+                  : passType === "continuity"
+                  ? lang === "zh"
+                    ? "检查时间线、记忆和前后设定。"
+                    : "Checks timeline, memory, and continuity constraints."
+                  : passType === "style"
+                  ? lang === "zh"
+                    ? "检查作者声音和 AI 味。"
+                    : "Checks authorial voice and AI-like phrasing."
+                  : passType === "fact"
+                  ? lang === "zh"
+                    ? "检查引用素材和事实支撑。"
+                    : "Checks reference material and factual support."
+                  : lang === "zh"
+                  ? "检查描述、长度和导出准备度。"
+                  : "Checks description, manuscript length, and export readiness."}
+              </span>
+            </button>
+          ))}
+        </div>
+      </Panel>
+
+      <Panel title={lang === "zh" ? "检查报告" : "Review Reports"}>
+        {project.reviewReports.map((report) => (
+          <div
+            key={report.id}
+            className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                  {report.title}
+                </div>
+                <p className="mt-1 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                  {report.summary}
+                </p>
+              </div>
+              <span className="rounded-full bg-white px-2 py-1 font-sans text-[0.65rem] font-black uppercase tracking-[0.08em] text-[#7D746D] dark:bg-gray-900">
+                {report.status}
+              </span>
+            </div>
+            <div className="mt-3 space-y-2">
+              {report.issues.map((issue) => (
+                <div
+                  key={issue.id}
+                  className="rounded-2xl border border-[#E8DED8] bg-white p-3 dark:border-gray-700 dark:bg-gray-900"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-sans text-xs font-black uppercase tracking-[0.08em] text-[#E89B00]">
+                      {issue.severity}
+                    </span>
+                    <span className="font-sans text-[0.7rem] font-bold text-[#7D746D]">
+                      {issue.status}
+                    </span>
+                  </div>
+                  <p className="mt-2 font-sans text-sm font-black leading-5 text-[#2F2B28] dark:text-gray-100">
+                    {issue.issue}
+                  </p>
+                  <p className="mt-1 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                    {issue.suggestion}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <IssueButton
+                      label={lang === "zh" ? "标记已处理" : "Apply"}
+                      onClick={() =>
+                        updateReviewIssue(report.id, issue.id, "applied")
+                      }
+                    />
+                    <IssueButton
+                      label={lang === "zh" ? "忽略" : "Ignore"}
+                      onClick={() =>
+                        updateReviewIssue(report.id, issue.id, "ignored")
+                      }
+                    />
+                    <IssueButton
+                      label={lang === "zh" ? "手动编辑" : "Edit Manually"}
+                      onClick={() => {
+                        if (issue.chapterId) {
+                          updateProjectMeta({ activeChapterId: issue.chapterId });
+                        }
+                      }}
+                    />
+                    <IssueButton
+                      label={lang === "zh" ? "重新打开" : "Reopen"}
+                      onClick={() =>
+                        updateReviewIssue(report.id, issue.id, "open")
+                      }
+                    />
+                  </div>
+                </div>
+              ))}
+              {report.issues.length === 0 && (
+                <EmptyState>
+                  {lang === "zh" ? "这次检查没有发现问题。" : "This pass found no issues."}
+                </EmptyState>
+              )}
+            </div>
+          </div>
+        ))}
+        {project.reviewReports.length === 0 && (
+          <EmptyState>
+            {lang === "zh" ? "还没有检查报告。" : "No review reports yet."}
+          </EmptyState>
+        )}
+      </Panel>
+      </div>
+      )}
+
+      {activeSection === "publish" && (
+      <div id="workspace-inspector-publish" role="tabpanel" className="space-y-4">
+      <Panel title={lang === "zh" ? "Publishing Preparation" : "Publishing Preparation"}>
+        <TextArea
+          label={lang === "zh" ? "图书描述" : "Book Description"}
+          value={project.publishingMetadata.description}
+          onChange={(description) =>
+            updateProjectMeta({
+              status: "publishing",
+              publishingMetadata: {
+                ...project.publishingMetadata,
+                description,
+                updatedAt: new Date().toISOString(),
+              },
+            })
+          }
+        />
+        <TextArea
+          label={lang === "zh" ? "引言" : "Introduction"}
+          value={project.publishingMetadata.introduction}
+          onChange={(introduction) =>
+            updateProjectMeta({
+              publishingMetadata: {
+                ...project.publishingMetadata,
+                introduction,
+                updatedAt: new Date().toISOString(),
+              },
+            })
+          }
+        />
+        <TextArea
+          label={lang === "zh" ? "封底文案" : "Back Cover Text"}
+          value={project.publishingMetadata.backCoverText}
+          onChange={(backCoverText) =>
+            updateProjectMeta({
+              publishingMetadata: {
+                ...project.publishingMetadata,
+                backCoverText,
+                updatedAt: new Date().toISOString(),
+              },
+            })
+          }
+        />
+        <TextArea
+          label={lang === "zh" ? "致谢" : "Acknowledgements"}
+          value={project.publishingMetadata.acknowledgements}
+          onChange={(acknowledgements) =>
+            updateProjectMeta({
+              publishingMetadata: {
+                ...project.publishingMetadata,
+                acknowledgements,
+                updatedAt: new Date().toISOString(),
+              },
+            })
+          }
+        />
+        <SelectField
+          label={lang === "zh" ? "导出格式" : "Export Format"}
+          value={project.publishingMetadata.exportFormat}
+          onChange={(exportFormat) =>
+            updateProjectMeta({
+              publishingMetadata: {
+                ...project.publishingMetadata,
+                exportFormat: exportFormat as BookProject["publishingMetadata"]["exportFormat"],
+                updatedAt: new Date().toISOString(),
+              },
+            })
+          }
+          options={[
+            { value: "markdown", label: "Markdown" },
+            { value: "epub", label: "EPUB" },
+            { value: "pdf", label: "PDF" },
+          ]}
+        />
+        <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+          {lang === "zh"
+            ? "导出按钮在顶部图书工具栏。发布版本仍走现有 Publish Edition，私有草稿、参考素材和检查报告不会进入公开版本。"
+            : "Use the top book toolbar to export. Publish Edition still uses the existing public flow; private drafts, references, and review reports are not included in public editions."}
+        </p>
+      </Panel>
+      </div>
+      )}
+
       {activeSection === "versions" && (
       <div id="workspace-inspector-versions" role="tabpanel" className="space-y-4">
       <Panel title={lang === "zh" ? "版本历史" : "Version History"}>
@@ -987,6 +1463,24 @@ function IconButton({
       }`}
     >
       {children}
+    </button>
+  );
+}
+
+function IssueButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-3 py-1.5 font-sans text-[0.7rem] font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+    >
+      {label}
     </button>
   );
 }

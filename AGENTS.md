@@ -16,14 +16,26 @@ Goose Book 是一款基于 LLM 的知识故事化 Web 应用。用户输入好�
 
 ### 必读文档
 
-开始任何任务前，必须先阅读以下文档：
+开始任何任务前，先按任务复杂度选择最小安全阅读面：
+
+#### 默认入口
 
 1. `AGENTS.md` — 本文件，项目规则
-2. `docs/PRD.md` — 产品需求文档
-3. `docs/SPEC.md` — 技术规格文档
-4. `docs/CODE_STYLE.md` — 代码风格规范
-5. `docs/ARCHITECTURE.md` — 架构说明
-6. `docs/TASKS.md` — 任务池
+2. `docs/PROJECT_BRIEF.md` — 项目简报与 OpenArc 入口
+3. `docs/CODE_STYLE.md` — 代码风格规范
+4. `docs/TASKS.md` — 任务池
+
+#### 按需读取
+
+- `docs/PRD.md` — 产品需求文档
+- `docs/SPEC.md` — 技术规格文档
+- `docs/ARCHITECTURE.md` — 架构说明
+- `docs/CHANGELOG_AI.md` — 最近 AI 协作变更记录
+- `docs/MIGRATION_OPENARC.md` — OpenArc 结构迁移映射
+- `docs/SUPABASE_SYNC.md` — 官方云同步细节
+
+中长任务、复杂任务、排障任务、跨模块任务、发布任务，仍必须读取
+`PRD` / `SPEC` / `ARCHITECTURE` 中与任务相关的部分后再执行。
 
 涉及 UI、品牌、插画、交互或素材生成的任务，还必须始终先阅读：
 
@@ -48,8 +60,8 @@ components already exist.
 
 ### 素材系统
 
-- 涉及 UI、品牌、插画、交互或素材生成时，必须使用并遵守 `docs/Assets/` 下定义的资产系统。
-- 除非用户明确要求，不要在 `docs/Assets/` 之外创建随机素材目录或平行资产结构。
+- 涉及 UI、品牌、插画、交互或素材生成时，必须使用并遵守 `docs/assets/` 下定义的资产系统。
+- 除非用户明确要求，不要在 `docs/assets/` 之外创建随机素材目录或平行资产结构。
 
 ### 工作流程
 
@@ -58,6 +70,14 @@ components already exist.
 3. **编码时**：严格遵守 CODE_STYLE.md 中的规范
 4. **完成后**：更新 `docs/CHANGELOG_AI.md` 记录变更
 5. **遇到不确定**：标记为 `TBD`，不要编造
+
+### OpenArc 结构规则
+
+- `AGENTS.md` 是当前 agent 规则源；`CLAUDE.md` 仅作为 Claude 适配入口，避免双源漂移。
+- `docs/PROJECT_BRIEF.md` 是短上下文入口；不要把长 PRD/SPEC 内容复制进去。
+- `docs/specs/` 是规格文档目录；`docs/plans/` 是计划文档目录；`docs/tasks/` 是任务索引，当前指向 `docs/TASKS.md`。
+- `docs/archive/` 不属于默认阅读路径；只在需要历史追溯时读取。
+- 不要移动或重命名既有 spec、plan、asset 路径，除非用户明确确认。
 
 ### 发布与部署行为
 

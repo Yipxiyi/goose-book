@@ -27,6 +27,14 @@ test("manages workspace chapters, memory panels, graph, and snapshots", async ({
   await page.getByLabel(/下移章节|Move chapter down/).first().click();
   await page.getByLabel(/删除章节|Delete chapter/).first().click();
 
+  await page.getByRole("tab", { name: /^规划$|^Plan$/ }).click();
+  await page.getByLabel(/文体|Genre/).selectOption("novel");
+  await page.getByRole("textbox", { name: /目标读者|Target Reader/ }).fill("curious readers");
+  await page.getByRole("textbox", { name: /写作目标|Writing Goal/ }).fill("help readers understand how the moving library works");
+  await page.getByLabel(/新增参考素材|Add reference/).click();
+  await page.getByRole("textbox", { name: /来源链接|Source URL/ }).fill("https://example.com/library");
+
+  await page.getByRole("tab", { name: /^世界$|^World$/ }).click();
   await page.getByLabel(/新增角色|Add character/).click();
   await expect(page.getByRole("textbox", { name: /姓名|Name/ })).toHaveValue(
     /未命名角色|Unnamed Character/
@@ -54,6 +62,16 @@ test("manages workspace chapters, memory panels, graph, and snapshots", async ({
   await expect(page.getByText("Story Graph")).toBeVisible();
   await expect(page.getByText(/节点|Nodes/)).toBeVisible();
   await expect(page.getByText(/结构分析|Structure Signals/)).toBeVisible();
+
+  await page.getByRole("tab", { name: /^检查$|^Review$/ }).click();
+  await page.getByRole("button", { name: /出版检查|Publishing Pass/ }).click();
+  await expect(page.getByText(/检查报告|Review Reports/)).toBeVisible();
+  await page.getByRole("button", { name: /标记已处理|Apply/ }).first().click();
+
+  await page.getByRole("tab", { name: /^出版$|^Publish$/ }).click();
+  await page.getByRole("textbox", { name: /图书描述|Book Description/ }).fill("A small book about a moving library.");
+  await expect(page.getByText(/Publishing Preparation|出版准备/)).toBeVisible();
+
   await page.getByRole("tab", { name: /^技能$|^Skills$/ }).click();
   await page.getByRole("button", { name: /人味润色|Humanize Prose/ }).click();
   await expect(
@@ -71,8 +89,10 @@ test("manages workspace chapters, memory panels, graph, and snapshots", async ({
   await expect(page.getByText(/字数差|Words delta/)).toBeVisible();
   await expect(page.getByText(/变化章节|Changed chapters/)).toBeVisible();
 
-  await expect(page.getByText(/沉浸阅读预览|Immersive reading preview/)).toBeVisible();
-  await expect(page.getByText(/排版同步|Typography sync/)).toBeVisible();
-  await page.getByRole("button", { name: /手机预览|Mobile preview/ }).click();
-  await expect(page.locator(".prose").getByText(/map points to a room/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /导出图书|Export Book/ })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /发布版本|Publish Edition/ })
+  ).toBeVisible();
 });

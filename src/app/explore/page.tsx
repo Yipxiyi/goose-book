@@ -864,7 +864,11 @@ export default function ExplorePage() {
           type="button"
           onClick={() =>
             activeEntryTab === "workspace"
-              ? router.push("/workspace?new=1")
+              ? router.push(
+                  topic.trim()
+                    ? `/workspace?new=1&idea=${encodeURIComponent(topic.trim())}`
+                    : "/workspace?new=1"
+                )
               : void handleSubmit()
           }
           disabled={

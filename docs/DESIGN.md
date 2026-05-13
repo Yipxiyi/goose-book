@@ -271,7 +271,7 @@ Sticker direction:
 - Plastic or paper-sticker feeling
 - Collectible
 
-Use existing assets in `docs/Assets/` and `public/brand/` before creating new
+Use existing assets in `docs/assets/` and `public/brand/` before creating new
 asset folders. Do not create parallel random asset directories.
 
 ---

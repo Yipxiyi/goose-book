@@ -17,6 +17,7 @@ export default function WorkspacePage() {
   const projectId = searchParams.get("id");
   const storyId = searchParams.get("storyId");
   const createNew = searchParams.get("new") === "1";
+  const idea = searchParams.get("idea") ?? "";
   const initializedRef = useRef("");
   const [hasLoadedWorkspaceData, setHasLoadedWorkspaceData] = useState(false);
   const { preferences } = usePreferencesStore();
@@ -37,7 +38,7 @@ export default function WorkspacePage() {
   }, [loadBookProjects, loadStories]);
 
   useEffect(() => {
-    const key = `${projectId ?? ""}:${storyId ?? ""}:${createNew}`;
+    const key = `${projectId ?? ""}:${storyId ?? ""}:${createNew}:${idea}`;
     if (!hasLoadedWorkspaceData || initializedRef.current === key || projectId) {
       return;
     }
@@ -72,7 +73,8 @@ export default function WorkspacePage() {
           preferences.storyLanguagePreference,
           preferences.uiLanguage
         ),
-        preferences.uiLanguage
+        preferences.uiLanguage,
+        idea
       );
       void saveBookProjectAction(project).then(() =>
         router.replace(`/workspace?id=${project.id}`)
@@ -82,6 +84,7 @@ export default function WorkspacePage() {
     bookProjects,
     createNew,
     hasLoadedWorkspaceData,
+    idea,
     preferences,
     projectId,
     router,

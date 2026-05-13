@@ -365,6 +365,8 @@ export interface BookChapterDraft {
   stage: WritingPipelineStage;
   summary: string;
   content: string;
+  notes?: string[];
+  reviewReportIds?: string[];
   updatedAt: string;
 }
 
@@ -436,6 +438,76 @@ export type WorkspaceSkillCategory =
   | "character"
   | "editing";
 
+export type BookProjectStatus =
+  | "planning"
+  | "drafting"
+  | "reviewing"
+  | "publishing"
+  | "completed";
+
+export type WorkspaceReferenceAssetKind =
+  | "markdown"
+  | "note"
+  | "draft-fragment"
+  | "generated-story"
+  | "link";
+
+export type WorkspaceQualityPassType =
+  | "structure"
+  | "continuity"
+  | "style"
+  | "fact"
+  | "publishing";
+
+export type WorkspaceReviewIssueStatus = "open" | "applied" | "ignored";
+
+export interface WorkspaceStyleGuide {
+  tone: string;
+  avoid: string;
+  prefer: string;
+  notes: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceReferenceAsset {
+  id: string;
+  kind: WorkspaceReferenceAssetKind;
+  title: string;
+  body: string;
+  sourceUrl?: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceReviewIssue {
+  id: string;
+  severity: "low" | "medium" | "high";
+  chapterId?: string;
+  issue: string;
+  suggestion: string;
+  status: WorkspaceReviewIssueStatus;
+}
+
+export interface WorkspaceReviewReport {
+  id: string;
+  projectId?: string;
+  type: WorkspaceQualityPassType;
+  title: string;
+  summary: string;
+  issues: WorkspaceReviewIssue[];
+  status: "open" | "resolved" | "ignored";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkspacePublishingMetadata {
+  description: string;
+  introduction: string;
+  backCoverText: string;
+  acknowledgements: string;
+  exportFormat: "markdown" | "epub" | "pdf";
+  updatedAt: string;
+}
+
 export interface WorkspaceSkillPreset {
   id: string;
   category: WorkspaceSkillCategory;
@@ -454,12 +526,19 @@ export interface WorkspaceSnapshotPayload {
   subtitle?: string;
   topic: string;
   genre: WritingGenre;
+  status: BookProjectStatus;
+  targetReader?: string;
+  writingGoal?: string;
   chapters: BookChapterDraft[];
   outline: WorkspaceOutlineNode[];
   characters: WorkspaceCharacterProfile[];
   lore: WorkspaceLoreEntry[];
   storyBible: StoryBible;
   writerMemory: WriterMemory;
+  styleGuide: WorkspaceStyleGuide;
+  references: WorkspaceReferenceAsset[];
+  reviewReports: WorkspaceReviewReport[];
+  publishingMetadata: WorkspacePublishingMetadata;
   storyGraph: WorkspaceStoryGraph;
   generationSettings: WorkspaceGenerationSettings;
   activeChapterId?: string;
@@ -481,12 +560,19 @@ export interface BookProject {
   sourceStoryId?: string;
   cover?: StoryCover;
   genre: WritingGenre;
+  status: BookProjectStatus;
+  targetReader?: string;
+  writingGoal?: string;
   chapters: BookChapterDraft[];
   outline: WorkspaceOutlineNode[];
   characters: WorkspaceCharacterProfile[];
   lore: WorkspaceLoreEntry[];
   storyBible: StoryBible;
   writerMemory: WriterMemory;
+  styleGuide: WorkspaceStyleGuide;
+  references: WorkspaceReferenceAsset[];
+  reviewReports: WorkspaceReviewReport[];
+  publishingMetadata: WorkspacePublishingMetadata;
   storyGraph: WorkspaceStoryGraph;
   skillDock: WorkspaceSkillPreset[];
   versionHistory: WorkspaceVersionSnapshot[];

@@ -13,7 +13,7 @@
 ## Delivery Rules
 
 - [ ] Follow `AGENTS.md`, `docs/PRD.md`, `docs/SPEC.md`, `docs/CODE_STYLE.md`, `docs/ARCHITECTURE.md`, and `docs/TASKS.md` before each version starts.
-- [ ] Do not overwrite existing unrelated user changes, including the current edits in `docs/TASKS.md` and the untracked `docs/goose-book-versioned-specs/` files.
+- [ ] Do not overwrite existing unrelated user changes, including the current edits in `docs/TASKS.md` and the untracked `docs/specs/` files.
 - [ ] Do not begin the next version until the current version has:
   - [ ] implementation finished,
   - [ ] verification commands run fresh,

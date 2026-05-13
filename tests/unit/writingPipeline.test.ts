@@ -8,6 +8,8 @@ import {
   deleteBookChapter,
   duplicateBookChapter,
   createStoryFromBookProject,
+  createWorkspaceQualityReport,
+  createBlankBookProject,
   getWritingGenreStrategy,
   moveBookChapter,
   normalizeBookProject,
@@ -222,5 +224,58 @@ describe("writing pipeline", () => {
     expect(restored.generationSettings.pacing).toBe("lyrical");
     expect(restored.generationSettings.creativity).toBe(0.8);
     expect(restored.activeChapterId).toBe(project.chapters[1]?.id);
+  });
+
+  it("normalizes 0.17 workspace fields and creates quality reports", () => {
+    const project = createBookProjectFromStory(makeStory());
+    const legacyProject = {
+      ...project,
+      status: undefined,
+      targetReader: undefined,
+      writingGoal: undefined,
+      styleGuide: undefined,
+      references: undefined,
+      reviewReports: undefined,
+      publishingMetadata: undefined,
+    };
+    const normalized = normalizeBookProject(legacyProject as typeof project);
+    const report = createWorkspaceQualityReport(normalized, "publishing", "en");
+    const story = createStoryFromBookProject({
+      ...normalized,
+      references: [
+        {
+          id: "ref-1",
+          kind: "link",
+          title: "Tunnel notes",
+          body: "Reference note",
+          sourceUrl: "https://example.com/tunnel",
+          updatedAt: "2026-05-13T00:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(normalized.status).toBe("planning");
+    expect(normalized.styleGuide.avoid).toContain("Avoid robotic transitions");
+    expect(normalized.publishingMetadata.exportFormat).toBe("markdown");
+    expect(report.type).toBe("publishing");
+    expect(report.status).toBe("open");
+    expect(report.issues.some((issue) => issue.status === "open")).toBe(true);
+    expect(story.sourceReferences).toEqual(["https://example.com/tunnel"]);
+  });
+
+  it("creates blank projects from an idea prompt", () => {
+    const project = createBlankBookProject(
+      "en",
+      "en",
+      "A short book about coffee culture"
+    );
+
+    expect(project.title).toBe("A short book about coffee culture");
+    expect(project.topic).toBe("A short book about coffee culture");
+    expect(project.writingGoal).toBe("A short book about coffee culture");
+    expect(project.storyBible.premise).toBe("A short book about coffee culture");
+    expect(project.publishingMetadata.description).toBe(
+      "A short book about coffee culture"
+    );
   });
 });

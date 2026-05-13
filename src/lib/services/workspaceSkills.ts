@@ -315,6 +315,20 @@ function buildWorkspaceSkillPrompt(
   const loreMemory = project.lore
     .map((entry) => `${entry.type}: ${entry.title} - ${entry.body}`)
     .join("\n");
+  const referenceMemory = project.references
+    .map((entry) =>
+      [entry.kind, entry.title, entry.sourceUrl, entry.body].filter(Boolean).join(" | ")
+    )
+    .join("\n");
+  const previousChapters = project.chapters
+    .filter((chapter) => chapter.id !== activeChapter?.id)
+    .sort((left, right) => left.order - right.order)
+    .map((chapter) =>
+      `${chapter.order}. ${chapter.title}\nGoal: ${
+        chapter.summary || "unwritten"
+      }\nExcerpt: ${(chapter.content || "").slice(0, 900) || "[empty]"}`
+    )
+    .join("\n\n");
 
   return [
     `Skill: ${skill.label.en}`,
@@ -328,8 +342,13 @@ function buildWorkspaceSkillPrompt(
     `Story Bible structure: ${project.storyBible.structure || "unwritten"}`,
     `World notes: ${project.storyBible.worldNotes || "unwritten"}`,
     `Writer voice: ${project.writerMemory.voiceNotes || "unwritten"}`,
+    `Style guide tone: ${project.styleGuide.tone || "unwritten"}`,
+    `Style guide avoid: ${project.styleGuide.avoid || "unwritten"}`,
+    `Style guide prefer: ${project.styleGuide.prefer || "unwritten"}`,
     `Characters:\n${characterMemory || "none"}`,
     `Lore:\n${loreMemory || "none"}`,
+    `Reference material:\n${referenceMemory || "none"}`,
+    `Previous chapters:\n${previousChapters || "none"}`,
     `Structure signals:\n${structureIssues || "none"}`,
     activeChapter
       ? `Active chapter: ${activeChapter.title}\nGoal: ${

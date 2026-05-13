@@ -1,5 +1,10 @@
 # Goose Book — Claude Code 项目规则
 
+> Canonical note: shared repository rules now live in `AGENTS.md`.
+> This file is a Claude-specific adapter and should not diverge from
+> `AGENTS.md` on product direction, source-of-truth docs, release behavior, or
+> asset rules.
+
 ## 项目概览
 
 Goose Book 是一款基于 LLM 的知识故事化 Web 应用。用户输入好奇的问题，系统将其转化为引人入胜的故事，支持从 10 秒速览到 2 小时深度探索的五级分层阅读体验。
@@ -16,14 +21,17 @@ Goose Book 是一款基于 LLM 的知识故事化 Web 应用。用户输入好�
 
 ### 必读文档
 
-开始任何任务前，必须先阅读以下文档：
+开始任何任务前，先读取：
 
 1. `CLAUDE.md` — 本文件，项目规则
-2. `docs/PRD.md` — 产品需求文档
-3. `docs/SPEC.md` — 技术规格文档
+2. `AGENTS.md` — 共享 agent 规则源
+3. `docs/PROJECT_BRIEF.md` — 项目简报与 OpenArc 入口
 4. `docs/CODE_STYLE.md` — 代码风格规范
-5. `docs/ARCHITECTURE.md` — 架构说明
-6. `docs/TASKS.md` — 任务池
+5. `docs/TASKS.md` — 任务池
+
+复杂任务、排障任务、跨模块任务、发布任务，继续按需读取
+`docs/PRD.md`、`docs/SPEC.md`、`docs/ARCHITECTURE.md`、
+`docs/DESIGN.md`、`docs/BRAND.md` 和 `docs/CHANGELOG_AI.md`。
 
 ### 工作流程
 

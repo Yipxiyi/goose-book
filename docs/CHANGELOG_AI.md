@@ -25,6 +25,82 @@
 
 ---
 
+### 2026-05-13 - v0.17.0 Goose Workspace Publishing Pipeline
+
+#### Summary
+
+按 `docs/specs/goose-workspace-0.17-spec.md` 将 Goose Workspace 从基础写作空间推进到轻量出版管线：补齐项目级写作设定、Style Guide、参考素材、Quality Pass 报告、Publishing Preparation 和 Workspace 导出入口。实现保持本地优先和人工审批原则，检查结果只生成可处理报告，不自动覆盖正文。
+
+#### Changed Files
+
+- `src/types/story.ts` — 扩展 `BookProject`、章节、Style Guide、参考素材、ReviewReport 和 Publishing metadata 类型
+- `src/lib/services/writingPipeline.ts` — 补齐 0.17 字段默认值/归一化、快照持久化、质量检查报告生成和 Workspace export source references
+- `src/lib/services/workspaceSkills.ts` — 将 Style Guide、参考素材和 previous chapters 纳入 Workspace AI 技能上下文
+- `src/components/workspace/AgentControlPanel.tsx` — 新增项目设定、Style Guide、参考素材、Quality Passes、检查报告和 Publishing Preparation 面板
+- `src/components/workspace/WorkspaceShell.tsx` — 新增 Workspace 图书导出入口
+- `src/lib/stores/storyStore.ts` — 删除 BookProject 时同步清理派生 `workspace-*` Story
+- `tests/unit/writingPipeline.test.ts` / `tests/e2e/workspace.spec.ts` — 覆盖 0.17 字段归一化、质量报告和 Workspace UI 新流程
+- `docs/plans/2026-05-13-goose-workspace-0.17-delivery.md` — 新增 0.17 OpenArc 实施计划
+- `package.json` / `package-lock.json` / `public/sw.js` — 版本与 PWA cache namespace 更新到 `0.17.0`
+
+#### Key Decisions
+
+- 不新增 IndexedDB object store；ReviewReport 内嵌在 `BookProject`，避免扩大迁移面。
+- 不引入自治 agent；Quality Passes 是透明、可处理、需要用户批准的检查报告。
+- Workspace 导出复用现有 `ExportService`，通过 `createStoryFromBookProject` 转换为 Reader/export 可用结构。
+- 私有 Workspace 参考素材、Writer Memory 和 ReviewReport 不进入公开发布版本。
+
+#### Verification
+
+- `npx tsc --noEmit`
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run e2e`
+- `npm run cf:pages:bundle`
+- `npm run security:audit` (high-level gate passed; npm still reports moderate PostCSS advisory via Next/OpenNext dependency chain)
+- `git diff --check`
+
+#### Remaining Work
+
+- 后续版本可继续补章节 merge/archive、段落选区编辑、更完整的封面模板系统，以及 AI 生成真实章节树的深度大纲能力。
+
+### 2026-05-13 - OpenArc Physical Structure Migration
+
+#### Summary
+
+使用 OpenArc 对项目治理结构进行审查，并完成物理结构迁移：将 versioned specs、plans、assets 和根目录 legacy PRD/SPEC 收敛到 OpenArc 目标目录，同时全仓更新引用路径。按用户要求，不创建 `CHANGELOG.md` / `CONTRIBUTING.md`，沿用现有 README / SECURITY / `docs/CHANGELOG_AI.md` 框架。
+
+#### Changed Files
+
+- `docs/PROJECT_BRIEF.md` — 新增 OpenArc 风格项目简报，作为短上下文入口
+- `docs/MIGRATION_OPENARC.md` — 新增结构审查、文件映射、冲突和需确认迁移项
+- `docs/specs/` — 承接全部版本规格文档
+- `docs/plans/` — 承接全部计划文档
+- `docs/tasks/README.md` — 桥接到 `docs/TASKS.md`
+- `docs/archive/README.md` / `docs/archive/legacy/` — 归档根目录旧 PRD/SPEC
+- `docs/assets/README.md` 与子目录 README — 补齐资产系统索引并承接源资产
+- `AGENTS.md` — 补充 OpenArc 阅读入口和结构规则
+- `CLAUDE.md` — 标记 `AGENTS.md` 为共享规则源，避免 agent 指南漂移
+
+#### Key Decisions
+
+- `docs/PRD.md` / `docs/SPEC.md` 继续作为 canonical 文档；旧根目录长文档进入 `docs/archive/legacy/`，不删除历史内容。
+- 资产目录统一使用 lowercase `docs/assets/`；Logo 进入 `brand/`，App Icon / favicon 进入 `icons/`，插图目录改为 `illustrations/`。
+- `docs/archive/` 不纳入默认阅读面，只作为未来历史归档入口。
+- 不创建 `CHANGELOG.md` / `CONTRIBUTING.md`，避免引入与当前公开文档框架重复的治理入口。
+
+#### Verification
+
+- `python3 /Users/janzo/.codex/plugins/cache/openarc-local/openarc/0.1.2/scripts/openarc.py scan .`
+- `git diff --check`
+- `npm run lint`
+- `npm run test`
+
+#### Remaining Work
+
+- 可选后续：按需补充 `docs/tasks/` 的拆分任务文件；当前仍以 `docs/TASKS.md` 为唯一任务池。
+
 ### 2026-05-13 - v0.16.7 Open Source Security Hardening
 
 #### Summary
@@ -73,9 +149,9 @@
 
 - `package.json` / `package-lock.json` — 版本升级到 `0.16.6`
 - `README.md` — 移除 logo、app icon、favicon 与旧阅读插图，改用新 README Hero
-- `docs/Assets/Illustrations/404.png` — 新增 404 插图源资产
-- `docs/Assets/Illustrations/goose hub.png` — 新增 GooseHub Hero 源资产
-- `docs/Assets/Illustrations/readme-hero.png` — 新增 imagegen 生成的 README 16:9 插图
+- `docs/assets/illustrations/404.png` — 新增 404 插图源资产
+- `docs/assets/illustrations/goose hub.png` — 新增 GooseHub Hero 源资产
+- `docs/assets/illustrations/readme-hero.png` — 新增 imagegen 生成的 README 16:9 插图
 - `public/brand/illustrations/goosehub-hero.png` — 新增运行时 GooseHub Hero 图
 - `public/brand/illustrations/not-found.png` — 新增运行时 404 图
 - `src/components/goosehub/GooseHubDashboard.tsx` — Hero 右侧接入 GooseHub 插图
@@ -86,7 +162,7 @@
 #### Key Decisions
 
 - README 视觉只使用项目插画资产，不再展示 Logo、App Icon 或 favicon。
-- GooseHub 和 404 的源图继续保留在 `docs/Assets/Illustrations/`，运行时副本放入 `public/brand/illustrations/`。
+- GooseHub 和 404 的源图继续保留在 `docs/assets/illustrations/`，运行时副本放入 `public/brand/illustrations/`。
 - Release 流程通过 `v0.16.6` tag 触发，不把 Release 与 `main` 部署混为一条流程。
 
 #### Verification
@@ -288,7 +364,7 @@
 
 #### Summary
 
-新增根目录 README，用中英文双版本介绍 Goose Book 的开源定位、产品目标、核心模块、项目架构、技术栈、视觉资产和项目优势。README 默认展示英文，并通过顶部锚点按钮切换到中文章节；图片全部复用项目现有 `public/brand/` / `docs/Assets/` 资产，没有生成或引入新的随机素材。
+新增根目录 README，用中英文双版本介绍 Goose Book 的开源定位、产品目标、核心模块、项目架构、技术栈、视觉资产和项目优势。README 默认展示英文，并通过顶部锚点按钮切换到中文章节；图片全部复用项目现有 `public/brand/` / `docs/assets/` 资产，没有生成或引入新的随机素材。
 
 #### Changed Files
 
@@ -297,7 +373,7 @@
 #### Key Decisions
 
 - GitHub README 不支持可执行 JavaScript，因此语言切换使用顶部 `<kbd>` 锚点按钮实现，英文章节放在前面作为默认阅读版本。
-- 未新增 imagegen 生成图片；现有 logo、app icon、favicon 和 reading pose 已覆盖 README 视觉需求，继续遵守 `docs/Assets/` 资产系统。
+- 未新增 imagegen 生成图片；现有 logo、app icon、favicon 和 reading pose 已覆盖 README 视觉需求，继续遵守 `docs/assets/` 资产系统。
 - 许可证选择属于项目治理决策，README 先标记 `LICENSE` 为 TBD，避免替项目擅自选择开源协议。
 
 #### Verification
@@ -643,7 +719,7 @@
 
 #### Changed Files
 
-- `docs/goose-book-versioned-specs/goose-book-v0.15-goose-workspace-spec.md` — 纳入 v0.15 规格文档
+- `docs/specs/goose-book-v0.15-goose-workspace-spec.md` — 纳入 v0.15 规格文档
 - `src/types/story.ts` — 扩展 Workspace outline / character / lore / graph / skill / version snapshot 类型
 - `src/lib/services/writingPipeline.ts` — 新增 Workspace 归一化、章节复制/删除/移动、快照创建/恢复与默认技能 Dock
 - `src/lib/stores/storyStore.ts` — 读取和保存 BookProject 时补齐新 Workspace 字段，兼容旧草稿
@@ -1388,11 +1464,11 @@
 
 #### Summary
 
-修正 Web App icon / favicon 仍使用动态生成旧图标的问题，统一切换为 `docs/Assets` 对应素材派生出的静态运行时资产。
+修正 Web App icon / favicon 仍使用动态生成旧图标的问题，统一切换为 `docs/assets` 对应素材派生出的静态运行时资产。
 
 #### Changed Files
 
-- `public/favicon.png` / `public/apple-icon.png` / `public/icons/*` / `public/brand/app-icon.png` — 从 `docs/Assets/favicon.png` 与 `docs/Assets/App Icon.png` 接入运行时图标资产
+- `public/favicon.png` / `public/apple-icon.png` / `public/icons/*` / `public/brand/app-icon.png` — 从 `docs/assets/icons/favicon.png` 与 `docs/assets/icons/App Icon.png` 接入运行时图标资产
 - `src/app/layout.tsx` — 显式声明 favicon、PWA icon 与 Apple touch icon metadata
 - `src/app/manifest.ts` — PWA manifest 改为引用静态资产路径
 - `src/app/icon.tsx` / `src/app/apple-icon.tsx` / `src/app/icon-192/route.tsx` / `src/app/icon-512/route.tsx` / `src/lib/pwa/icon.tsx` — 移除旧动态图标生成入口
@@ -1401,7 +1477,7 @@
 
 #### Key Decisions
 
-- `docs/Assets` 继续作为品牌资产源，Web 运行时通过 `public/` 暴露尺寸化副本。
+- `docs/assets` 继续作为品牌资产源，Web 运行时通过 `public/` 暴露尺寸化副本。
 - 不再保留动态 `ImageResponse` 图标，避免浏览器、manifest 和 Apple icon 入口出现多套视觉。
 
 #### Verification
@@ -1762,7 +1838,7 @@
 - `tests/unit/preferencesStore.test.ts` — 偏好状态持久化测试
 - `tests/e2e/main-flow.spec.ts` — 设置 API -> 生成故事 -> 阅读 -> Markdown 导出的主路径测试
 - `tsconfig.json` — 排除测试目录，避免 Next 构建阶段误编译测试文件
-- `docs/superpowers/plans/2026-05-05-goose-book-versioned-delivery.md` — 版本化交付计划
+- `docs/plans/2026-05-05-goose-book-versioned-delivery.md` — 版本化交付计划
 
 #### Key Decisions
 
@@ -2020,12 +2096,12 @@
 
 #### Summary
 
-修复 v0.8.0 反馈中的核心交互问题：将 Supabase 收敛为 Goose Book 官方云同步服务，重做探索页生成入口与最近生成列表，阅读页改为分页阅读并修复收藏、目录跳转、阅读设置与反馈卡片位置，同时按 `DESIGN.md` / `BRAND.md` / `docs/Assets` 建立更统一的温暖书柜视觉系统。
+修复 v0.8.0 反馈中的核心交互问题：将 Supabase 收敛为 Goose Book 官方云同步服务，重做探索页生成入口与最近生成列表，阅读页改为分页阅读并修复收藏、目录跳转、阅读设置与反馈卡片位置，同时按 `DESIGN.md` / `BRAND.md` / `docs/assets` 建立更统一的温暖书柜视觉系统。
 
 #### Changed Files
 
 - `package.json` / `package-lock.json` — 新增 Phosphor 图标与 Nunito 字体依赖
-- `public/brand/` — 从 `docs/Assets` 接入运行时品牌 Logo、favicon 与阅读插画
+- `public/brand/` — 从 `docs/assets` 接入运行时品牌 Logo、favicon 与阅读插画
 - `src/app/explore/page.tsx` — 拆分生成按钮与层级选择，新增 `Auto` 流程，重做最近生成详情与紧凑列表
 - `src/app/reader/page.tsx` — 移除顶部封面卡片，新增阅读设置弹层、分页阅读、目录页跳转、底部反馈卡片与可靠收藏按钮
 - `src/app/settings/page.tsx` — 云同步 UI 改为“本地 / 云同步”模式选择，不再暴露 Supabase 后端配置

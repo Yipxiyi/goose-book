@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/Assets/Illustrations/readme-hero.png" alt="Goose Book warm reading and writing room illustration" width="960" />
+  <img src="docs/assets/illustrations/readme-hero.png" alt="Goose Book warm reading and writing room illustration" width="960" />
 </p>
 
 ---
@@ -305,7 +305,7 @@ Goose Book 使用 BYOK 模式。启动应用后，在 Settings 中添加模型�
 - `docs/DESIGN.md`
 - `docs/BRAND.md`
 
-贡献应保持小而清晰，遵守现有产品方向。不要无理由引入新依赖，也不要在 `docs/Assets/` 之外创建平行资产系统。
+贡献应保持小而清晰，遵守现有产品方向。不要无理由引入新依赖，也不要在 `docs/assets/` 之外创建平行资产系统。
 
 ### 许可证
 

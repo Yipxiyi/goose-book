@@ -2,12 +2,17 @@ import { v4 as uuid } from "uuid";
 import type {
   BookChapterDraft,
   BookProject,
+  WorkspaceQualityPassType,
   NarrativeStyle,
   Story,
   StoryLayer,
   StoryBible,
   UserPreferences,
   WorkspaceCharacterProfile,
+  WorkspacePublishingMetadata,
+  WorkspaceReferenceAsset,
+  WorkspaceReviewReport,
+  WorkspaceStyleGuide,
   WriterMemory,
   WritingGenre,
   WritingPipelineStage,
@@ -220,6 +225,14 @@ export const WORKSPACE_SKILL_PRESETS: WorkspaceSkillPreset[] = [
   },
 ];
 
+export const WORKSPACE_QUALITY_PASS_LABELS = {
+  structure: { zh: "结构检查", en: "Structure Pass" },
+  continuity: { zh: "连续性检查", en: "Continuity Pass" },
+  style: { zh: "风格检查", en: "Style Pass" },
+  fact: { zh: "事实检查", en: "Fact Pass" },
+  publishing: { zh: "出版检查", en: "Publishing Pass" },
+} as const;
+
 const DEFAULT_GENERATION_SETTINGS: WorkspaceGenerationSettings = {
   genre: "essay",
   tone: "warm, curious, authored",
@@ -233,11 +246,22 @@ type WorkspaceExpansionFields =
   | "outline"
   | "characters"
   | "lore"
+  | "styleGuide"
+  | "references"
+  | "reviewReports"
+  | "publishingMetadata"
   | "storyGraph"
   | "skillDock"
   | "versionHistory";
-type NormalizableBookProject = Omit<BookProject, WorkspaceExpansionFields> &
-  Partial<Pick<BookProject, WorkspaceExpansionFields>>;
+type WorkspaceRequiredFields =
+  | "status"
+  | "targetReader"
+  | "writingGoal";
+type NormalizableBookProject = Omit<
+  BookProject,
+  WorkspaceExpansionFields | WorkspaceRequiredFields
+> &
+  Partial<Pick<BookProject, WorkspaceExpansionFields | WorkspaceRequiredFields>>;
 
 export function getWritingGenreStrategy(genre: WritingGenre) {
   return WRITING_GENRES.find((item) => item.id === genre) ?? WRITING_GENRES[2];
@@ -269,7 +293,13 @@ export function countWorkspaceReadableUnits(text: string): number {
 export function buildWritingPipelinePrompt(
   project: Pick<
     BookProject,
-    "title" | "topic" | "genre" | "storyBible" | "writerMemory" | "generationSettings"
+    | "title"
+    | "topic"
+    | "genre"
+    | "storyBible"
+    | "writerMemory"
+    | "styleGuide"
+    | "generationSettings"
   >,
   stage: WritingPipelineStage
 ): string {
@@ -290,6 +320,9 @@ export function buildWritingPipelinePrompt(
     `Pacing: ${project.generationSettings.pacing}`,
     `Story Bible premise: ${project.storyBible.premise || "unwritten"}`,
     `Writer voice notes: ${project.writerMemory.voiceNotes || "unwritten"}`,
+    `Project style guide tone: ${project.styleGuide.tone || "unwritten"}`,
+    `Project style guide avoid: ${project.styleGuide.avoid || "unwritten"}`,
+    `Project style guide prefer: ${project.styleGuide.prefer || "unwritten"}`,
     "",
     buildAntiAIFlavorInstruction(),
   ].join("\n");
@@ -331,6 +364,49 @@ function buildDefaultWriterMemory(): WriterMemory {
     continuityNotes: "",
     stylePreferences: buildAntiAIFlavorInstruction(),
     updatedAt: new Date().toISOString(),
+  };
+}
+
+function buildDefaultStyleGuide(): WorkspaceStyleGuide {
+  return {
+    tone: "Warm, curious, authored, and concrete.",
+    avoid: buildAntiAIFlavorInstruction(),
+    prefer: "Specific scenes, concrete imagery, durable chapter rhythm, and clear author judgment.",
+    notes: "",
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function buildDefaultPublishingMetadata(
+  project?: Pick<BookProject, "subtitle" | "topic">
+): WorkspacePublishingMetadata {
+  return {
+    description: project?.subtitle ?? project?.topic ?? "",
+    introduction: "",
+    backCoverText: "",
+    acknowledgements: "",
+    exportFormat: "markdown",
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function normalizeStyleGuide(styleGuide?: Partial<WorkspaceStyleGuide>) {
+  return {
+    ...buildDefaultStyleGuide(),
+    ...styleGuide,
+    updatedAt: styleGuide?.updatedAt ?? new Date().toISOString(),
+  };
+}
+
+function normalizePublishingMetadata(
+  metadata: Partial<WorkspacePublishingMetadata> | undefined,
+  project: Pick<BookProject, "subtitle" | "topic">
+) {
+  return {
+    ...buildDefaultPublishingMetadata(project),
+    ...metadata,
+    exportFormat: metadata?.exportFormat ?? "markdown",
+    updatedAt: metadata?.updatedAt ?? new Date().toISOString(),
   };
 }
 
@@ -417,12 +493,24 @@ export function createBookProjectFromStory(
     sourceStoryId: story.id,
     cover: story.cover,
     genre,
+    status: chapters.some((chapter) => chapter.content.trim())
+      ? "drafting"
+      : "planning",
+    targetReader: "",
+    writingGoal: story.topic,
     chapters,
     outline,
     characters: [],
     lore: [],
     storyBible: buildDefaultStoryBible(story),
     writerMemory: buildDefaultWriterMemory(),
+    styleGuide: buildDefaultStyleGuide(),
+    references: [],
+    reviewReports: [],
+    publishingMetadata: buildDefaultPublishingMetadata({
+      subtitle: story.subtitle,
+      topic: story.topic,
+    }),
     storyGraph: buildDefaultStoryGraph(),
     skillDock: WORKSPACE_SKILL_PRESETS,
     versionHistory: [],
@@ -439,10 +527,14 @@ export function createBookProjectFromStory(
 
 export function createBlankBookProject(
   language: BookProject["language"],
-  uiLanguage: "zh" | "en"
+  uiLanguage: "zh" | "en",
+  idea = ""
 ): BookProject {
   const now = new Date().toISOString();
-  const title = uiLanguage === "zh" ? "未命名图书" : "Untitled Book";
+  const trimmedIdea = idea.trim();
+  const title =
+    trimmedIdea ||
+    (uiLanguage === "zh" ? "未命名图书" : "Untitled Book");
   const chapter: BookChapterDraft = {
     id: uuid(),
     title: uiLanguage === "zh" ? "第一章" : "Chapter One",
@@ -458,15 +550,25 @@ export function createBlankBookProject(
   return {
     id: uuid(),
     title,
-    topic: "",
+    topic: trimmedIdea,
     language,
     genre: "essay",
+    status: "planning",
+    targetReader: "",
+    writingGoal: trimmedIdea,
     chapters: [chapter],
     outline,
     characters: [],
     lore: [],
-    storyBible: buildDefaultStoryBible(),
+    storyBible: {
+      ...buildDefaultStoryBible(),
+      premise: trimmedIdea,
+    },
     writerMemory: buildDefaultWriterMemory(),
+    styleGuide: buildDefaultStyleGuide(),
+    references: [],
+    reviewReports: [],
+    publishingMetadata: buildDefaultPublishingMetadata({ topic: trimmedIdea }),
     storyGraph: buildDefaultStoryGraph(),
     skillDock: WORKSPACE_SKILL_PRESETS,
     versionHistory: [],
@@ -479,7 +581,13 @@ export function createBlankBookProject(
 
 export function normalizeBookProject(project: NormalizableBookProject): BookProject {
   const legacyProject = project;
-  const chapters = [...legacyProject.chapters].sort(
+  const fallbackChapter = createBlankBookProject(
+    legacyProject.language,
+    legacyProject.language.startsWith("zh") ? "zh" : "en"
+  ).chapters[0]!;
+  const chapters = [
+    ...(legacyProject.chapters?.length ? legacyProject.chapters : [fallbackChapter]),
+  ].sort(
     (left, right) => left.order - right.order
   );
   const outline =
@@ -488,13 +596,25 @@ export function normalizeBookProject(project: NormalizableBookProject): BookProj
       : buildOutlineFromChapters(chapters);
   const characters = legacyProject.characters ?? [];
   const lore = legacyProject.lore ?? [];
+  const references: WorkspaceReferenceAsset[] = legacyProject.references ?? [];
+  const reviewReports: WorkspaceReviewReport[] = legacyProject.reviewReports ?? [];
 
   return syncOutlineWithChapters({
     ...legacyProject,
+    status: legacyProject.status ?? "planning",
+    targetReader: legacyProject.targetReader ?? "",
+    writingGoal: legacyProject.writingGoal ?? legacyProject.topic,
     chapters,
     outline,
     characters,
     lore,
+    styleGuide: normalizeStyleGuide(legacyProject.styleGuide),
+    references,
+    reviewReports,
+    publishingMetadata: normalizePublishingMetadata(
+      legacyProject.publishingMetadata,
+      legacyProject
+    ),
     storyGraph: legacyProject.storyGraph ?? buildDefaultStoryGraph(characters, lore),
     skillDock:
       legacyProject.skillDock && legacyProject.skillDock.length > 0
@@ -647,12 +767,19 @@ export function createWorkspaceVersionSnapshot(
       subtitle: project.subtitle,
       topic: project.topic,
       genre: project.genre,
+      status: project.status,
+      targetReader: project.targetReader,
+      writingGoal: project.writingGoal,
       chapters: project.chapters,
       outline: project.outline,
       characters: project.characters,
       lore: project.lore,
       storyBible: project.storyBible,
       writerMemory: project.writerMemory,
+      styleGuide: project.styleGuide,
+      references: project.references,
+      reviewReports: project.reviewReports,
+      publishingMetadata: project.publishingMetadata,
       storyGraph: project.storyGraph,
       generationSettings: project.generationSettings,
       activeChapterId: project.activeChapterId,
@@ -736,7 +863,9 @@ export function createStoryFromBookProject(project: BookProject): Story {
     curiosityLinks: [],
     isFavorited: false,
     readProgress: 0,
-    sourceReferences: [],
+    sourceReferences: project.references
+      .map((reference) => reference.sourceUrl || reference.title)
+      .filter(Boolean),
     sourceType: "manual",
     parentStoryId: project.sourceStoryId,
     suggestedLayer: 2,
@@ -756,6 +885,192 @@ export function createStoryFromBookProject(project: BookProject): Story {
     })),
     updatedAt: project.updatedAt,
   };
+}
+
+export function createWorkspaceQualityReport(
+  project: BookProject,
+  type: WorkspaceQualityPassType,
+  lang: "zh" | "en"
+): WorkspaceReviewReport {
+  const now = new Date().toISOString();
+  const issues = buildQualityIssues(project, type, lang);
+  const label = WORKSPACE_QUALITY_PASS_LABELS[type][lang];
+
+  return {
+    id: uuid(),
+    projectId: project.id,
+    type,
+    title: label,
+    summary:
+      issues.length > 0
+        ? lang === "zh"
+          ? `发现 ${issues.length} 个需要处理的出版管线问题。`
+          : `${issues.length} publishing pipeline issues need attention.`
+        : lang === "zh"
+        ? "没有发现明显问题，可以进入下一步。"
+        : "No obvious issues found. This pass is ready to move forward.",
+    issues,
+    status: issues.length > 0 ? "open" : "resolved",
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+function buildQualityIssues(
+  project: BookProject,
+  type: WorkspaceQualityPassType,
+  lang: "zh" | "en"
+): WorkspaceReviewReport["issues"] {
+  const makeIssue = (
+    issue: string,
+    suggestion: string,
+    severity: "low" | "medium" | "high" = "medium",
+    chapterId?: string
+  ) => ({
+    id: uuid(),
+    severity,
+    chapterId,
+    issue,
+    suggestion,
+    status: "open" as const,
+  });
+  const chapters = [...project.chapters].sort(
+    (left, right) => left.order - right.order
+  );
+  const manuscriptLength = countWorkspaceReadableUnits(
+    chapters.map((chapter) => chapter.content).join("\n\n")
+  );
+  const issues: WorkspaceReviewReport["issues"] = [];
+
+  if (type === "structure") {
+    if (chapters.length < 3) {
+      issues.push(
+        makeIssue(
+          lang === "zh" ? "章节数量偏少。" : "The project has very few chapters.",
+          lang === "zh"
+            ? "至少规划开场、展开和收束三个章节，避免长文退化为单篇文章。"
+            : "Plan at least an opening, development, and closing chapter so the book does not collapse into one article.",
+          "medium"
+        )
+      );
+    }
+    chapters.forEach((chapter) => {
+      if (!chapter.summary.trim()) {
+        issues.push(
+          makeIssue(
+            lang === "zh"
+              ? `${chapter.title} 缺少章节目标。`
+              : `${chapter.title} has no chapter goal.`,
+            lang === "zh"
+              ? "先写一句本章要推进什么，再进入正文生成或重写。"
+              : "Add one sentence describing what this chapter should advance before drafting or rewriting.",
+            "high",
+            chapter.id
+          )
+        );
+      }
+    });
+  }
+
+  if (type === "continuity") {
+    if (!project.writerMemory.continuityNotes.trim()) {
+      issues.push(
+        makeIssue(
+          lang === "zh" ? "连续性记忆为空。" : "Continuity memory is empty.",
+          lang === "zh"
+            ? "记录已经确定的人物、事实、时间线和不能改动的设定。"
+            : "Record locked characters, facts, timeline beats, and continuity constraints.",
+          "high"
+        )
+      );
+    }
+    if (!project.storyBible.timeline.trim() && !project.storyBible.worldNotes.trim()) {
+      issues.push(
+        makeIssue(
+          lang === "zh"
+            ? "Story Bible 缺少时间线或世界笔记。"
+            : "Story Bible has no timeline or world notes.",
+          lang === "zh"
+            ? "补充最小时间线或事实约束，避免后续章节互相打架。"
+            : "Add a minimal timeline or fact constraints before longer drafting passes.",
+          "medium"
+        )
+      );
+    }
+  }
+
+  if (type === "style") {
+    if (!project.styleGuide.tone.trim() || !project.styleGuide.prefer.trim()) {
+      issues.push(
+        makeIssue(
+          lang === "zh" ? "Style Guide 不完整。" : "Style Guide is incomplete.",
+          lang === "zh"
+            ? "补齐 Tone、Avoid 和 Prefer，让改写有明确作者声音边界。"
+            : "Fill Tone, Avoid, and Prefer so rewrite passes have clear authorial boundaries.",
+          "high"
+        )
+      );
+    }
+    chapters.forEach((chapter) => {
+      if (/(in conclusion|overall|总之|综上)/i.test(chapter.content)) {
+        issues.push(
+          makeIssue(
+            lang === "zh"
+              ? `${chapter.title} 出现模板式收束。`
+              : `${chapter.title} contains template-like closing language.`,
+            lang === "zh"
+              ? "改成更具体的场景、动作或未完全闭合的余味。"
+              : "Replace it with a more specific scene, action, or lightly unresolved aftertaste.",
+            "medium",
+            chapter.id
+          )
+        );
+      }
+    });
+  }
+
+  if (type === "fact") {
+    if (project.references.length === 0) {
+      issues.push(
+        makeIssue(
+          lang === "zh" ? "没有引用素材。" : "No reference material is attached.",
+          lang === "zh"
+            ? "如果这是非虚构或知识类写作，至少加入笔记、来源链接或草稿片段。"
+            : "For nonfiction or knowledge writing, attach notes, source links, or draft fragments.",
+          project.genre === "novel" || project.genre === "literary-fiction"
+            ? "low"
+            : "high"
+        )
+      );
+    }
+  }
+
+  if (type === "publishing") {
+    if (manuscriptLength < 800) {
+      issues.push(
+        makeIssue(
+          lang === "zh" ? "正文长度还不像一本可发布小书。" : "The manuscript is still short for a publishable book.",
+          lang === "zh"
+            ? "继续扩写章节，或明确把它作为短篇/小册子发布。"
+            : "Expand chapters further or explicitly publish it as a short booklet.",
+          "medium"
+        )
+      );
+    }
+    if (!project.publishingMetadata.description.trim()) {
+      issues.push(
+        makeIssue(
+          lang === "zh" ? "缺少图书描述。" : "Book description is missing.",
+          lang === "zh"
+            ? "补齐一句面向读者的描述，用于导出和发布页。"
+            : "Add one reader-facing description for export and publishing surfaces.",
+          "high"
+        )
+      );
+    }
+  }
+
+  return issues;
 }
 
 export function touchBookProject(project: BookProject): BookProject {

@@ -1,5 +1,5 @@
-const SHELL_CACHE = "goose-book-shell-v0.16.7-security";
-const RUNTIME_CACHE = "goose-book-runtime-v0.16.7-security";
+const SHELL_CACHE = "goose-book-shell-v0.17.0-workspace";
+const RUNTIME_CACHE = "goose-book-runtime-v0.17.0-workspace";
 const SHELL_ROUTES = [
   "/",
   "/explore",

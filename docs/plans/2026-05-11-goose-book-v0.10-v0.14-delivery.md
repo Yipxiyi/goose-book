@@ -20,11 +20,11 @@
 - `docs/TASKS.md`
 - `docs/DESIGN.md`
 - `docs/BRAND.md`
-- `docs/goose-book-versioned-specs/goose-book-v0.10-goose-workspace-spec.md`
-- `docs/goose-book-versioned-specs/goose-book-v0.11-public-share-spec-expanded.md`
-- `docs/goose-book-versioned-specs/goose-book-v0.12-goosehub-registry-spec-expanded.md`
-- `docs/goose-book-versioned-specs/goose-book-v0.13-trending-and-curation-spec-expanded.md`
-- `docs/goose-book-versioned-specs/goose-book-v0.14-remix-and-open-publishing-spec-expanded.md`
+- `docs/specs/goose-book-v0.10-goose-workspace-spec.md`
+- `docs/specs/goose-book-v0.11-public-share-spec-expanded.md`
+- `docs/specs/goose-book-v0.12-goosehub-registry-spec-expanded.md`
+- `docs/specs/goose-book-v0.13-trending-and-curation-spec-expanded.md`
+- `docs/specs/goose-book-v0.14-remix-and-open-publishing-spec-expanded.md`
 
 ## Current Repository Facts
 
@@ -34,7 +34,7 @@
 - Current working tree already contains user/spec changes:
   - Modified: `docs/PRD.md`
   - Modified: `docs/CHANGELOG_AI.md`
-  - Untracked: v0.10-v0.14 spec files under `docs/goose-book-versioned-specs/`
+  - Untracked: v0.10-v0.14 spec files under `docs/specs/`
 - Existing code already includes some post-v0.7 foundations:
   - Reader pagination, bookmarks, reading progress, reader settings
   - Story covers, shelves, library/profile routes
@@ -48,7 +48,7 @@
 - Reader and public reading pages must become quieter: high readability, less toy-like visual noise, more Kindle/Apple Books/Readwise Reader.
 - Default site typography remains JiangChengYuanTi for UI. Reader defaults to multilingual serif.
 - Use Phosphor Icons for system UI where possible.
-- Do not create random asset trees. New project assets belong under the canonical asset system already represented by `docs/Assets/` and existing `public/brand/`.
+- Do not create random asset trees. New project assets belong under the canonical asset system already represented by `docs/assets/` and existing `public/brand/`.
 - Avoid SaaS/dashboard/productivity language. Use publishing, books, author, library, collection, discovery, and world language.
 
 ## Global Version Gate

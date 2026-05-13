@@ -372,9 +372,26 @@ export const useStoryStore = create<StoryState>((set, get) => ({
 
   deleteBookProjectAction: async (bookProjectId) => {
     await deleteBookProject(bookProjectId);
+    await deleteStory(`workspace-${bookProjectId}`);
     set((state) => ({
       bookProjects: state.bookProjects.filter(
         (entry) => entry.id !== bookProjectId
+      ),
+      stories: state.stories.filter(
+        (entry) => entry.id !== `workspace-${bookProjectId}`
+      ),
+      favorites: state.favorites.filter(
+        (entry) => entry.id !== `workspace-${bookProjectId}`
+      ),
+      currentStory:
+        state.currentStory?.id === `workspace-${bookProjectId}`
+          ? null
+          : state.currentStory,
+      journal: state.journal.filter(
+        (entry) => entry.storyId !== `workspace-${bookProjectId}`
+      ),
+      history: state.history.filter(
+        (entry) => entry.storyId !== `workspace-${bookProjectId}`
       ),
     }));
   },

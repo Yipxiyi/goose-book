@@ -98,7 +98,7 @@ test.beforeEach(async ({ page }) => {
 test("renders GooseHub chrome in Chinese by default", async ({ page }) => {
   await page.goto("/goosehub");
   await expect(
-    page.getByRole("heading", { name: "公开版本的温暖书架。" })
+    page.getByRole("heading", { name: "向世界分享你的创作" })
   ).toBeVisible();
   await expect(
     page.getByPlaceholder("搜索标题、作者、标签或文体...")
@@ -135,7 +135,7 @@ test("configures an API profile, generates a story, shares it, opens the public 
     page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()
   ).toBeVisible();
 
-  await page.getByRole("button", { name: /分享|Share/ }).click();
+  await page.getByRole("button", { name: /发布|Share|Publish/ }).click();
   await page
     .getByRole("button", { name: /发布分享页|Publish share page/ })
     .click();
@@ -158,7 +158,7 @@ test("configures an API profile, generates a story, shares it, opens the public 
   ).toBeVisible();
   await page.goto("/goosehub");
   await expect(
-    page.getByRole("heading", { name: "公开版本的温暖书架。" })
+    page.getByRole("heading", { name: "向世界分享你的创作" })
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "隧道是怎么挖的？" }).first()

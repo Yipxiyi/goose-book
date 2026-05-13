@@ -5,6 +5,7 @@ import Link from "next/link";
 import { v4 as uuid } from "uuid";
 import {
   ArrowSquareOut,
+  DownloadSimple,
   FloppyDisk,
   PencilSimpleLine,
   ShareNetwork,
@@ -20,6 +21,7 @@ import {
 import { StoryCoverIconPicker } from "@/components/story/StoryCoverIconPicker";
 import {
   executeWorkspaceSkill,
+  ExportService,
   generateStoryCover,
   LLMService,
   mergeWorkspaceSkillResult,
@@ -78,6 +80,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     shareUrl: string;
     title: string;
   } | null>(null);
+  const [exportStatus, setExportStatus] = useState("");
   const [runningSkillId, setRunningSkillId] = useState<string | null>(null);
   const [skillMessage, setSkillMessage] = useState("");
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">(
@@ -243,6 +246,40 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     });
   };
 
+  const handleExportBook = async () => {
+    const service = new ExportService();
+    const story = createStoryFromBookProject(draftProjectRef.current);
+    const format = draftProjectRef.current.publishingMetadata.exportFormat;
+    const filename = sanitizeWorkspaceFilename(draftProjectRef.current.title);
+    const config = {
+      format,
+      includeCuriosityLinks: false,
+      includeMetadata: true,
+      currentLayerOnly: true,
+      printFriendly: true,
+    };
+
+    setExportStatus(lang === "zh" ? "正在导出..." : "Exporting...");
+    try {
+      if (format === "markdown") {
+        const markdown = await service.exportToMarkdown(story, config);
+        service.downloadFile(
+          new Blob([markdown], { type: "text/markdown;charset=utf-8" }),
+          `${filename}.md`
+        );
+      } else if (format === "pdf") {
+        const blob = await service.exportToPdf(story, config);
+        service.downloadFile(blob, `${filename}.pdf`);
+      } else {
+        const blob = await service.exportToEpub(story, config);
+        service.downloadFile(blob, `${filename}.epub`);
+      }
+      setExportStatus(lang === "zh" ? "导出完成" : "Export ready");
+    } catch {
+      setExportStatus(lang === "zh" ? "导出失败，请重试" : "Export failed. Try again.");
+    }
+  };
+
   const handleRunSkill = async (skillId: string) => {
     if (!hasUsableLLMConfig(llmConfig)) {
       setSkillMessage(
@@ -346,6 +383,15 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
                 : lang === "zh"
                 ? "已自动保存"
                 : "Autosaved"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExportBook()}
+              className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+              title={exportStatus || undefined}
+            >
+              <DownloadSimple size={17} weight="bold" />
+              {lang === "zh" ? "导出图书" : "Export Book"}
             </button>
             <button
               type="button"
@@ -584,6 +630,15 @@ function hasUsableLLMConfig(llmConfig: LLMConfig | null): llmConfig is LLMConfig
     llmConfig?.apiKey.trim() &&
       llmConfig.endpoint.trim() &&
       llmConfig.model.trim()
+  );
+}
+
+function sanitizeWorkspaceFilename(value: string) {
+  return (
+    value
+      .replace(/[\\/:*?"<>|]/g, "")
+      .replace(/\s+/g, " ")
+      .trim() || "goose-book"
   );
 }
 
