@@ -25,6 +25,38 @@
 
 ---
 
+### 2026-05-19 - Goose Workspace 0.18 Workflow Sidebar
+
+#### Summary
+
+按 0.18 spec 将 Goose Workspace 右侧栏从分散工具面板重组为 `PLAN / WRITE / REVIEW / PUBLISH` Workflow Sidebar，并接入真实 BYOK AI 自动化：项目定位、结构/大纲、资产建议、章节写作、审查报告和出版包都通过统一 workflow action 执行。
+
+#### Changed Files
+
+- `src/types/story.ts` — 新增 Workspace workflow 状态、步骤、动作、建议和 0.18 出版元数据字段。
+- `docs/specs/goose-workspace-0.18-workflow-sidebar-spec.md` — 归档本次 0.18 Workflow Sidebar spec。
+- `src/lib/services/workspaceWorkflow.ts` / `workspaceAutomation.ts` — 新增 workflow 条件步骤、推荐动作和结构化 AI 自动化合并逻辑。
+- `src/lib/services/writingPipeline.ts` / `src/components/workspace/WorkspaceShell.tsx` / `AgentControlPanel.tsx` — 归一化旧项目 workflow 状态，接入自动化执行，并替换为四阶段 Workflow Sidebar。
+- `package.json` / `package-lock.json` / `public/sw.js` — 版本与 PWA cache namespace 更新到 `0.18.0`。
+- `tests/unit/workspaceWorkflow.test.ts` / `workspaceAutomation.test.ts` / `tests/e2e/workspace.spec.ts` — 覆盖 workflow 归一化、条件步骤、AI 自动化合并和新侧栏主流程。
+
+#### Key Decisions
+
+- 0.18 按完整自动化落地，但仍保持本地优先、BYOK、人工发布确认和并发编辑不盲目覆盖正文的边界。
+- 不新增依赖；AI 结构化结果优先 JSON 解析，失败时将原始输出保存为 Writer Memory 或 workflow suggestion，避免丢失结果。
+- Export / Publish 继续复用现有导出和公开发布流程，只把入口纳入 Workflow Sidebar。
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`
+- `npm run e2e -- tests/e2e/workspace.spec.ts`
+
+#### Remaining Work
+
+- 无已知遗留项。
+
 ### 2026-05-13 - Review Comment UI and Publishing Polish
 
 #### Summary

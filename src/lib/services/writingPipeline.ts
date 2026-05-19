@@ -13,6 +13,7 @@ import type {
   WorkspaceReferenceAsset,
   WorkspaceReviewReport,
   WorkspaceStyleGuide,
+  WorkspaceWorkflowState,
   WriterMemory,
   WritingGenre,
   WritingPipelineStage,
@@ -23,6 +24,7 @@ import type {
   WorkspaceVersionSnapshot,
   WorkspaceGenerationSettings,
 } from "@/types";
+import { normalizeWorkspaceWorkflowState } from "./workspaceWorkflow";
 
 export const WRITING_GENRES: Array<{
   id: WritingGenre;
@@ -230,6 +232,7 @@ export const WORKSPACE_QUALITY_PASS_LABELS = {
   continuity: { zh: "连续性检查", en: "Continuity Pass" },
   style: { zh: "风格检查", en: "Style Pass" },
   fact: { zh: "事实检查", en: "Fact Pass" },
+  proofreading: { zh: "校对", en: "Proofreading Pass" },
   publishing: { zh: "出版检查", en: "Publishing Pass" },
 } as const;
 
@@ -242,6 +245,10 @@ const DEFAULT_GENERATION_SETTINGS: WorkspaceGenerationSettings = {
   characterDensity: 0.35,
 };
 
+function buildDefaultWorkflowState(): WorkspaceWorkflowState {
+  return normalizeWorkspaceWorkflowState();
+}
+
 type WorkspaceExpansionFields =
   | "outline"
   | "characters"
@@ -250,6 +257,7 @@ type WorkspaceExpansionFields =
   | "references"
   | "reviewReports"
   | "publishingMetadata"
+  | "workflowState"
   | "storyGraph"
   | "skillDock"
   | "versionHistory";
@@ -381,8 +389,11 @@ function buildDefaultPublishingMetadata(
   project?: Pick<BookProject, "subtitle" | "topic">
 ): WorkspacePublishingMetadata {
   return {
+    subtitleSuggestion: project?.subtitle,
     description: project?.subtitle ?? project?.topic ?? "",
     introduction: "",
+    authorNote: "",
+    metadataNotes: "",
     backCoverText: "",
     acknowledgements: "",
     exportFormat: "markdown",
@@ -511,6 +522,7 @@ export function createBookProjectFromStory(
       subtitle: story.subtitle,
       topic: story.topic,
     }),
+    workflowState: buildDefaultWorkflowState(),
     storyGraph: buildDefaultStoryGraph(),
     skillDock: WORKSPACE_SKILL_PRESETS,
     versionHistory: [],
@@ -569,6 +581,7 @@ export function createBlankBookProject(
     references: [],
     reviewReports: [],
     publishingMetadata: buildDefaultPublishingMetadata({ topic: trimmedIdea }),
+    workflowState: buildDefaultWorkflowState(),
     storyGraph: buildDefaultStoryGraph(),
     skillDock: WORKSPACE_SKILL_PRESETS,
     versionHistory: [],
@@ -598,6 +611,10 @@ export function normalizeBookProject(project: NormalizableBookProject): BookProj
   const lore = legacyProject.lore ?? [];
   const references: WorkspaceReferenceAsset[] = legacyProject.references ?? [];
   const reviewReports: WorkspaceReviewReport[] = legacyProject.reviewReports ?? [];
+  const workflowState = normalizeWorkspaceWorkflowState(
+    legacyProject.workflowState,
+    legacyProject as BookProject
+  );
 
   return syncOutlineWithChapters({
     ...legacyProject,
@@ -615,6 +632,7 @@ export function normalizeBookProject(project: NormalizableBookProject): BookProj
       legacyProject.publishingMetadata,
       legacyProject
     ),
+    workflowState,
     storyGraph: legacyProject.storyGraph ?? buildDefaultStoryGraph(characters, lore),
     skillDock:
       legacyProject.skillDock && legacyProject.skillDock.length > 0
@@ -780,6 +798,7 @@ export function createWorkspaceVersionSnapshot(
       references: project.references,
       reviewReports: project.reviewReports,
       publishingMetadata: project.publishingMetadata,
+      workflowState: project.workflowState,
       storyGraph: project.storyGraph,
       generationSettings: project.generationSettings,
       activeChapterId: project.activeChapterId,
@@ -1043,6 +1062,39 @@ function buildQualityIssues(
         )
       );
     }
+  }
+
+  if (type === "proofreading") {
+    chapters.forEach((chapter) => {
+      if (/\s{2,}/.test(chapter.content) || /\n{4,}/.test(chapter.content)) {
+        issues.push(
+          makeIssue(
+            lang === "zh"
+              ? `${chapter.title} 存在格式空白问题。`
+              : `${chapter.title} has spacing or formatting drift.`,
+            lang === "zh"
+              ? "统一多余空格和段落间距，再进入导出。"
+              : "Normalize repeated spaces and paragraph gaps before export.",
+            "low",
+            chapter.id
+          )
+        );
+      }
+      if (!/[.!?。！？]$/.test(chapter.content.trim()) && chapter.content.trim()) {
+        issues.push(
+          makeIssue(
+            lang === "zh"
+              ? `${chapter.title} 结尾标点可能缺失。`
+              : `${chapter.title} may be missing final punctuation.`,
+            lang === "zh"
+              ? "检查章节结尾是否完整，必要时补齐标点。"
+              : "Check whether the chapter ending is complete and add punctuation if needed.",
+            "low",
+            chapter.id
+          )
+        );
+      }
+    });
   }
 
   if (type === "publishing") {
