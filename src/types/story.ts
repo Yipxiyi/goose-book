@@ -457,9 +457,74 @@ export type WorkspaceQualityPassType =
   | "continuity"
   | "style"
   | "fact"
+  | "proofreading"
   | "publishing";
 
 export type WorkspaceReviewIssueStatus = "open" | "applied" | "ignored";
+
+export type WorkspaceWorkflowPhase = "plan" | "write" | "review" | "publish";
+
+export type WorkspaceWorkflowStepId =
+  | "idea-positioning"
+  | "research"
+  | "structure-planning"
+  | "outline"
+  | "assets"
+  | "drafting"
+  | "chapter-workflow"
+  | "structural-review"
+  | "style-review"
+  | "fact-review"
+  | "proofreading"
+  | "publishing-package"
+  | "export"
+  | "goosehub-publish";
+
+export type WorkspaceWorkflowActionId =
+  | "infer-positioning"
+  | "refine-idea"
+  | "generate-structure"
+  | "rebalance-pacing"
+  | "generate-outline"
+  | "suggest-assets"
+  | "draft-chapter"
+  | "continue-writing"
+  | "rewrite-chapter"
+  | "humanize-prose"
+  | "run-structural-review"
+  | "run-style-review"
+  | "run-fact-review"
+  | "run-proofreading"
+  | "generate-publishing-package"
+  | "export-book"
+  | "publish-goosehub";
+
+export interface WorkspaceWorkflowSuggestion {
+  id: string;
+  stepId: WorkspaceWorkflowStepId;
+  title: string;
+  body: string;
+  actionId?: WorkspaceWorkflowActionId;
+  createdAt: string;
+}
+
+export interface WorkspaceWorkflowRunResult {
+  id: string;
+  actionId: WorkspaceWorkflowActionId;
+  title: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface WorkspaceWorkflowState {
+  currentPhase: WorkspaceWorkflowPhase;
+  currentStepId: WorkspaceWorkflowStepId;
+  completedStepIds: WorkspaceWorkflowStepId[];
+  dismissedStepIds: WorkspaceWorkflowStepId[];
+  suggestions: WorkspaceWorkflowSuggestion[];
+  lastRun?: WorkspaceWorkflowRunResult;
+  updatedAt: string;
+}
 
 export interface WorkspaceStyleGuide {
   tone: string;
@@ -500,8 +565,11 @@ export interface WorkspaceReviewReport {
 }
 
 export interface WorkspacePublishingMetadata {
+  subtitleSuggestion?: string;
   description: string;
   introduction: string;
+  authorNote?: string;
+  metadataNotes?: string;
   backCoverText: string;
   acknowledgements: string;
   exportFormat: "markdown" | "epub" | "pdf";
@@ -539,6 +607,7 @@ export interface WorkspaceSnapshotPayload {
   references: WorkspaceReferenceAsset[];
   reviewReports: WorkspaceReviewReport[];
   publishingMetadata: WorkspacePublishingMetadata;
+  workflowState: WorkspaceWorkflowState;
   storyGraph: WorkspaceStoryGraph;
   generationSettings: WorkspaceGenerationSettings;
   activeChapterId?: string;
@@ -573,6 +642,7 @@ export interface BookProject {
   references: WorkspaceReferenceAsset[];
   reviewReports: WorkspaceReviewReport[];
   publishingMetadata: WorkspacePublishingMetadata;
+  workflowState: WorkspaceWorkflowState;
   storyGraph: WorkspaceStoryGraph;
   skillDock: WorkspaceSkillPreset[];
   versionHistory: WorkspaceVersionSnapshot[];

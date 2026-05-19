@@ -24,3 +24,5 @@ export * from "./storyGraph";
 export * from "./rabbitHoleEngine";
 export * from "./writingPipeline";
 export * from "./workspaceSkills";
+export * from "./workspaceWorkflow";
+export * from "./workspaceAutomation";

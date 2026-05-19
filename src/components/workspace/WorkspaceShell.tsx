@@ -20,11 +20,10 @@ import {
 } from "@/components/story/StoryCover";
 import { StoryCoverIconPicker } from "@/components/story/StoryCoverIconPicker";
 import {
-  executeWorkspaceSkill,
+  executeWorkspaceAutomation,
   ExportService,
   generateStoryCover,
   LLMService,
-  mergeWorkspaceSkillResult,
 } from "@/lib/services";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import {
@@ -45,6 +44,7 @@ import type {
   LLMConfig,
   PublicShareRecord,
   StoryCoverIcon,
+  WorkspaceWorkflowActionId,
 } from "@/types";
 
 interface WorkspaceShellProps {
@@ -82,7 +82,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     title: string;
   } | null>(null);
   const [exportStatus, setExportStatus] = useState("");
-  const [runningSkillId, setRunningSkillId] = useState<string | null>(null);
+  const [runningActionId, setRunningActionId] =
+    useState<WorkspaceWorkflowActionId | null>(null);
   const [skillMessage, setSkillMessage] = useState("");
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">(
     "saved"
@@ -281,7 +282,16 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     }
   };
 
-  const handleRunSkill = async (skillId: string) => {
+  const handleRunWorkflowAction = async (actionId: WorkspaceWorkflowActionId) => {
+    if (actionId === "export-book") {
+      await handleExportBook();
+      return;
+    }
+    if (actionId === "publish-goosehub") {
+      setPublishOpen(true);
+      return;
+    }
+
     if (!hasUsableLLMConfig(llmConfig)) {
       setSkillMessage(
         lang === "zh"
@@ -291,21 +301,18 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
       return;
     }
 
-    setRunningSkillId(skillId);
+    setRunningActionId(actionId);
     setSkillMessage(lang === "zh" ? "Goose 正在处理..." : "Goose is working...");
     try {
-      const result = await executeWorkspaceSkill({
+      const result = await executeWorkspaceAutomation({
         project: draftProjectRef.current,
-        skillId,
+        actionId,
         activeChapterId: draftProjectRef.current.activeChapterId,
         lang,
         llm: new LLMService(llmConfig),
       });
 
-      const mergedProject = mergeWorkspaceSkillResult(
-        draftProjectRef.current,
-        result
-      );
+      const mergedProject = result.project;
       draftProjectRef.current = mergedProject;
       setDraftProject(mergedProject);
       scheduleSave(mergedProject);
@@ -321,7 +328,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           : "Skill failed. Try again."
       );
     } finally {
-      setRunningSkillId(null);
+      setRunningActionId(null);
     }
   };
 
@@ -440,9 +447,9 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         <WritingCanvas
           chapter={activeChapter}
           lang={lang}
-          isGenerating={runningSkillId === "draft-chapter"}
+          isGenerating={runningActionId === "draft-chapter"}
           onChange={handleChapterChange}
-          onGenerate={() => void handleRunSkill("draft-chapter")}
+          onGenerate={() => void handleRunWorkflowAction("draft-chapter")}
         />
         <div className="space-y-4 xl:sticky xl:top-24 xl:self-start">
           <WorkspacePipelineOverview
@@ -451,6 +458,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           />
           <AgentControlPanel
             project={draftProject}
+            activeChapter={activeChapter}
             lang={lang}
             onSettingsChange={(generationSettings) =>
               updateProject((current) => ({
@@ -474,8 +482,10 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
             onProjectChange={(nextProject) => updateProject(() => nextProject)}
             onCreateSnapshot={handleCreateSnapshot}
             onRestoreSnapshot={handleRestoreSnapshot}
-            onRunSkill={handleRunSkill}
-            runningSkillId={runningSkillId}
+            onRunWorkflowAction={handleRunWorkflowAction}
+            onExportBook={() => void handleExportBook()}
+            onPublishBook={() => setPublishOpen(true)}
+            runningActionId={runningActionId}
             skillMessage={skillMessage}
           />
         </div>
