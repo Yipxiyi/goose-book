@@ -1,5 +1,5 @@
-const SHELL_CACHE = "goose-book-shell-v0.18.0-workflow-sidebar";
-const RUNTIME_CACHE = "goose-book-runtime-v0.18.0-workflow-sidebar";
+const SHELL_CACHE = "goose-book-shell-v0.18.1-workflow-sidebar-fixes";
+const RUNTIME_CACHE = "goose-book-runtime-v0.18.1-workflow-sidebar-fixes";
 const SHELL_ROUTES = [
   "/",
   "/explore",

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createBlankBookProject,
   executeWorkspaceAutomation,
+  mergeWorkspaceAutomationResult,
 } from "@/lib/services";
 
 describe("workspace automation", () => {
@@ -82,6 +83,157 @@ describe("workspace automation", () => {
     expect(result.project.chapters[0]?.content).toBe("Existing first chapter prose.");
     expect(result.project.storyBible.structure).toContain("Opening");
     expect(result.project.workflowState.currentStepId).toBe("outline");
+  });
+
+  it("preserves extra existing chapters when AI returns a shorter structure", async () => {
+    const project = createBlankBookProject("en", "en", "A book about bridges");
+    project.chapters = [
+      {
+        ...project.chapters[0]!,
+        id: "chapter-1",
+        title: "Existing One",
+        order: 1,
+        content: "Existing first chapter prose.",
+      },
+      {
+        ...project.chapters[0]!,
+        id: "chapter-2",
+        title: "Existing Two",
+        order: 2,
+        summary: "Keep this chapter.",
+        content: "Existing second chapter prose.",
+      },
+      {
+        ...project.chapters[0]!,
+        id: "chapter-3",
+        title: "Existing Three",
+        order: 3,
+        summary: "Keep this later chapter.",
+        content: "Existing third chapter prose.",
+      },
+    ];
+    project.activeChapterId = "chapter-1";
+
+    const result = await executeWorkspaceAutomation({
+      project,
+      actionId: "generate-structure",
+      activeChapterId: project.activeChapterId,
+      lang: "en",
+      llm: {
+        async generate() {
+          return {
+            content: JSON.stringify({
+              chapterCount: 2,
+              pacing: "balanced",
+              structure: "Opening and crossing.",
+              chapters: [
+                { title: "The First Span", summary: "Introduce the bridge." },
+                { title: "The Crossing", summary: "Follow the pressure." },
+              ],
+            }),
+            inputTokens: 11,
+            outputTokens: 21,
+          };
+        },
+      },
+    });
+
+    expect(result.project.chapters).toHaveLength(3);
+    expect(result.project.chapters[2]?.id).toBe("chapter-3");
+    expect(result.project.chapters[2]?.content).toBe("Existing third chapter prose.");
+  });
+
+  it("does not overwrite same-chapter edits made while automation is running", async () => {
+    const project = createBlankBookProject("en", "en", "A book about maps");
+    project.updatedAt = "2026-05-19T10:00:00.000Z";
+    project.chapters[0] = {
+      ...project.chapters[0]!,
+      content: "Original prose.",
+      updatedAt: "2026-05-19T10:00:00.000Z",
+    };
+
+    const result = await executeWorkspaceAutomation({
+      project,
+      actionId: "rewrite-chapter",
+      activeChapterId: project.chapters[0]?.id,
+      lang: "en",
+      llm: {
+        async generate() {
+          return {
+            content: "Generated replacement prose.",
+            inputTokens: 9,
+            outputTokens: 19,
+          };
+        },
+      },
+    });
+    const latest = {
+      ...project,
+      title: "User renamed while AI ran",
+      updatedAt: "2026-05-19T10:00:03.000Z",
+      chapters: [
+        {
+          ...project.chapters[0]!,
+          content: "User typed newer prose.",
+          updatedAt: "2026-05-19T10:00:03.000Z",
+        },
+      ],
+    };
+
+    const merged = mergeWorkspaceAutomationResult(latest, result);
+
+    expect(merged.title).toBe("User renamed while AI ran");
+    expect(merged.chapters[0]?.content).toBe("User typed newer prose.");
+    expect(merged.writerMemory.continuityNotes).toContain(
+      "Generated replacement prose."
+    );
+  });
+
+  it("adds generated assets to the workspace story graph", async () => {
+    const project = createBlankBookProject("en", "en", "A library novel");
+
+    const result = await executeWorkspaceAutomation({
+      project,
+      actionId: "suggest-assets",
+      activeChapterId: project.chapters[0]?.id,
+      lang: "en",
+      llm: {
+        async generate() {
+          return {
+            content: JSON.stringify({
+              characters: [
+                {
+                  name: "Mara",
+                  role: "Cartographer",
+                  motivation: "Find the moving room.",
+                  flaw: "Impatient",
+                  arc: "Learns to wait.",
+                },
+              ],
+              lore: [
+                {
+                  type: "location",
+                  title: "The Moving Library",
+                  body: "A room that appears between shelves.",
+                },
+              ],
+              references: [],
+              suggestions: ["Use the map as a recurring object."],
+            }),
+            inputTokens: 8,
+            outputTokens: 18,
+          };
+        },
+      },
+    });
+
+    expect(result.project.characters).toHaveLength(1);
+    expect(result.project.storyGraph.nodes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: `character-${result.project.characters[0]?.id}` }),
+        expect.objectContaining({ label: "The Moving Library" }),
+      ])
+    );
   });
 
   it("creates AI review reports from structured output", async () => {
