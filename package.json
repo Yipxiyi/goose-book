@@ -25,7 +25,7 @@
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
-    "@supabase/supabase-js": "^2.105.3",
+    "@supabase/supabase-js": "^2.106.0",
     "dompurify": "^3.1.0",
     "epub-gen-memory": "^1.1.2",
     "html2pdf.js": "^0.14.0",
