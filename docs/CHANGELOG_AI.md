@@ -25,6 +25,37 @@
 
 ---
 
+### 2026-05-19 - Goose Workspace 0.18.1 Workflow Safety Fixes
+
+#### Summary
+
+修复 0.18 Workflow Sidebar 代码审查发现的自动化合并风险：AI 运行期间用户继续编辑正文时不再被返回结果覆盖，结构/大纲生成不再截断已有额外章节，资产建议会同步 Story Graph，Workflow Sidebar 的导出动作会正确完成 export 步骤并推进到发布入口。
+
+#### Changed Files
+
+- `src/lib/services/workspaceAutomation.ts` — 新增 automation 结果安全合并，保留并发编辑、保留额外章节，并为 AI 生成角色/设定同步 Story Graph 节点。
+- `src/components/workspace/WorkspaceShell.tsx` — 自动化结果合并到最新草稿；Workflow 导出成功后标记 export 步骤完成并推进 GooseHub Publish。
+- `tests/unit/workspaceAutomation.test.ts` — 覆盖章节截断保护、并发正文编辑保护和资产图谱同步。
+- `package.json` / `package-lock.json` / `public/sw.js` — patch 版本与 PWA cache namespace 更新到 `0.18.1`。
+
+#### Key Decisions
+
+- 本次为 bugfix patch，不改变 0.18 的产品范围和数据结构。
+- AI 写作输出在冲突时写入 Writer Memory，不盲目覆盖作者后续手动输入。
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- `npm run e2e -- tests/e2e/workspace.spec.ts`
+- 待执行：production deploy / GitHub Release 检查。
+
+#### Remaining Work
+
+- 待执行：推送 PR / 合并 main / tag `v0.18.1` 后验证生产部署与 GitHub Release workflow。
+
 ### 2026-05-19 - Goose Workspace 0.18 Workflow Sidebar
 
 #### Summary

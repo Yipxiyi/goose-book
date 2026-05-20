@@ -23,6 +23,9 @@ import {
   executeWorkspaceAutomation,
   ExportService,
   generateStoryCover,
+  markWorkflowStepComplete,
+  mergeWorkspaceAutomationResult,
+  normalizeWorkspaceWorkflowState,
   LLMService,
 } from "@/lib/services";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
@@ -277,14 +280,52 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         service.downloadFile(blob, `${filename}.epub`);
       }
       setExportStatus(lang === "zh" ? "导出完成" : "Export ready");
+      return true;
     } catch {
       setExportStatus(lang === "zh" ? "导出失败，请重试" : "Export failed. Try again.");
+      return false;
     }
+  };
+
+  const handleExportWorkflowBook = async () => {
+    const exported = await handleExportBook();
+    if (!exported) {
+      return;
+    }
+
+    updateProject((current) => {
+      const completedState = markWorkflowStepComplete(
+        normalizeWorkspaceWorkflowState(current.workflowState, current),
+        "export"
+      );
+      const now = new Date().toISOString();
+
+      return {
+        ...current,
+        status: "publishing",
+        workflowState: {
+          ...completedState,
+          currentStepId: "goosehub-publish",
+          currentPhase: "publish",
+          lastRun: {
+            id: uuid(),
+            actionId: "export-book",
+            title: lang === "zh" ? "导出图书" : "Export Book",
+            summary:
+              lang === "zh"
+                ? "图书已按当前格式导出。"
+                : "The book was exported with the selected format.",
+            createdAt: now,
+          },
+          updatedAt: now,
+        },
+      };
+    });
   };
 
   const handleRunWorkflowAction = async (actionId: WorkspaceWorkflowActionId) => {
     if (actionId === "export-book") {
-      await handleExportBook();
+      await handleExportWorkflowBook();
       return;
     }
     if (actionId === "publish-goosehub") {
@@ -312,7 +353,10 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         llm: new LLMService(llmConfig),
       });
 
-      const mergedProject = result.project;
+      const mergedProject = mergeWorkspaceAutomationResult(
+        draftProjectRef.current,
+        result
+      );
       draftProjectRef.current = mergedProject;
       setDraftProject(mergedProject);
       scheduleSave(mergedProject);
@@ -483,7 +527,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
             onCreateSnapshot={handleCreateSnapshot}
             onRestoreSnapshot={handleRestoreSnapshot}
             onRunWorkflowAction={handleRunWorkflowAction}
-            onExportBook={() => void handleExportBook()}
+            onExportBook={() => void handleExportWorkflowBook()}
             onPublishBook={() => setPublishOpen(true)}
             runningActionId={runningActionId}
             skillMessage={skillMessage}

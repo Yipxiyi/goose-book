@@ -73,6 +73,12 @@ test("manages workspace workflow sidebar and writing project state", async ({
   await expect(
     page.getByRole("button", { name: /导出图书|Export Book/ }).last()
   ).toBeVisible();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: /导出图书|Export Book/ }).last().click();
+  await downloadPromise;
+  await expect(
+    page.getByText(/导出图书: 图书已按当前格式导出|Export Book: The book was exported/)
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: /发布版本|Publish Edition/ }).last()
   ).toBeVisible();

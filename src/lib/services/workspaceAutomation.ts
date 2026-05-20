@@ -8,6 +8,7 @@ import type {
   WorkspaceReferenceAsset,
   WorkspaceReviewIssue,
   WorkspaceReviewReport,
+  WorkspaceStoryGraphNode,
   WorkspaceWorkflowActionId,
   WorkspaceWorkflowRunResult,
   WorkspaceWorkflowStepId,
@@ -42,10 +43,13 @@ export interface WorkspaceAutomationInput {
 
 export interface WorkspaceAutomationResult {
   project: BookProject;
+  baseProject: BookProject;
   actionId: WorkspaceWorkflowActionId;
   stepId: WorkspaceWorkflowStepId;
   message: string;
   rawOutput: string;
+  affectedChapterId?: string;
+  baseChapterUpdatedAt?: string;
   usage: {
     inputTokens: number;
     outputTokens: number;
@@ -115,6 +119,7 @@ export async function executeWorkspaceAutomation({
   );
   const output = response.content.trim();
   const parsed = parseJsonObject(output);
+  const affectedChapter = getActiveAutomationChapter(project, activeChapterId);
   const nextProject = applyAutomationOutput({
     project,
     actionId,
@@ -127,6 +132,7 @@ export async function executeWorkspaceAutomation({
 
   return {
     project: nextProject,
+    baseProject: project,
     actionId,
     stepId,
     message:
@@ -134,11 +140,195 @@ export async function executeWorkspaceAutomation({
         ? `${getActionLabel(actionId, lang)} 已完成`
         : `${getActionLabel(actionId, lang)} complete`,
     rawOutput: output,
+    affectedChapterId: isChapterWritingAction(actionId)
+      ? affectedChapter?.id
+      : undefined,
+    baseChapterUpdatedAt: affectedChapter?.updatedAt,
     usage: {
       inputTokens: response.inputTokens,
       outputTokens: response.outputTokens,
     },
   };
+}
+
+export function mergeWorkspaceAutomationResult(
+  latestProject: BookProject,
+  result: WorkspaceAutomationResult
+): BookProject {
+  if (isChapterWritingAction(result.actionId) && result.affectedChapterId) {
+    return mergeChapterWritingResult(latestProject, result);
+  }
+
+  if (isStructureAction(result.actionId)) {
+    return touchBookProject(
+      syncOutlineWithChapters({
+        ...latestProject,
+        status: result.project.status,
+        chapters: mergeStructureChapters(
+          latestProject,
+          result.baseProject,
+          result.project
+        ),
+        activeChapterId: latestProject.activeChapterId ?? result.project.activeChapterId,
+        storyBible: {
+          ...latestProject.storyBible,
+          structure: keepConcurrentStringEdit(
+            latestProject.storyBible.structure,
+            result.baseProject.storyBible.structure,
+            result.project.storyBible.structure
+          ),
+        },
+        generationSettings: {
+          ...latestProject.generationSettings,
+          pacing: keepConcurrentValueEdit(
+            latestProject.generationSettings.pacing,
+            result.baseProject.generationSettings.pacing,
+            result.project.generationSettings.pacing
+          ),
+        },
+        workflowState: mergeWorkflowState(latestProject, result),
+      })
+    );
+  }
+
+  if (result.actionId === "suggest-assets") {
+    return mergeAssetResult(latestProject, result);
+  }
+
+  if (REVIEW_ACTIONS[result.actionId]) {
+    const baseReportIds = new Set(
+      result.baseProject.reviewReports.map((report) => report.id)
+    );
+    const generatedReports = result.project.reviewReports.filter(
+      (report) => !baseReportIds.has(report.id)
+    );
+
+    return touchBookProject({
+      ...latestProject,
+      status: result.project.status,
+      reviewReports: [...generatedReports, ...latestProject.reviewReports].slice(0, 20),
+      workflowState: mergeWorkflowState(latestProject, result),
+    });
+  }
+
+  if (result.actionId === "generate-publishing-package") {
+    return touchBookProject({
+      ...latestProject,
+      status: result.project.status,
+      subtitle: keepConcurrentOptionalStringEdit(
+        latestProject.subtitle,
+        result.baseProject.subtitle,
+        result.project.subtitle
+      ),
+      publishingMetadata: {
+        ...latestProject.publishingMetadata,
+        subtitleSuggestion: keepConcurrentOptionalStringEdit(
+          latestProject.publishingMetadata.subtitleSuggestion,
+          result.baseProject.publishingMetadata.subtitleSuggestion,
+          result.project.publishingMetadata.subtitleSuggestion
+        ),
+        description: keepConcurrentStringEdit(
+          latestProject.publishingMetadata.description,
+          result.baseProject.publishingMetadata.description,
+          result.project.publishingMetadata.description
+        ),
+        introduction: keepConcurrentStringEdit(
+          latestProject.publishingMetadata.introduction,
+          result.baseProject.publishingMetadata.introduction,
+          result.project.publishingMetadata.introduction
+        ),
+        authorNote: keepConcurrentOptionalStringEdit(
+          latestProject.publishingMetadata.authorNote,
+          result.baseProject.publishingMetadata.authorNote,
+          result.project.publishingMetadata.authorNote
+        ),
+        metadataNotes: keepConcurrentOptionalStringEdit(
+          latestProject.publishingMetadata.metadataNotes,
+          result.baseProject.publishingMetadata.metadataNotes,
+          result.project.publishingMetadata.metadataNotes
+        ),
+        backCoverText: keepConcurrentStringEdit(
+          latestProject.publishingMetadata.backCoverText,
+          result.baseProject.publishingMetadata.backCoverText,
+          result.project.publishingMetadata.backCoverText
+        ),
+        updatedAt: new Date().toISOString(),
+      },
+      workflowState: mergeWorkflowState(latestProject, result),
+    });
+  }
+
+  if (result.actionId === "infer-positioning" || result.actionId === "refine-idea") {
+    return touchBookProject({
+      ...latestProject,
+      title: keepConcurrentStringEdit(
+        latestProject.title,
+        result.baseProject.title,
+        result.project.title
+      ),
+      subtitle: keepConcurrentOptionalStringEdit(
+        latestProject.subtitle,
+        result.baseProject.subtitle,
+        result.project.subtitle
+      ),
+      genre: keepConcurrentValueEdit(
+        latestProject.genre,
+        result.baseProject.genre,
+        result.project.genre
+      ),
+      targetReader: keepConcurrentOptionalStringEdit(
+        latestProject.targetReader,
+        result.baseProject.targetReader,
+        result.project.targetReader
+      ),
+      writingGoal: keepConcurrentOptionalStringEdit(
+        latestProject.writingGoal,
+        result.baseProject.writingGoal,
+        result.project.writingGoal
+      ),
+      storyBible: {
+        ...latestProject.storyBible,
+        premise: keepConcurrentStringEdit(
+          latestProject.storyBible.premise,
+          result.baseProject.storyBible.premise,
+          result.project.storyBible.premise
+        ),
+        narrativeRules: keepConcurrentStringEdit(
+          latestProject.storyBible.narrativeRules,
+          result.baseProject.storyBible.narrativeRules,
+          result.project.storyBible.narrativeRules
+        ),
+      },
+      styleGuide: {
+        ...latestProject.styleGuide,
+        tone: keepConcurrentStringEdit(
+          latestProject.styleGuide.tone,
+          result.baseProject.styleGuide.tone,
+          result.project.styleGuide.tone
+        ),
+        updatedAt: new Date().toISOString(),
+      },
+      generationSettings: {
+        ...latestProject.generationSettings,
+        genre: keepConcurrentValueEdit(
+          latestProject.generationSettings.genre,
+          result.baseProject.generationSettings.genre,
+          result.project.generationSettings.genre
+        ),
+        tone: keepConcurrentStringEdit(
+          latestProject.generationSettings.tone,
+          result.baseProject.generationSettings.tone,
+          result.project.generationSettings.tone
+        ),
+      },
+      workflowState: mergeWorkflowState(latestProject, result),
+    });
+  }
+
+  return touchBookProject({
+    ...latestProject,
+    workflowState: mergeWorkflowState(latestProject, result),
+  });
 }
 
 function applyAutomationOutput({
@@ -270,7 +460,7 @@ function applyStructureResult(
   const existingChapters = [...project.chapters].sort(
     (left, right) => left.order - right.order
   );
-  const chapters: BookChapterDraft[] = specs.map((spec, index) => {
+  const structuredChapters: BookChapterDraft[] = specs.map((spec, index) => {
     const existing = existingChapters[index];
     return {
       id: existing?.id ?? uuid(),
@@ -285,6 +475,19 @@ function applyStructureResult(
       updatedAt: now,
     };
   });
+  const structuredChapterIds = new Set(
+    structuredChapters.map((chapter) => chapter.id)
+  );
+  const retainedChapters = existingChapters.filter(
+    (chapter) => !structuredChapterIds.has(chapter.id)
+  );
+  const chapters: BookChapterDraft[] = [
+    ...structuredChapters,
+    ...retainedChapters,
+  ].map((chapter, index) => ({
+    ...chapter,
+    order: index + 1,
+  }));
   const structure =
     readString(parsed, "structure") ||
     readString(parsed, "structureDirection") ||
@@ -339,6 +542,7 @@ function applyAssetSuggestions(
       characters: [...project.characters, ...characters],
       lore: [...project.lore, ...lore],
       references: [...project.references, ...references],
+      storyGraph: appendAssetGraphNodes(project, characters, lore, now),
     },
     stepId,
     lang === "zh" ? "资产建议" : "Asset suggestions",
@@ -465,6 +669,254 @@ function applyPublishingPackage(
       updatedAt: new Date().toISOString(),
     },
   };
+}
+
+function mergeChapterWritingResult(
+  latestProject: BookProject,
+  result: WorkspaceAutomationResult
+): BookProject {
+  const resultChapter = result.project.chapters.find(
+    (chapter) => chapter.id === result.affectedChapterId
+  );
+  if (!resultChapter) {
+    return latestProject;
+  }
+  const latestChapter = latestProject.chapters.find(
+    (chapter) => chapter.id === result.affectedChapterId
+  );
+  const baseChapterUpdatedAt =
+    result.baseChapterUpdatedAt ?? result.baseProject.updatedAt;
+
+  if (latestChapter?.updatedAt && latestChapter.updatedAt > baseChapterUpdatedAt) {
+    return touchBookProject(
+      appendWorkflowMemory(
+        latestProject,
+        getActionLabel(result.actionId, "en"),
+        [
+          "AI output was not applied because the chapter changed while the workflow action was running.",
+          result.rawOutput,
+        ].join("\n\n")
+      )
+    );
+  }
+
+  return touchBookProject(
+    syncOutlineWithChapters({
+      ...latestProject,
+      status: result.project.status,
+      activeChapterId: latestProject.activeChapterId ?? result.affectedChapterId,
+      chapters: latestProject.chapters.map((chapter) =>
+        chapter.id === result.affectedChapterId
+          ? {
+              ...chapter,
+              content: resultChapter.content,
+              status: resultChapter.status,
+              stage: resultChapter.stage,
+              updatedAt: resultChapter.updatedAt,
+            }
+          : chapter
+      ),
+      workflowState: mergeWorkflowState(latestProject, result),
+    })
+  );
+}
+
+function mergeStructureChapters(
+  latestProject: BookProject,
+  baseProject: BookProject,
+  generatedProject: BookProject
+): BookChapterDraft[] {
+  const latestById = new Map(latestProject.chapters.map((chapter) => [chapter.id, chapter]));
+  const baseById = new Map(baseProject.chapters.map((chapter) => [chapter.id, chapter]));
+  const generatedIds = new Set(generatedProject.chapters.map((chapter) => chapter.id));
+  const merged = generatedProject.chapters.map((generatedChapter) => {
+    const latestChapter = latestById.get(generatedChapter.id);
+    const baseChapter = baseById.get(generatedChapter.id);
+    if (!latestChapter) {
+      return generatedChapter;
+    }
+
+    return {
+      ...latestChapter,
+      title: keepConcurrentStringEdit(
+        latestChapter.title,
+        baseChapter?.title ?? latestChapter.title,
+        generatedChapter.title
+      ),
+      summary: keepConcurrentStringEdit(
+        latestChapter.summary,
+        baseChapter?.summary ?? latestChapter.summary,
+        generatedChapter.summary
+      ),
+      status: latestChapter.status,
+      stage: latestChapter.content.trim() ? latestChapter.stage : generatedChapter.stage,
+      order: generatedChapter.order,
+      content: latestChapter.content,
+      updatedAt:
+        latestChapter.title === generatedChapter.title &&
+        latestChapter.summary === generatedChapter.summary
+          ? latestChapter.updatedAt
+          : generatedChapter.updatedAt,
+    };
+  });
+  const retainedChapters = latestProject.chapters
+    .filter((chapter) => !generatedIds.has(chapter.id))
+    .sort((left, right) => left.order - right.order);
+
+  return [...merged, ...retainedChapters].map((chapter, index) => ({
+    ...chapter,
+    order: index + 1,
+  }));
+}
+
+function mergeAssetResult(
+  latestProject: BookProject,
+  result: WorkspaceAutomationResult
+): BookProject {
+  const baseCharacterIds = new Set(
+    result.baseProject.characters.map((character) => character.id)
+  );
+  const baseLoreIds = new Set(result.baseProject.lore.map((entry) => entry.id));
+  const baseReferenceIds = new Set(
+    result.baseProject.references.map((reference) => reference.id)
+  );
+  const generatedCharacters = result.project.characters.filter(
+    (character) => !baseCharacterIds.has(character.id)
+  );
+  const generatedLore = result.project.lore.filter(
+    (entry) => !baseLoreIds.has(entry.id)
+  );
+  const generatedReferences = result.project.references.filter(
+    (reference) => !baseReferenceIds.has(reference.id)
+  );
+  const now = new Date().toISOString();
+
+  return touchBookProject({
+    ...latestProject,
+    characters: [...latestProject.characters, ...generatedCharacters],
+    lore: [...latestProject.lore, ...generatedLore],
+    references: [...latestProject.references, ...generatedReferences],
+    storyGraph: appendAssetGraphNodes(
+      latestProject,
+      generatedCharacters,
+      generatedLore,
+      now
+    ),
+    workflowState: mergeWorkflowState(latestProject, result),
+  });
+}
+
+function appendAssetGraphNodes(
+  project: BookProject,
+  characters: WorkspaceCharacterProfile[],
+  lore: WorkspaceLoreEntry[],
+  now: string
+): BookProject["storyGraph"] {
+  const existingNodeIds = new Set(project.storyGraph.nodes.map((node) => node.id));
+  const generatedNodes = [
+    ...characters.map(
+      (character): WorkspaceStoryGraphNode => ({
+        id: `character-${character.id}`,
+        type: "character",
+        label: character.name || character.role,
+        notes: [character.role, character.arc].filter(Boolean).join(" - "),
+      })
+    ),
+    ...lore
+      .map(loreToStoryGraphNode)
+      .filter((node): node is WorkspaceStoryGraphNode => Boolean(node)),
+  ].filter((node) => !existingNodeIds.has(node.id));
+
+  return {
+    ...project.storyGraph,
+    nodes: [...project.storyGraph.nodes, ...generatedNodes],
+    updatedAt: generatedNodes.length > 0 ? now : project.storyGraph.updatedAt,
+  };
+}
+
+function loreToStoryGraphNode(
+  entry: WorkspaceLoreEntry
+): WorkspaceStoryGraphNode | null {
+  if (!["location", "faction", "theme"].includes(entry.type)) {
+    return null;
+  }
+
+  return {
+    id: `lore-${entry.id}`,
+    type:
+      entry.type === "location"
+        ? "location"
+        : entry.type === "faction"
+        ? "organization"
+        : "theme",
+    label: entry.title,
+    notes: entry.body,
+  };
+}
+
+function mergeWorkflowState(
+  latestProject: BookProject,
+  result: WorkspaceAutomationResult
+): BookProject["workflowState"] {
+  const suggestionById = new Map(
+    [
+      ...result.project.workflowState.suggestions,
+      ...latestProject.workflowState.suggestions,
+    ].map((suggestion) => [suggestion.id, suggestion])
+  );
+
+  return {
+    ...result.project.workflowState,
+    suggestions: Array.from(suggestionById.values()).slice(0, 12),
+  };
+}
+
+function keepConcurrentStringEdit(
+  latestValue: string,
+  baseValue: string,
+  generatedValue: string
+) {
+  return latestValue === baseValue ? generatedValue : latestValue;
+}
+
+function keepConcurrentOptionalStringEdit(
+  latestValue: string | undefined,
+  baseValue: string | undefined,
+  generatedValue: string | undefined
+) {
+  return latestValue === baseValue ? generatedValue : latestValue;
+}
+
+function keepConcurrentValueEdit<T>(latestValue: T, baseValue: T, generatedValue: T) {
+  return latestValue === baseValue ? generatedValue : latestValue;
+}
+
+function isChapterWritingAction(actionId: WorkspaceWorkflowActionId) {
+  return (
+    actionId === "draft-chapter" ||
+    actionId === "continue-writing" ||
+    actionId === "rewrite-chapter" ||
+    actionId === "humanize-prose"
+  );
+}
+
+function isStructureAction(actionId: WorkspaceWorkflowActionId) {
+  return (
+    actionId === "generate-structure" ||
+    actionId === "rebalance-pacing" ||
+    actionId === "generate-outline"
+  );
+}
+
+function getActiveAutomationChapter(
+  project: BookProject,
+  activeChapterId: string | undefined
+) {
+  return (
+    project.chapters.find((chapter) => chapter.id === activeChapterId) ??
+    project.chapters.find((chapter) => chapter.id === project.activeChapterId) ??
+    project.chapters[0]
+  );
 }
 
 function advanceWorkflow(
