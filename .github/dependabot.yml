@@ -51,10 +51,6 @@ updates:
       - dependency-name: "zustand"
         update-types:
           - "version-update:semver-major"
-      - dependency-name: "wrangler"
-        versions:
-          - ">=4.90.0"
-
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

@@ -12,7 +12,6 @@ export function AuthorCard({ author, lang = "en" }: AuthorCardProps) {
     <section className="rounded-2xl border border-[#E8DED8] bg-[#FEFCF9] p-5">
       <div className="flex items-start gap-4">
         {author.avatarDataUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={author.avatarDataUrl}
             alt={author.displayName}
