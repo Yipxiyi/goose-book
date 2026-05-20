@@ -25,6 +25,70 @@
 
 ---
 
+### 2026-05-20 - Node 22 / Next 16 Cloudflare Runtime Upgrade
+
+#### Summary
+
+升级 Goose Book 的运行与部署链路到 Node 22、Next 16、OpenNext Cloudflare 1.19 和 Wrangler 4.93，并迁移 lint 到 ESLint flat config。同步修复 GooseHub 图书卡片缺少标题的问题，保证公开分享后的图书能在 GooseHub 中以标题被发现。
+
+#### Changed Files
+
+- `package.json` / `package-lock.json` — 版本提升到 `0.19.0`，升级 Next / OpenNext / Wrangler / ESLint 依赖，并将 Node engine 提升到 `>=22.0.0`。
+- `.github/workflows/ci.yml` / `.github/workflows/deploy.yml` — CI 与生产部署切到 Node `22.22.3`。
+- `eslint.config.mjs` / `.eslintrc.json` — 迁移到 ESLint flat config，兼容 Next 16 lint 栈。
+- `tsconfig.json` / `next-env.d.ts` — 接受 Next 16 build 生成的 TypeScript 配置更新。
+- `.github/dependabot.yml` — Node 22 迁移后移除 Wrangler 4.90+ 临时屏蔽，保留大版本升级噪音控制。
+- `public/sw.js` — 更新 PWA cache namespace 到 `v0.19.0`。
+- `src/components/goosehub/RegistryBookCard.tsx` — 恢复公开图书标题展示。
+- `src/components/share/AuthorCard.tsx` — 移除迁移后不再需要的 lint disable 注释。
+
+#### Key Decisions
+
+- 使用 ESLint 9 而不是 Dependabot 建议的 ESLint 10；Next 16 的插件链仍明确声明支持 ESLint 9，ESLint 10 会产生 peer dependency 冲突。
+- 不在本轮重构历史 React effect 模式；Next 16 新增的 React compiler lint 规则暂时关闭，避免依赖迁移变成大范围行为重写。
+- Node 22 是 Wrangler 4.93 的运行前提，CI / deploy / local verification 必须保持一致。
+
+#### Verification
+
+- `npm run lint`
+- `npm run security:audit`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- `npm run e2e`
+
+#### Remaining Work
+
+- GitHub PR / CI / Cloudflare preview / production deploy / GitHub Release 待执行。
+
+### 2026-05-20 - Dependabot Noise Control
+
+#### Summary
+
+收敛 Dependabot npm 更新策略，避免 Next / ESLint / marked / React / Tailwind / TypeScript 等大版本升级反复自动生成失败 PR，并暂时屏蔽需要 Node 22 迁移配套处理的 Wrangler 4.90+ 更新。
+
+#### Changed Files
+
+- `.github/dependabot.yml` — 降低 npm open PR 上限，移除高风险 runtime 混合分组，改为仅合并 patch 更新，并忽略需要专门迁移的大版本更新。
+
+#### Key Decisions
+
+- 当前不把 Next 16、ESLint 10、marked 18 等大版本升级作为 Dependabot 日常 PR 处理；后续需要单独开维护分支做兼容迁移和 Cloudflare 验证。
+- GitHub Actions 依赖更新仍保持 weekly；npm patch 更新仍允许自动生成，但数量被限制。
+
+#### Verification
+
+- `gh pr list --state open`
+- `npm outdated --json`
+- `npm view next@16.2.6 engines peerDependencies version`
+- `npm view wrangler@4.93.0 engines peerDependencies version`
+- `ruby -e 'require "yaml"; YAML.load_file(".github/dependabot.yml")'`
+- `git diff --check`
+
+#### Remaining Work
+
+- 如需升级 Next 16 / Node 22 / Wrangler / OpenNext，单独创建维护分支执行，不走自动 Dependabot 合并。
+
 ### 2026-05-19 - Goose Workspace 0.18.1 Workflow Safety Fixes
 
 #### Summary

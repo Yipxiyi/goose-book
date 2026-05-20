@@ -48,6 +48,10 @@ export function RegistryBookCard({
           ))}
         </div>
 
+        <h3 className="mt-4 line-clamp-2 font-sans text-lg font-black leading-snug text-[#2F2B28] dark:text-gray-100">
+          {entry.title}
+        </h3>
+
         <p className="mt-4 line-clamp-3 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
           {entry.description}
         </p>
