@@ -25,6 +25,34 @@
 
 ---
 
+### 2026-05-20 - Dependabot Noise Control
+
+#### Summary
+
+收敛 Dependabot npm 更新策略，避免 Next / ESLint / marked / React / Tailwind / TypeScript 等大版本升级反复自动生成失败 PR，并暂时屏蔽需要 Node 22 迁移配套处理的 Wrangler 4.90+ 更新。
+
+#### Changed Files
+
+- `.github/dependabot.yml` — 降低 npm open PR 上限，移除高风险 runtime 混合分组，改为仅合并 patch 更新，并忽略需要专门迁移的大版本更新。
+
+#### Key Decisions
+
+- 当前不把 Next 16、ESLint 10、marked 18 等大版本升级作为 Dependabot 日常 PR 处理；后续需要单独开维护分支做兼容迁移和 Cloudflare 验证。
+- GitHub Actions 依赖更新仍保持 weekly；npm patch 更新仍允许自动生成，但数量被限制。
+
+#### Verification
+
+- `gh pr list --state open`
+- `npm outdated --json`
+- `npm view next@16.2.6 engines peerDependencies version`
+- `npm view wrangler@4.93.0 engines peerDependencies version`
+- `ruby -e 'require "yaml"; YAML.load_file(".github/dependabot.yml")'`
+- `git diff --check`
+
+#### Remaining Work
+
+- 如需升级 Next 16 / Node 22 / Wrangler / OpenNext，单独创建维护分支执行，不走自动 Dependabot 合并。
+
 ### 2026-05-19 - Goose Workspace 0.18.1 Workflow Safety Fixes
 
 #### Summary
