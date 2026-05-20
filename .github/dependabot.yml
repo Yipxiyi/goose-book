@@ -4,7 +4,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 3
+    # Keep npm runtime upgrades manual. Dependabot repeatedly generates
+    # package-lock states that fail `npm ci` after the Next/OpenNext upgrade.
+    open-pull-requests-limit: 0
     groups:
       patch-updates:
         patterns:

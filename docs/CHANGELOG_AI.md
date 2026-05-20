@@ -37,7 +37,7 @@
 - `.github/workflows/ci.yml` / `.github/workflows/deploy.yml` — CI 与生产部署切到 Node `22.22.3`。
 - `eslint.config.mjs` / `.eslintrc.json` — 迁移到 ESLint flat config，兼容 Next 16 lint 栈。
 - `tsconfig.json` / `next-env.d.ts` — 接受 Next 16 build 生成的 TypeScript 配置更新。
-- `.github/dependabot.yml` — Node 22 迁移后移除 Wrangler 4.90+ 临时屏蔽，保留大版本升级噪音控制。
+- `.github/dependabot.yml` — Node 22 迁移后暂停 npm Dependabot version updates，避免继续生成 lockfile 不可安装的依赖 PR；GitHub Actions 更新仍保留。
 - `public/sw.js` — 更新 PWA cache namespace 到 `v0.19.0`。
 - `src/components/goosehub/RegistryBookCard.tsx` — 恢复公开图书标题展示。
 - `src/components/share/AuthorCard.tsx` — 移除迁移后不再需要的 lint disable 注释。
@@ -47,6 +47,7 @@
 - 使用 ESLint 9 而不是 Dependabot 建议的 ESLint 10；Next 16 的插件链仍明确声明支持 ESLint 9，ESLint 10 会产生 peer dependency 冲突。
 - 不在本轮重构历史 React effect 模式；Next 16 新增的 React compiler lint 规则暂时关闭，避免依赖迁移变成大范围行为重写。
 - Node 22 是 Wrangler 4.93 的运行前提，CI / deploy / local verification 必须保持一致。
+- npm 依赖升级暂时改为维护分支手动执行；Dependabot 自动 npm PR 已连续生成不可通过 `npm ci` 的 lockfile。
 
 #### Verification
 
