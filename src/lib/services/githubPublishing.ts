@@ -37,6 +37,9 @@ export function buildGitHubPublicationRecord({
     publishedAt: result.publishedAt,
     updatedAt: result.publishedAt,
     status: "published",
+    cover: result.cover,
+    comments: result.comments,
+    ratings: result.ratings,
   };
 }
 
@@ -57,6 +60,8 @@ export async function publishToGitHub(
       targetDirectory: input.targetDirectory,
       useExistingRepo: input.useExistingRepo,
       visibility: input.visibility,
+      commentsEnabled: input.commentsEnabled,
+      ratingsEnabled: input.ratingsEnabled,
     }),
   });
   const payload = (await response.json().catch(() => ({}))) as

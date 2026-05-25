@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Flag } from "@phosphor-icons/react/dist/ssr";
 import { AuthorCard } from "./AuthorCard";
 import { PublicEngagementTracker } from "./PublicEngagementTracker";
+import { PublicInteractionPanel } from "./PublicInteractionPanel";
 import { PublicReaderActions } from "./PublicReaderActions";
 import { LineagePanel } from "@/components/remix/LineagePanel";
 import { RemixDialog } from "@/components/remix/RemixDialog";
@@ -98,7 +99,16 @@ export function PublicReaderShell({
       <section className="border-b border-[#E8DED8] bg-[#F6F1EE] dark:border-gray-800 dark:bg-gray-900">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:px-8 lg:py-16">
           <div className="aspect-[3/4] rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_24px_60px_rgba(47,43,40,0.12)] dark:border-gray-800 dark:bg-gray-950">
-            {record.cover ? (
+            {record.publicationCover?.coverUrl ? (
+              <div
+                aria-label={record.title}
+                className="h-full w-full rounded-[1.25rem] bg-cover bg-center"
+                role="img"
+                style={{
+                  backgroundImage: `url(${record.publicationCover.coverUrl})`,
+                }}
+              />
+            ) : record.cover ? (
               <StoryCoverArt
                 cover={record.cover}
                 className="h-full w-full"
@@ -207,6 +217,13 @@ export function PublicReaderShell({
               </div>
             </section>
           )}
+          <PublicInteractionPanel
+            comments={record.comments}
+            lang={lang}
+            ratings={record.ratings}
+            shareId={record.id}
+            title={record.title}
+          />
         </article>
 
         <aside className="space-y-4">

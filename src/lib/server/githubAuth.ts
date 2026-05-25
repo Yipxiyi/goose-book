@@ -172,6 +172,7 @@ export function buildGitHubConnectUrl(request: Request, state: string): string {
     "redirect_uri",
     `${new URL(request.url).origin}/api/github/connect/callback`
   );
+  url.searchParams.set("scope", "repo read:user");
   url.searchParams.set("state", state);
   return url.toString();
 }

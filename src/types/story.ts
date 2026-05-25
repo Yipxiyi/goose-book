@@ -267,6 +267,10 @@ export interface GitHubPublicationRecord {
   updatedAt: string;
   status: GitHubPublicationStatus;
   lastError?: string;
+  cover?: PublicationCoverMetadata;
+  comments?: GooseHubCommentsConfig;
+  ratings?: GooseHubRatingsConfig;
+  ratingSummary?: GooseHubRatingSummary;
 }
 
 export interface PublicationAuthor {
@@ -280,6 +284,93 @@ export interface PublicationPackageFile {
   path: string;
   content: string;
   contentType: string;
+  encoding?: "utf8" | "base64";
+}
+
+export type PublishedCoverMode = "procedural" | "uploaded" | "external";
+
+export interface PublicationCoverMetadata {
+  mode: PublishedCoverMode;
+  coverUrl: string;
+  originalAssetPath?: string;
+  width: number;
+  height: number;
+  aspectRatio: "2:3" | "5:3" | string;
+  updatedAt: string;
+}
+
+export interface PublicationCoverInput {
+  mode: Exclude<PublishedCoverMode, "external">;
+  assetPath?: string;
+  originalAssetPath?: string;
+  content?: string;
+  width?: number;
+  height?: number;
+  contentType?: string;
+}
+
+export interface GooseHubCommentsConfig {
+  enabled: boolean;
+  provider: "github-discussions";
+  repoOwner: string;
+  repoName: string;
+  discussionId: string;
+  discussionNumber: number;
+  discussionUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GooseHubComment {
+  id: string;
+  authorLogin: string;
+  authorName?: string;
+  authorAvatarUrl?: string;
+  bodyHtml: string;
+  bodyText: string;
+  createdAt: string;
+  updatedAt?: string;
+  url: string;
+  viewerCanDelete: boolean;
+  viewerCanUpdate: boolean;
+  isDeleted?: boolean;
+}
+
+export interface GooseHubRatingsConfig {
+  enabled: boolean;
+  provider: "github-discussions";
+  repoOwner: string;
+  repoName: string;
+  discussionId: string;
+  discussionNumber: number;
+  discussionUrl: string;
+  ratingScale: 5;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type GooseHubRatingValue = 1 | 2 | 3 | 4 | 5;
+
+export interface GooseHubRating {
+  id: string;
+  shareId: string;
+  commentId: string;
+  authorLogin: string;
+  rating: GooseHubRatingValue;
+  createdAt: string;
+  updatedAt?: string;
+  url: string;
+  viewerCanDelete: boolean;
+  viewerCanUpdate: boolean;
+}
+
+export interface GooseHubRatingSummary {
+  shareId: string;
+  average: number;
+  count: number;
+  distribution: Record<GooseHubRatingValue, number>;
+  viewerRating?: GooseHubRating;
+  updatedAt: string;
 }
 
 export interface PublicationManifest {
@@ -306,6 +397,10 @@ export interface PublicationManifest {
   cover: {
     path: string;
     algorithm: "procedural-v1";
+    mode?: PublishedCoverMode;
+    fallbackPath?: string;
+    width?: number;
+    height?: number;
   };
   files: {
     markdown: string;
@@ -328,6 +423,9 @@ export interface PublicationMetadata {
   language: string;
   readingTime: number;
   coverUrl: string;
+  cover?: PublicationCoverMetadata;
+  comments?: GooseHubCommentsConfig;
+  ratings?: GooseHubRatingsConfig;
   bundleUrl: string;
   rawManifestUrl: string;
   publishedAt: string;
@@ -363,6 +461,11 @@ export interface PublishToGitHubInput {
   useExistingRepo?: boolean;
   targetDirectory?: string;
   license?: PublicationLicense;
+  cover?: PublicationCoverInput;
+  comments?: GooseHubCommentsConfig;
+  ratings?: GooseHubRatingsConfig;
+  commentsEnabled?: boolean;
+  ratingsEnabled?: boolean;
 }
 
 export interface PublishToGitHubResult {
@@ -375,6 +478,9 @@ export interface PublishToGitHubResult {
   githubOwner: string;
   githubRepo: string;
   githubBranch: string;
+  cover?: PublicationCoverMetadata;
+  comments?: GooseHubCommentsConfig;
+  ratings?: GooseHubRatingsConfig;
 }
 
 export interface StoryCover {
@@ -856,6 +962,10 @@ export interface PublicShareRecord {
   visibility: BookVisibility;
   author: PublicAuthorProfile;
   cover?: StoryCover;
+  publicationCover?: PublicationCoverMetadata;
+  comments?: GooseHubCommentsConfig;
+  ratings?: GooseHubRatingsConfig;
+  ratingSummary?: GooseHubRatingSummary;
   remixPermission: RemixPermission;
   remixAttribution?: RemixAttribution;
   sharedUniverse?: SharedUniverseMetadata;
@@ -878,6 +988,10 @@ export interface GooseHubRegistryEntry {
   description: string;
   cover?: StoryCover;
   coverUrl: string;
+  publicationCover?: PublicationCoverMetadata;
+  comments?: GooseHubCommentsConfig;
+  ratings?: GooseHubRatingsConfig;
+  ratingSummary?: GooseHubRatingSummary;
   author: PublicAuthorProfile;
   bundleUrl: string;
   shareUrl: string;

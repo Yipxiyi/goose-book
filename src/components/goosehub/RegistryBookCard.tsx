@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { BookOpen, Clock, GlobeHemisphereEast } from "@phosphor-icons/react/dist/ssr";
+import {
+  BookOpen,
+  Clock,
+  GlobeHemisphereEast,
+  Star,
+} from "@phosphor-icons/react/dist/ssr";
 import { StoryCoverArt } from "@/components/story/StoryCover";
 import type { GooseHubEntryStats, GooseHubRegistryEntry } from "@/types";
 
@@ -23,7 +28,14 @@ export function RegistryBookCard({
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-[#E8DED8] bg-white shadow-[0_18px_44px_rgba(47,43,40,0.08)] transition-transform hover:-translate-y-1 dark:border-gray-800 dark:bg-gray-900">
       <div className="flex aspect-[5/3] items-center justify-center bg-[#F6F1EE] p-5 dark:bg-gray-800">
-        {entry.cover ? (
+        {entry.publicationCover?.coverUrl ? (
+          <div
+            aria-label={entry.title}
+            className="h-full w-auto aspect-[2/3] max-w-[48%] rounded-[1rem] bg-cover bg-center shadow-[0_18px_30px_rgba(47,43,40,0.2)]"
+            role="img"
+            style={{ backgroundImage: `url(${entry.publicationCover.coverUrl})` }}
+          />
+        ) : entry.cover ? (
           <StoryCoverArt
             cover={entry.cover}
             compact
@@ -66,6 +78,12 @@ export function RegistryBookCard({
           {stats && stats.reads > 0 && (
             <span>
               {completionRate}% {lang === "zh" ? "读完" : "complete"}
+            </span>
+          )}
+          {entry.ratingSummary && entry.ratingSummary.count > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Star size={14} weight="fill" />
+              {entry.ratingSummary.average.toFixed(1)} ({entry.ratingSummary.count})
             </span>
           )}
         </div>

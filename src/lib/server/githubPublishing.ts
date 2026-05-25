@@ -1,7 +1,10 @@
 import { createGitHubApiHeaders } from "./githubAuth";
+import { createGitHubDiscussion } from "./githubDiscussions";
 import { buildGitHubRepoNameConflictFallback } from "@/lib/services/publicationPackage";
 import type {
   BookVisibility,
+  GooseHubCommentsConfig,
+  GooseHubRatingsConfig,
   PublicationPackage,
   PublicationPackageFile,
   PublishToGitHubResult,
@@ -44,10 +47,16 @@ export interface PublishPackageWithGitHubInput {
   useExistingRepo?: boolean;
   visibility: BookVisibility;
   branch?: string;
+  commentsEnabled?: boolean;
+  ratingsEnabled?: boolean;
 }
 
-function encodeContent(content: string): string {
-  return Buffer.from(content, "utf8").toString("base64");
+function encodeContent(file: PublicationPackageFile): string {
+  if (file.encoding === "base64") {
+    return file.content;
+  }
+
+  return Buffer.from(file.content, "utf8").toString("base64");
 }
 
 function joinGitHubPath(directory: string | undefined, path: string): string {
@@ -59,13 +68,123 @@ function rawUrl(owner: string, repo: string, branch: string, path: string): stri
   return `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`;
 }
 
+function updateJsonFile(
+  file: PublicationPackageFile,
+  update: (value: Record<string, unknown>) => Record<string, unknown>
+): PublicationPackageFile {
+  const value = JSON.parse(file.content) as Record<string, unknown>;
+  return {
+    ...file,
+    content: `${JSON.stringify(update(value), null, 2)}\n`,
+  };
+}
+
+function applyInteractionConfigsToPackageFiles({
+  comments,
+  files,
+  ratings,
+}: {
+  comments?: GooseHubCommentsConfig;
+  files: PublicationPackageFile[];
+  ratings?: GooseHubRatingsConfig;
+}): PublicationPackageFile[] {
+  if (!comments && !ratings) {
+    return files;
+  }
+
+  return files.map((file) => {
+    if (file.path !== "metadata.json") {
+      return file;
+    }
+
+    return updateJsonFile(file, (metadata) => ({
+      ...metadata,
+      comments: comments ?? metadata.comments,
+      ratings: ratings ?? metadata.ratings,
+      updatedAt: new Date().toISOString(),
+    }));
+  });
+}
+
+async function createInteractionConfigs({
+  accessToken,
+  commentsEnabled,
+  owner,
+  pkg,
+  ratingsEnabled,
+  repo,
+}: {
+  accessToken: string;
+  commentsEnabled?: boolean;
+  owner: string;
+  pkg: PublicationPackage;
+  ratingsEnabled?: boolean;
+  repo: string;
+}): Promise<{
+  comments?: GooseHubCommentsConfig;
+  ratings?: GooseHubRatingsConfig;
+}> {
+  const now = new Date().toISOString();
+  const base = {
+    provider: "github-discussions" as const,
+    repoOwner: owner,
+    repoName: repo,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const commentsDiscussion = commentsEnabled
+    ? await createGitHubDiscussion({
+        accessToken,
+        owner,
+        repo,
+        title: `Comments for ${pkg.manifest.title}`,
+        body:
+          "Reader comments for this Goose Book publication. Comments are managed from Goose Book and stored in this GitHub Discussion.",
+      })
+    : undefined;
+  const ratingsDiscussion = ratingsEnabled
+    ? await createGitHubDiscussion({
+        accessToken,
+        owner,
+        repo,
+        title: `Ratings for ${pkg.manifest.title}`,
+        body:
+          "Rating records for this Goose Book publication. Goose Book reads structured rating markers from this Discussion.",
+      })
+    : undefined;
+
+  return {
+    comments: commentsDiscussion
+      ? {
+          ...base,
+          enabled: true,
+          discussionId: commentsDiscussion.id,
+          discussionNumber: commentsDiscussion.number,
+          discussionUrl: commentsDiscussion.url,
+        }
+      : undefined,
+    ratings: ratingsDiscussion
+      ? {
+          ...base,
+          enabled: true,
+          discussionId: ratingsDiscussion.id,
+          discussionNumber: ratingsDiscussion.number,
+          discussionUrl: ratingsDiscussion.url,
+          ratingScale: 5,
+        }
+      : undefined,
+  };
+}
+
 async function createRepository({
   accessToken,
+  enableDiscussions,
   repoDescription,
   repoName,
   visibility,
 }: {
   accessToken: string;
+  enableDiscussions?: boolean;
   repoDescription: string;
   repoName: string;
   visibility: BookVisibility;
@@ -82,6 +201,7 @@ async function createRepository({
       private: visibility === "private",
       auto_init: true,
       has_issues: true,
+      has_discussions: Boolean(enableDiscussions),
       has_projects: false,
       has_wiki: false,
     }),
@@ -188,7 +308,7 @@ async function uploadFile({
       },
       body: JSON.stringify({
         branch,
-        content: encodeContent(file.content),
+        content: encodeContent(file),
         message: `Publish Goose Book: ${file.path}`,
         sha,
       }),
@@ -214,6 +334,8 @@ export async function publishPackageWithGitHub({
   targetDirectory,
   useExistingRepo,
   visibility,
+  commentsEnabled,
+  ratingsEnabled,
 }: PublishPackageWithGitHubInput): Promise<PublishToGitHubResult> {
   const repository = useExistingRepo
     ? await getRepository({
@@ -223,6 +345,7 @@ export async function publishPackageWithGitHub({
       })
     : await createRepositoryWithConflictFallback({
         accessToken,
+        enableDiscussions: Boolean(commentsEnabled || ratingsEnabled),
         pkg,
         repoDescription,
         repoName,
@@ -231,9 +354,22 @@ export async function publishPackageWithGitHub({
 
   const resolvedOwner = repository.owner.login;
   const resolvedBranch = branch ?? repository.default_branch ?? pkg.branch;
+  const interactions = await createInteractionConfigs({
+    accessToken,
+    commentsEnabled,
+    owner: resolvedOwner,
+    pkg,
+    ratingsEnabled,
+    repo: repository.name,
+  });
+  const files = applyInteractionConfigsToPackageFiles({
+    files: pkg.files,
+    comments: interactions.comments,
+    ratings: interactions.ratings,
+  });
   let commitSha: string | undefined;
 
-  for (const file of pkg.files) {
+  for (const file of files) {
     commitSha = await uploadFile({
       accessToken,
       branch: resolvedBranch,
@@ -262,17 +398,22 @@ export async function publishPackageWithGitHub({
     githubOwner: resolvedOwner,
     githubRepo: repository.name,
     githubBranch: resolvedBranch,
+    cover: pkg.metadata.cover,
+    comments: interactions.comments ?? pkg.metadata.comments,
+    ratings: interactions.ratings ?? pkg.metadata.ratings,
   };
 }
 
 async function createRepositoryWithConflictFallback({
   accessToken,
+  enableDiscussions,
   pkg,
   repoDescription,
   repoName,
   visibility,
 }: {
   accessToken: string;
+  enableDiscussions?: boolean;
   pkg: PublicationPackage;
   repoDescription: string;
   repoName: string;
@@ -288,6 +429,7 @@ async function createRepositoryWithConflictFallback({
     try {
       return await createRepository({
         accessToken,
+        enableDiscussions,
         repoDescription,
         repoName: name,
         visibility,

@@ -1,5 +1,5 @@
-const SHELL_CACHE = "goose-book-shell-v0.20.0-github-publishing";
-const RUNTIME_CACHE = "goose-book-runtime-v0.20.0-github-publishing";
+const SHELL_CACHE = "goose-book-shell-v0.21.0-cover-comments-ratings";
+const RUNTIME_CACHE = "goose-book-runtime-v0.21.0-cover-comments-ratings";
 const SHELL_ROUTES = [
   "/",
   "/explore",

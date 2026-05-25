@@ -4,9 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   ArrowSquareOut,
+  ChatCircleText,
   CheckCircle,
   DownloadSimple,
   GithubLogo,
+  ImageSquare,
+  Star,
   WarningCircle,
   X,
 } from "@phosphor-icons/react";
@@ -14,6 +17,7 @@ import {
   buildDefaultPublicationRepoName,
   buildGitHubPublicationRecord,
   buildPublicationPackage,
+  buildUploadedPublicationCover,
   downloadPublicationPackage,
   getGitHubConnectionSnapshot,
   normalizeGitHubRepoName,
@@ -27,12 +31,20 @@ import type {
   GitHubConnection,
   GitHubPublicationRecord,
   PublicationAuthor,
+  PublicationCoverInput,
   PublicationLicense,
   PublicationPackage,
   Story,
 } from "@/types";
 
-type WizardStep = "choose" | "visibility" | "repo" | "review" | "publish";
+type WizardStep =
+  | "choose"
+  | "visibility"
+  | "cover"
+  | "repo"
+  | "interaction"
+  | "review"
+  | "publish";
 
 interface GitHubPublishWizardProps {
   authorDefaults: PublicationAuthor;
@@ -44,7 +56,15 @@ interface GitHubPublishWizardProps {
   story?: Story;
 }
 
-const STEPS: WizardStep[] = ["choose", "visibility", "repo", "review", "publish"];
+const STEPS: WizardStep[] = [
+  "choose",
+  "visibility",
+  "cover",
+  "repo",
+  "interaction",
+  "review",
+  "publish",
+];
 
 export function GitHubPublishWizard({
   authorDefaults,
@@ -65,6 +85,13 @@ export function GitHubPublishWizard({
   const [repoDescription, setRepoDescription] = useState(
     `Published with Goose Book: ${sourceTitle}`
   );
+  const [coverInput, setCoverInput] = useState<PublicationCoverInput>({
+    mode: "procedural",
+  });
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState("");
+  const [coverError, setCoverError] = useState("");
+  const [commentsEnabled, setCommentsEnabled] = useState(true);
+  const [ratingsEnabled, setRatingsEnabled] = useState(true);
   const [connection, setConnection] = useState<GitHubConnection | null>(null);
   const [configured, setConfigured] = useState(true);
   const [consent, setConsent] = useState(false);
@@ -83,6 +110,11 @@ export function GitHubPublishWizard({
     setLicense("all-rights-reserved");
     setRepoName(buildDefaultPublicationRepoName(sourceTitle));
     setRepoDescription(`Published with Goose Book: ${sourceTitle}`);
+    setCoverInput({ mode: "procedural" });
+    setCoverPreviewUrl("");
+    setCoverError("");
+    setCommentsEnabled(true);
+    setRatingsEnabled(true);
     setConsent(false);
     setPublishing(false);
     setError("");
@@ -129,12 +161,14 @@ export function GitHubPublishWizard({
       },
       appVersion: undefined,
       license,
+      cover: coverInput,
     });
   }, [
     authorDefaults,
     bookProject,
     connection?.htmlUrl,
     connection?.login,
+    coverInput,
     license,
     repoName,
     sourceStory,
@@ -176,6 +210,8 @@ export function GitHubPublishWizard({
         story: sourceStory,
         useExistingRepo: false,
         visibility,
+        commentsEnabled,
+        ratingsEnabled,
       });
       const record = buildGitHubPublicationRecord({
         result,
@@ -200,6 +236,25 @@ export function GitHubPublishWizard({
 
   const handleDownload = () => {
     downloadPublicationPackage(activePackage);
+  };
+
+  const handleCoverFile = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+
+    setCoverError("");
+    try {
+      const nextCover = await buildUploadedPublicationCover(file);
+      setCoverInput(nextCover);
+      setCoverPreviewUrl(nextCover.content ?? "");
+    } catch (coverBuildError) {
+      setCoverError(
+        coverBuildError instanceof Error
+          ? coverBuildError.message
+          : "Cover upload failed."
+      );
+    }
   };
 
   return (
@@ -238,7 +293,7 @@ export function GitHubPublishWizard({
           </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-5 gap-2">
+        <div className="mt-5 grid gap-2" style={{ gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))` }}>
           {STEPS.map((item, index) => (
             <button
               key={item}
@@ -485,6 +540,101 @@ export function GitHubPublishWizard({
       );
     }
 
+    if (step === "cover") {
+      return (
+        <Panel title={lang === "zh" ? "封面" : "Cover"}>
+          <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
+            <div className="flex aspect-[2/3] items-center justify-center overflow-hidden rounded-[24px] border border-[#E8DED8] bg-[#F6F1EE] dark:border-gray-700 dark:bg-gray-800">
+              {coverPreviewUrl ? (
+                <div
+                  aria-label={lang === "zh" ? "自定义封面预览" : "Custom cover preview"}
+                  className="h-full w-full bg-cover bg-center"
+                  role="img"
+                  style={{ backgroundImage: `url(${coverPreviewUrl})` }}
+                />
+              ) : (
+                <div className="grid gap-2 text-center font-sans text-sm font-black text-[#E89B00]">
+                  <ImageSquare className="mx-auto" size={34} weight="duotone" />
+                  {lang === "zh" ? "生成封面" : "Generated cover"}
+                </div>
+              )}
+            </div>
+            <div className="grid content-start gap-3">
+              <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 font-sans text-sm leading-6 text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                {lang === "zh"
+                  ? "上传 PNG、JPG 或 WebP，最大 8MB。Goose Book 会裁成 2:3 并写入作者自己的 GitHub 仓库。"
+                  : "Upload PNG, JPG, or WebP up to 8MB. Goose Book crops it to 2:3 and stores it in the author's GitHub repository."}
+              </div>
+              <input
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(event) => {
+                  void handleCoverFile(event.target.files?.[0]);
+                }}
+                className="block w-full rounded-2xl border border-[#E8DED8] bg-white px-4 py-3 font-sans text-sm font-bold text-[#2F2B28] file:mr-4 file:rounded-full file:border-0 file:bg-[#FBB929] file:px-4 file:py-2 file:font-sans file:text-sm file:font-black file:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                type="file"
+              />
+              {coverInput.mode === "uploaded" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCoverInput({ mode: "procedural" });
+                    setCoverPreviewUrl("");
+                    setCoverError("");
+                  }}
+                  className="w-fit rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-black text-[#2F2B28] hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                >
+                  {lang === "zh" ? "恢复生成封面" : "Revert to generated cover"}
+                </button>
+              )}
+              {coverError && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 font-sans text-sm leading-6 text-amber-800 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
+                  {coverError}
+                </div>
+              )}
+            </div>
+          </div>
+        </Panel>
+      );
+    }
+
+    if (step === "interaction") {
+      return (
+        <Panel title={lang === "zh" ? "读者互动" : "Reader interactions"}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ToggleCard
+              checked={commentsEnabled}
+              description={
+                lang === "zh"
+                  ? "读者评论会写入这本书仓库里的 GitHub Discussion。"
+                  : "Reader comments are stored in a GitHub Discussion inside this book repository."
+              }
+              icon={<ChatCircleText size={21} weight="bold" />}
+              label={lang === "zh" ? "启用评论" : "Enable comments"}
+              onChange={setCommentsEnabled}
+            />
+            <ToggleCard
+              checked={ratingsEnabled}
+              description={
+                lang === "zh"
+                  ? "评分会写入独立 Discussion，并在 GooseHub 聚合显示。"
+                  : "Ratings are stored in a separate Discussion and aggregated in GooseHub."
+              }
+              icon={<Star size={21} weight="bold" />}
+              label={lang === "zh" ? "启用评分" : "Enable ratings"}
+              onChange={setRatingsEnabled}
+            />
+          </div>
+          {(commentsEnabled || ratingsEnabled) && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 font-sans text-sm leading-6 text-amber-800 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300">
+              {lang === "zh"
+                ? "仓库需要启用 GitHub Discussions。若 GitHub 拒绝创建 Discussion，本次发布会停止并给出明确提示。"
+                : "The repository must have GitHub Discussions enabled. If GitHub refuses Discussion creation, publishing stops with a clear message."}
+            </div>
+          )}
+        </Panel>
+      );
+    }
+
     if (step === "review") {
       return (
         <Panel title={lang === "zh" ? "检查发布包" : "Review public package"}>
@@ -522,6 +672,9 @@ export function GitHubPublishWizard({
             items={[
               [lang === "zh" ? "仓库" : "Repository", `${connection?.login ?? "github-user"}/${repoName}`],
               [lang === "zh" ? "可见性" : "Visibility", visibility],
+              [lang === "zh" ? "封面" : "Cover", coverInput.mode],
+              [lang === "zh" ? "评论" : "Comments", commentsEnabled ? "on" : "off"],
+              [lang === "zh" ? "评分" : "Ratings", ratingsEnabled ? "on" : "off"],
               [lang === "zh" ? "文件数" : "Files", String(activePackage.files.length)],
             ]}
           />
@@ -604,6 +757,53 @@ function InfoGrid({ items }: { items: Array<[string, string]> }) {
         </div>
       ))}
     </div>
+  );
+}
+
+function ToggleCard({
+  checked,
+  description,
+  icon,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  description: string;
+  icon: ReactNode;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className={`rounded-[20px] border p-4 text-left font-sans transition-colors ${
+        checked
+          ? "border-[#FBB929] bg-[#FFF5D6]"
+          : "border-[#E8DED8] bg-white hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-900"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="inline-flex items-center gap-2 font-black text-[#2F2B28] dark:text-gray-100">
+          {icon}
+          {label}
+        </span>
+        <span
+          className={`h-6 w-11 rounded-full p-1 transition-colors ${
+            checked ? "bg-[#FBB929]" : "bg-[#E8DED8] dark:bg-gray-700"
+          }`}
+        >
+          <span
+            className={`block h-4 w-4 rounded-full bg-white transition-transform ${
+              checked ? "translate-x-5" : ""
+            }`}
+          />
+        </span>
+      </div>
+      <p className="mt-3 text-sm leading-6 text-[#7D746D] dark:text-gray-400">
+        {description}
+      </p>
+    </button>
   );
 }
 
