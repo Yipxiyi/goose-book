@@ -7,6 +7,8 @@ import type {
   LearningPath,
   ReadingHistoryEntry,
   DailyDriftState,
+  GitHubConnection,
+  GitHubPublicationRecord,
   StoryBookmark,
   StoryGraphCacheEntry,
   StoryReadingProgress,
@@ -18,7 +20,7 @@ import type {
 } from "@/types";
 
 const DB_NAME = "goose-book";
-const DB_VERSION = 8;
+const DB_VERSION = 9;
 const LOCAL_STORAGE_KEY = "goose-book-app-data";
 
 interface PersistedAppData {
@@ -36,6 +38,8 @@ interface PersistedAppData {
   bookProjects: BookProject[];
   storyGraphCache: StoryGraphCacheEntry[];
   dailyDriftState: DailyDriftState[];
+  githubConnections: GitHubConnection[];
+  publications: GitHubPublicationRecord[];
 }
 
 type GooseBookDatabase = IDBPDatabase<unknown>;
@@ -55,6 +59,8 @@ const EMPTY_DATA: PersistedAppData = {
   bookProjects: [],
   storyGraphCache: [],
   dailyDriftState: [],
+  githubConnections: [],
+  publications: [],
 };
 
 let dbInstance: GooseBookDatabase | null = null;
@@ -227,6 +233,35 @@ async function getDB(): Promise<GooseBookDatabase> {
       if (!driftStore.indexNames.contains("by-date")) {
         driftStore.createIndex("by-date", "date");
       }
+
+      const githubConnectionStore = db.objectStoreNames.contains(
+        "githubConnections"
+      )
+        ? transaction.objectStore("githubConnections")
+        : db.createObjectStore("githubConnections", {
+            keyPath: "provider",
+          });
+      if (!githubConnectionStore.indexNames.contains("by-updatedAt")) {
+        githubConnectionStore.createIndex("by-updatedAt", "updatedAt");
+      }
+
+      const publicationStore = db.objectStoreNames.contains("publications")
+        ? transaction.objectStore("publications")
+        : db.createObjectStore("publications", {
+            keyPath: "id",
+          });
+      if (!publicationStore.indexNames.contains("by-updatedAt")) {
+        publicationStore.createIndex("by-updatedAt", "updatedAt");
+      }
+      if (!publicationStore.indexNames.contains("by-shareId")) {
+        publicationStore.createIndex("by-shareId", "shareId", { unique: true });
+      }
+      if (!publicationStore.indexNames.contains("by-localStoryId")) {
+        publicationStore.createIndex("by-localStoryId", "localStoryId");
+      }
+      if (!publicationStore.indexNames.contains("by-localBookProjectId")) {
+        publicationStore.createIndex("by-localBookProjectId", "localBookProjectId");
+      }
     },
   });
 
@@ -260,6 +295,8 @@ function getLocalData(): PersistedAppData {
       bookProjects: parsed.bookProjects ?? [],
       storyGraphCache: parsed.storyGraphCache ?? [],
       dailyDriftState: parsed.dailyDriftState ?? [],
+      githubConnections: parsed.githubConnections ?? [],
+      publications: parsed.publications ?? [],
     };
   } catch {
     return { ...EMPTY_DATA };
@@ -292,6 +329,8 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       storyGraphCache,
       bookProjects,
       dailyDriftState,
+      githubConnections,
+      publications,
     ] = await Promise.all([
       db.getAllFromIndex("stories", "by-createdAt"),
       db.getAllFromIndex("history", "by-visitedAt"),
@@ -307,6 +346,8 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       db.getAllFromIndex("storyGraphCache", "by-updatedAt"),
       db.getAllFromIndex("bookProjects", "by-updatedAt"),
       db.getAllFromIndex("dailyDriftState", "by-date"),
+      db.getAllFromIndex("githubConnections", "by-updatedAt"),
+      db.getAllFromIndex("publications", "by-updatedAt"),
     ]);
 
     return {
@@ -324,6 +365,8 @@ async function readAllFromMode(mode: StorageMode): Promise<PersistedAppData> {
       storyGraphCache: storyGraphCache as StoryGraphCacheEntry[],
       bookProjects: bookProjects as BookProject[],
       dailyDriftState: dailyDriftState as DailyDriftState[],
+      githubConnections: githubConnections as GitHubConnection[],
+      publications: publications as GitHubPublicationRecord[],
     };
   }
 
@@ -356,6 +399,8 @@ async function writeAllToMode(
         "storyGraphCache",
         "bookProjects",
         "dailyDriftState",
+        "githubConnections",
+        "publications",
       ],
       "readwrite"
     );
@@ -374,6 +419,8 @@ async function writeAllToMode(
       tx.objectStore("storyGraphCache").clear(),
       tx.objectStore("bookProjects").clear(),
       tx.objectStore("dailyDriftState").clear(),
+      tx.objectStore("githubConnections").clear(),
+      tx.objectStore("publications").clear(),
     ]);
 
     await Promise.all([
@@ -406,6 +453,12 @@ async function writeAllToMode(
       ),
       ...data.dailyDriftState.map((entry) =>
         tx.objectStore("dailyDriftState").put(entry)
+      ),
+      ...data.githubConnections.map((entry) =>
+        tx.objectStore("githubConnections").put(entry)
+      ),
+      ...data.publications.map((entry) =>
+        tx.objectStore("publications").put(entry)
       ),
     ]);
 
@@ -695,6 +748,8 @@ export async function importAppData(
     bookProjects: snapshot.bookProjects ?? [],
     storyGraphCache: snapshot.storyGraphCache ?? [],
     dailyDriftState: snapshot.dailyDriftState ?? [],
+    githubConnections: snapshot.githubConnections ?? [],
+    publications: snapshot.publications ?? [],
   };
 
   const next =
@@ -818,6 +873,24 @@ export async function importAppData(
                 )
             ),
             ...incoming.dailyDriftState,
+          ],
+          githubConnections: [
+            ...current.githubConnections.filter(
+              (entry) =>
+                !incoming.githubConnections.some(
+                  (incomingEntry) => incomingEntry.provider === entry.provider
+                )
+            ),
+            ...incoming.githubConnections,
+          ],
+          publications: [
+            ...current.publications.filter(
+              (entry) =>
+                !incoming.publications.some(
+                  (incomingEntry) => incomingEntry.id === entry.id
+                )
+            ),
+            ...incoming.publications,
           ],
         };
 
@@ -1119,4 +1192,114 @@ export async function deleteBookProject(id: string): Promise<void> {
     ...data,
     bookProjects: data.bookProjects.filter((entry) => entry.id !== id),
   });
+}
+
+export async function getGitHubConnection(): Promise<
+  GitHubConnection | undefined
+> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    return (await db.get("githubConnections", "github")) as
+      | GitHubConnection
+      | undefined;
+  }
+
+  const data = await readAllData();
+  return data.githubConnections.find((entry) => entry.provider === "github");
+}
+
+export async function saveGitHubConnection(
+  connection: GitHubConnection
+): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("githubConnections", connection);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    githubConnections: [
+      ...data.githubConnections.filter(
+        (entry) => entry.provider !== connection.provider
+      ),
+      connection,
+    ],
+  });
+}
+
+export async function clearGitHubConnection(): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.delete("githubConnections", "github");
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    githubConnections: data.githubConnections.filter(
+      (entry) => entry.provider !== "github"
+    ),
+  });
+}
+
+export async function getPublications(): Promise<GitHubPublicationRecord[]> {
+  const data = await readAllData();
+  return [...data.publications].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt)
+  );
+}
+
+export async function savePublicationRecord(
+  record: GitHubPublicationRecord
+): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.put("publications", record);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    publications: [
+      ...data.publications.filter((entry) => entry.id !== record.id),
+      record,
+    ],
+  });
+}
+
+export async function deletePublicationRecord(id: string): Promise<void> {
+  const mode = await getStorageMode();
+  if (mode === "indexeddb") {
+    const db = await getDB();
+    await db.delete("publications", id);
+    return;
+  }
+
+  const data = await readAllData();
+  await writeAllData({
+    ...data,
+    publications: data.publications.filter((entry) => entry.id !== id),
+  });
+}
+
+export async function getPublicationByStoryId(
+  storyId: string
+): Promise<GitHubPublicationRecord | undefined> {
+  const publications = await getPublications();
+  return publications.find((record) => record.localStoryId === storyId);
+}
+
+export async function getPublicationByShareId(
+  shareId: string
+): Promise<GitHubPublicationRecord | undefined> {
+  const publications = await getPublications();
+  return publications.find((record) => record.shareId === shareId);
 }

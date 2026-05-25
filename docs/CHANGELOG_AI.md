@@ -25,6 +25,43 @@
 
 ---
 
+### 2026-05-25 - v0.20.0 GitHub Publishing MVP
+
+#### Summary
+
+落地 Goose Book 0.20 用户自有 GitHub 仓库发布 MVP：Profile 可连接 GitHub，Reader / Workspace 可将 Story 或 BookProject 打包为标准公开出版包，自动创建并上传到用户仓库；权限或部署配置不足时提供 ZIP 手动发布 fallback。正文不写入 Supabase，只保存本地 publication metadata。
+
+#### Changed Files
+
+- `src/components/publishing/GitHubPublishWizard.tsx` / `GitHubPublishingCard.tsx` — 新增 GitHub 连接卡片与五步发布向导。
+- `src/lib/services/publicationPackage.ts` / `publicationSafety.ts` / `githubPublishing.ts` / `githubConnection.ts` — 新增出版包、安全扫描、GitHub 发布与连接客户端能力。
+- `src/lib/server/githubAuth.ts` / `githubPublishing.ts` / `src/app/api/github/*` — 新增 GitHub App OAuth、HttpOnly 加密 session、权限测试与发布 API。
+- `src/lib/storage/indexeddb.ts` / `src/types/story.ts` — 新增 GitHub connection 与 publication record 类型和本地存储。
+- `src/app/reader/page.tsx` / `src/components/workspace/*` / `src/app/profile/page.tsx` — 接入 GitHub 发布入口。
+- `package.json` / `package-lock.json` / `public/sw.js` — 版本与 PWA cache namespace 升级到 `0.20.0`。
+- `docs/specs/goose-book-0.20-github-publishing-spec.md` — 归档本轮实现 spec。
+
+#### Key Decisions
+
+- 0.20 使用 GitHub App / OAuth web flow；token 只进入服务端加密 HttpOnly cookie，前端和 LocalStorage 只保存 GitHub 连接元数据。
+- 默认一书一仓库；`unlisted` 使用公开 GitHub repo 但不进入 GooseHub 索引，`private` 使用私有 repo。
+- 自动发布失败不阻断用户；发布包可下载为 ZIP，用户可以手动上传到 GitHub。
+- 不做 GooseHub full indexing / ranking，不新增 Supabase 正文存储。
+
+#### Verification
+
+- `npm run test -- tests/unit/publicationPackage.test.ts tests/unit/githubPublishing.test.ts tests/unit/storage.test.ts`
+- `npm run lint`
+- `npm run test`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+- 待执行：PR / CI / Cloudflare production deploy / `v0.20.0` GitHub Release。
+
+#### Remaining Work
+
+- 生产环境需要配置 `GITHUB_APP_CLIENT_ID`、`GITHUB_APP_CLIENT_SECRET`、`GITHUB_APP_SLUG`、`GITHUB_SESSION_SECRET` 后才能启用自动 GitHub 发布。
+- GitHub PR / CI / Cloudflare preview / production deploy / GitHub Release 待执行。
+
 ### 2026-05-20 - Node 22 / Next 16 Cloudflare Runtime Upgrade
 
 #### Summary

@@ -912,7 +912,7 @@ function PublishPanels({
             className="inline-flex items-center justify-center gap-2 rounded-full bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
           >
             <ShareNetwork size={16} weight="bold" />
-            {lang === "zh" ? "发布版本" : "Publish Edition"}
+            {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
           </button>
         </div>
       </Panel>

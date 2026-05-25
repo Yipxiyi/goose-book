@@ -13,7 +13,7 @@ import {
 import { AgentControlPanel } from "./AgentControlPanel";
 import { ChapterListPanel } from "./ChapterListPanel";
 import { WritingCanvas } from "./WritingCanvas";
-import { PublishDialog } from "@/components/publishing/PublishDialog";
+import { GitHubPublishWizard } from "@/components/publishing/GitHubPublishWizard";
 import { LineagePanel } from "@/components/remix/LineagePanel";
 import {
   STORY_COVER_ICON_COMPONENTS,
@@ -45,7 +45,6 @@ import type {
   BookChapterDraft,
   BookProject,
   LLMConfig,
-  PublicShareRecord,
   StoryCoverIcon,
   WorkspaceWorkflowActionId,
 } from "@/types";
@@ -451,7 +450,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
               className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
             >
               <ShareNetwork size={17} weight="bold" />
-              {lang === "zh" ? "发布版本" : "Publish Edition"}
+              {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
             </button>
           </div>
         </div>
@@ -460,7 +459,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
             href={publishedShare.shareUrl}
             className="mt-4 inline-flex rounded-full bg-[#FFF5D6] px-4 py-2 font-sans text-sm font-black text-[#2F2B28]"
           >
-            {lang === "zh" ? "打开公开版本" : "Open public edition"}:{" "}
+            {lang === "zh" ? "打开 GitHub 仓库" : "Open GitHub repository"}:{" "}
             {publishedShare.title}
           </a>
         )}
@@ -653,26 +652,19 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           </div>
         </div>
       )}
-      <PublishDialog
+      <GitHubPublishWizard
         authorDefaults={{
-          id: "workspace-author",
           displayName: profile.displayName.trim() || "Goose Book Author",
-          avatarDataUrl: profile.avatarDataUrl,
-          bio: "",
-          themes: [],
         }}
-        layerLabel={lang === "zh" ? "Workspace" : "Workspace"}
+        bookProject={draftProject}
         lang={lang}
         open={publishOpen}
-        sharedLayer={2}
         story={publishStory}
         onClose={() => setPublishOpen(false)}
-        onPublished={(
-          payload: PublicShareRecord & { revokeToken: string; shareUrl: string }
-        ) => {
+        onPublished={(record) => {
           setPublishedShare({
-            shareUrl: payload.shareUrl,
-            title: payload.title,
+            shareUrl: record.repoUrl,
+            title: record.title,
           });
           setPublishOpen(false);
         }}
