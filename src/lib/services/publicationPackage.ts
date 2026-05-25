@@ -7,6 +7,7 @@ import type {
   BookProject,
   BookVisibility,
   PublicationAuthor,
+  PublicationCoverInput,
   PublicationLicense,
   PublicationManifest,
   PublicationMetadata,
@@ -34,6 +35,9 @@ export interface BuildPublicationPackageInput {
   license?: PublicationLicense;
   includeSourceReferences?: boolean;
   includeRemixAttribution?: boolean;
+  cover?: PublicationCoverInput;
+  comments?: PublicationMetadata["comments"];
+  ratings?: PublicationMetadata["ratings"];
 }
 
 export function createPublicationShareId(): string {
@@ -276,6 +280,62 @@ function buildChapterFiles(chapters: StoryChapter[]): PublicationPackageFile[] {
   }));
 }
 
+function normalizeCoverInput(
+  cover: PublicationCoverInput | undefined,
+  now: string
+) {
+  if (!cover || cover.mode === "procedural") {
+    return {
+      assetPath: "cover.svg",
+      manifestCover: {
+        path: "cover.svg",
+        algorithm: "procedural-v1" as const,
+        mode: "procedural" as const,
+        width: 1200,
+        height: 1600,
+      },
+      metadataCover: undefined,
+      uploadedFile: undefined,
+    };
+  }
+
+  const assetPath = cover.assetPath ?? "cover-custom.webp";
+  const width = cover.width ?? 800;
+  const height = cover.height ?? 1200;
+  const rawContent = cover.content ?? "";
+  const base64Content = rawContent.includes(",")
+    ? rawContent.split(",").pop() ?? ""
+    : rawContent;
+
+  return {
+    assetPath,
+    manifestCover: {
+      path: assetPath,
+      algorithm: "procedural-v1" as const,
+      mode: "uploaded" as const,
+      fallbackPath: "cover.svg",
+      width,
+      height,
+    },
+    metadataCover: {
+      mode: "uploaded" as const,
+      originalAssetPath: cover.originalAssetPath,
+      width,
+      height,
+      aspectRatio: "2:3" as const,
+      updatedAt: now,
+    },
+    uploadedFile: rawContent
+      ? {
+          path: assetPath,
+          content: base64Content,
+          contentType: cover.contentType ?? "image/webp",
+          encoding: "base64" as const,
+        }
+      : undefined,
+  };
+}
+
 export function buildPublicationPackage(
   input: BuildPublicationPackageInput
 ): PublicationPackage {
@@ -304,6 +364,7 @@ export function buildPublicationPackage(
   const readingTime = estimateReadingTimeMinutes(bookMarkdown);
   const genre =
     input.source.bookProject?.genre ?? "knowledge-story";
+  const coverOutput = normalizeCoverInput(input.cover, now);
   const manifest: PublicationManifest = {
     schemaVersion: "goose-book-publication-v1",
     shareId,
@@ -325,10 +386,7 @@ export function buildPublicationPackage(
       githubLogin: input.author.githubLogin,
       githubUrl: input.author.githubUrl,
     },
-    cover: {
-      path: "cover.svg",
-      algorithm: "procedural-v1",
-    },
+    cover: coverOutput.manifestCover,
     files: {
       markdown: "book.md",
       chaptersDir: chapters.length > 0 ? "chapters" : undefined,
@@ -350,7 +408,27 @@ export function buildPublicationPackage(
     genres: [genre],
     language: story.language,
     readingTime,
-    coverUrl: buildRawUrl(input.repoOwner, input.repoName, branch, "cover.svg"),
+    coverUrl: buildRawUrl(input.repoOwner, input.repoName, branch, coverOutput.assetPath),
+    cover: coverOutput.metadataCover
+      ? {
+          ...coverOutput.metadataCover,
+          coverUrl: buildRawUrl(
+            input.repoOwner,
+            input.repoName,
+            branch,
+            coverOutput.assetPath
+          ),
+        }
+      : {
+          mode: "procedural",
+          coverUrl: buildRawUrl(input.repoOwner, input.repoName, branch, "cover.svg"),
+          width: 1200,
+          height: 1600,
+          aspectRatio: "2:3",
+          updatedAt: now,
+        },
+    comments: input.comments,
+    ratings: input.ratings,
     bundleUrl: repoUrl,
     rawManifestUrl,
     publishedAt: now,
@@ -382,6 +460,7 @@ export function buildPublicationPackage(
       content: buildCoverSvg(story),
       contentType: "image/svg+xml;charset=utf-8",
     },
+    ...(coverOutput.uploadedFile ? [coverOutput.uploadedFile] : []),
     ...buildChapterFiles(chapters),
   ];
   const licenseFile = buildLicenseFile(license);

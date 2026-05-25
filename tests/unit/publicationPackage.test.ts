@@ -92,6 +92,76 @@ describe("publication package", () => {
     );
   });
 
+  it("adds uploaded cover and GooseHub interaction configs to the publication metadata", () => {
+    const pkg = buildPublicationPackage({
+      source: { story: makeStory() },
+      visibility: "public",
+      repoOwner: "janzo",
+      repoName: "goose-book-the-living-library",
+      author: {
+        displayName: "Janzo",
+        githubLogin: "janzo",
+        githubUrl: "https://github.com/janzo",
+      },
+      appVersion: "0.21.0",
+      publishedAt: "2026-05-26T00:00:00.000Z",
+      license: "all-rights-reserved",
+      cover: {
+        mode: "uploaded",
+        assetPath: "cover-custom.webp",
+        originalAssetPath: "assets/cover-original.png",
+        content: "data:image/webp;base64,cover",
+        width: 800,
+        height: 1200,
+      },
+      comments: {
+        enabled: true,
+        provider: "github-discussions",
+        repoOwner: "janzo",
+        repoName: "goose-book-the-living-library",
+        discussionId: "D_kwDOComments",
+        discussionNumber: 7,
+        discussionUrl:
+          "https://github.com/janzo/goose-book-the-living-library/discussions/7",
+        createdAt: "2026-05-26T00:00:00.000Z",
+        updatedAt: "2026-05-26T00:00:00.000Z",
+      },
+      ratings: {
+        enabled: true,
+        provider: "github-discussions",
+        repoOwner: "janzo",
+        repoName: "goose-book-the-living-library",
+        discussionId: "D_kwDORatings",
+        discussionNumber: 8,
+        discussionUrl:
+          "https://github.com/janzo/goose-book-the-living-library/discussions/8",
+        ratingScale: 5,
+        createdAt: "2026-05-26T00:00:00.000Z",
+        updatedAt: "2026-05-26T00:00:00.000Z",
+      },
+    });
+
+    expect(pkg.files.map((file) => file.path)).toEqual(
+      expect.arrayContaining(["cover.svg", "cover-custom.webp"])
+    );
+    expect(pkg.manifest.cover).toMatchObject({
+      mode: "uploaded",
+      path: "cover-custom.webp",
+      fallbackPath: "cover.svg",
+      width: 800,
+      height: 1200,
+    });
+    expect(pkg.metadata.cover).toMatchObject({
+      mode: "uploaded",
+      coverUrl:
+        "https://raw.githubusercontent.com/janzo/goose-book-the-living-library/main/cover-custom.webp",
+      originalAssetPath: "assets/cover-original.png",
+      aspectRatio: "2:3",
+    });
+    expect(pkg.metadata.comments?.enabled).toBe(true);
+    expect(pkg.metadata.ratings?.ratingScale).toBe(5);
+  });
+
   it("excludes private workspace fields from BookProject packages", () => {
     const project = createBookProjectFromStory(makeStory());
     const pkg = buildPublicationPackage({

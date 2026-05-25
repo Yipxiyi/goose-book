@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import {
   ArrowSquareOut,
+  ChatCircleText,
   GithubLogo,
   PlugsConnected,
+  Star,
   WarningCircle,
 } from "@phosphor-icons/react";
 import {
@@ -13,9 +15,13 @@ import {
   startGitHubConnection,
   testGitHubConnection,
 } from "@/lib/services";
-import { getGitHubConnection } from "@/lib/storage";
+import {
+  getGitHubConnection,
+  getPublications,
+  savePublicationRecord,
+} from "@/lib/storage";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
-import type { GitHubConnection } from "@/types";
+import type { GitHubConnection, GitHubPublicationRecord } from "@/types";
 
 export function GitHubPublishingCard() {
   const lang = usePreferencesStore((state) => state.preferences.uiLanguage);
@@ -23,6 +29,7 @@ export function GitHubPublishingCard() {
   const [configured, setConfigured] = useState(true);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [publications, setPublications] = useState<GitHubPublicationRecord[]>([]);
 
   useEffect(() => {
     let disposed = false;
@@ -31,6 +38,14 @@ export function GitHubPublishingCard() {
       .then((localConnection) => {
         if (!disposed && localConnection) {
           setConnection(localConnection);
+        }
+      })
+      .catch(() => undefined);
+
+    void getPublications()
+      .then((records) => {
+        if (!disposed) {
+          setPublications(records);
         }
       })
       .catch(() => undefined);
@@ -223,6 +238,148 @@ export function GitHubPublishingCard() {
           {message}
         </div>
       )}
+
+      <div className="mt-6 border-t border-[#E8DED8] pt-5 dark:border-gray-800">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h3 className="font-sans text-lg font-black text-[#2F2B28] dark:text-gray-100">
+              {lang === "zh" ? "我的发布" : "My Publications"}
+            </h3>
+            <p className="mt-1 font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
+              {lang === "zh"
+                ? "管理本地记录里的 GitHub 图书、互动状态与仓库入口。"
+                : "Manage local GitHub book records, interaction status, and repository links."}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3">
+          {publications.length === 0 ? (
+            <div className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm leading-6 text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+              {lang === "zh"
+                ? "还没有 GitHub 发布记录。"
+                : "No GitHub publication records yet."}
+            </div>
+          ) : (
+            publications.map((record) => (
+              <PublicationRow
+                key={record.id}
+                lang={lang}
+                onChange={(nextRecord) => {
+                  setPublications((items) =>
+                    items.map((item) =>
+                      item.id === nextRecord.id ? nextRecord : item
+                    )
+                  );
+                }}
+                record={record}
+              />
+            ))
+          )}
+        </div>
+      </div>
     </section>
+  );
+}
+
+function PublicationRow({
+  lang,
+  onChange,
+  record,
+}: {
+  lang: "zh" | "en";
+  onChange: (record: GitHubPublicationRecord) => void;
+  record: GitHubPublicationRecord;
+}) {
+  const toggleComments = async () => {
+    if (!record.comments) {
+      return;
+    }
+    const nextRecord = {
+      ...record,
+      comments: {
+        ...record.comments,
+        enabled: !record.comments.enabled,
+        updatedAt: new Date().toISOString(),
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    await savePublicationRecord(nextRecord);
+    onChange(nextRecord);
+  };
+  const toggleRatings = async () => {
+    if (!record.ratings) {
+      return;
+    }
+    const nextRecord = {
+      ...record,
+      ratings: {
+        ...record.ratings,
+        enabled: !record.ratings.enabled,
+        updatedAt: new Date().toISOString(),
+      },
+      updatedAt: new Date().toISOString(),
+    };
+    await savePublicationRecord(nextRecord);
+    onChange(nextRecord);
+  };
+
+  return (
+    <article className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-800">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h4 className="line-clamp-1 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+            {record.title}
+          </h4>
+          <div className="mt-1 font-sans text-xs font-bold text-[#7D746D] dark:text-gray-400">
+            {record.githubOwner}/{record.githubRepo} · {record.visibility}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {record.comments && (
+              <button
+                type="button"
+                onClick={() => void toggleComments()}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E8DED8] bg-white px-3 py-1.5 font-sans text-xs font-black text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+              >
+                <ChatCircleText size={14} weight="bold" />
+                {lang === "zh" ? "评论" : "Comments"}:{" "}
+                {record.comments.enabled ? "on" : "off"}
+              </button>
+            )}
+            {record.ratings && (
+              <button
+                type="button"
+                onClick={() => void toggleRatings()}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E8DED8] bg-white px-3 py-1.5 font-sans text-xs font-black text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+              >
+                <Star size={14} weight="bold" />
+                {lang === "zh" ? "评分" : "Ratings"}:{" "}
+                {record.ratings.enabled ? "on" : "off"}
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <a
+            href={record.repoUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 font-sans text-xs font-black text-[#2F2B28] dark:bg-gray-900 dark:text-gray-100"
+          >
+            Repo
+            <ArrowSquareOut size={12} weight="bold" />
+          </a>
+          <a
+            href={record.rawManifestUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 font-sans text-xs font-black text-[#2F2B28] dark:bg-gray-900 dark:text-gray-100"
+          >
+            Manifest
+            <ArrowSquareOut size={12} weight="bold" />
+          </a>
+        </div>
+      </div>
+    </article>
   );
 }

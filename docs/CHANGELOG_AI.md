@@ -25,6 +25,37 @@
 
 ---
 
+### 2026-05-26 - v0.21.0 Custom Covers, Comments, and Ratings
+
+#### Summary
+
+实现 Goose Book 0.21：GitHub 发布流程支持自定义上传封面、GitHub Discussions 评论与评分配置；公开阅读页和 GooseHub 卡片可读取上传封面、评分摘要与互动配置；Profile 增加 My Publications 管理本地 GitHub 发布记录。
+
+#### Changed Files
+
+- `src/components/publishing/GitHubPublishWizard.tsx` / `GitHubPublishingCard.tsx` — 发布向导新增封面与互动步骤，Profile 增加 My Publications。
+- `src/lib/services/publicationPackage.ts` / `publishedCover.ts` / `goosehubRatings.ts` — 新增上传封面打包、封面 metadata、评分 marker 与聚合。
+- `src/lib/server/githubDiscussions.ts` / `src/app/api/goosehub/comments/*` / `src/app/api/goosehub/ratings/*` — 新增 GitHub Discussions GraphQL 评论与评分 API。
+- `src/components/share/PublicInteractionPanel.tsx` / `PublicReaderShell.tsx` / `RegistryBookCard.tsx` — 公开阅读页和 GooseHub 显示上传封面、评论、评分。
+- `src/types/story.ts` / `package.json` / `package-lock.json` / `public/sw.js` — 类型、版本与 PWA cache namespace 升级到 `0.21.0`。
+- `docs/specs/goose-book-0.21-custom-cover-comments-ratings-spec.md` — 归档 v0.21 spec。
+
+#### Key Decisions
+
+- 评论和评分只使用作者仓库的 GitHub Discussions，不使用 Issues fallback，也不新增 Supabase 社交数据表。
+- 上传封面使用浏览器 Canvas 裁剪和 WebP 输出，不新增图像处理依赖。
+- 评分以结构化 marker 写入独立 ratings Discussion；展示层聚合每个 GitHub 用户的最新评分。
+- 旧 v0.20 publication/share 数据保持兼容，新增字段全部为 optional。
+
+#### Verification
+
+- 待执行：targeted unit tests / `npm run lint` / `npm run test` / `npm run cf:pages:bundle` / PR checks / production deploy / `v0.21.0` GitHub Release。
+
+#### Remaining Work
+
+- 生产发布后检查 GitHub App OAuth scopes 与目标仓库 Discussions 权限。
+- 如需强一致远端开关，后续可增加 My Publications 对 `metadata.json` 的远端更新与 Discussion close/reopen。
+
 ### 2026-05-25 - v0.20.0 GitHub Publishing MVP
 
 #### Summary

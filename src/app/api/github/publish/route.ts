@@ -28,6 +28,8 @@ export async function POST(request: Request) {
       targetDirectory?: string;
       useExistingRepo?: boolean;
       visibility: BookVisibility;
+      commentsEnabled?: boolean;
+      ratingsEnabled?: boolean;
     }>(request, GITHUB_PUBLISH_BODY_LIMIT_BYTES);
 
     const result = await publishPackageWithGitHub({
@@ -40,6 +42,8 @@ export async function POST(request: Request) {
       targetDirectory: body.targetDirectory,
       useExistingRepo: body.useExistingRepo,
       visibility: body.visibility,
+      commentsEnabled: body.commentsEnabled,
+      ratingsEnabled: body.ratingsEnabled,
     });
 
     return NextResponse.json(result);
