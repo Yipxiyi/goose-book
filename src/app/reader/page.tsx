@@ -17,6 +17,7 @@ import {
 import { BookmarkPanel } from "@/components/reader/BookmarkPanel";
 import { GooseMessage } from "@/components/goose/GooseMessage";
 import { PublishDialog } from "@/components/publishing/PublishDialog";
+import { GitHubPublishWizard } from "@/components/publishing/GitHubPublishWizard";
 import { ReaderToc } from "@/components/reader/ReaderToc";
 import { ReaderToolbar } from "@/components/reader/ReaderToolbar";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
@@ -214,6 +215,7 @@ export default function ReaderPage() {
   const [showExport, setShowExport] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
+  const [showGitHubPublishWizard, setShowGitHubPublishWizard] = useState(false);
   const [showReaderSettings, setShowReaderSettings] = useState(false);
   const [readerDrawerOpen, setReaderDrawerOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -1067,6 +1069,16 @@ export default function ReaderPage() {
             </button>
             {showShareMenu && (
               <div className="absolute left-0 top-full z-10 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-[#E8DED8] bg-white p-3 shadow-[0_16px_36px_rgba(47,43,40,0.12)] dark:border-gray-700 dark:bg-gray-900 sm:left-auto sm:right-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowGitHubPublishWizard(true);
+                    setShowShareMenu(false);
+                  }}
+                  className="w-full rounded-xl bg-[#FBB929] px-4 py-2.5 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+                >
+                  {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
+                </button>
                 {!shareState.shareId ? (
                   <button
                     type="button"
@@ -1074,23 +1086,23 @@ export default function ReaderPage() {
                       setShowPublishDialog(true);
                       setShowShareMenu(false);
                     }}
-                    className="mt-3 w-full rounded-xl bg-[#FBB929] px-4 py-2.5 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+                    className="mt-2 w-full rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2.5 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                   >
-                    {lang === "zh" ? "发布分享页" : "Publish share page"}
+                    {lang === "zh" ? "创建本地分享页" : "Create share page"}
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => void handleRevokeShare()}
-                    className="mt-3 w-full rounded-xl border border-red-200 px-4 py-2.5 font-sans text-sm font-black text-red-600 transition-colors hover:bg-red-50"
+                    className="mt-2 w-full rounded-xl border border-red-200 px-4 py-2.5 font-sans text-sm font-black text-red-600 transition-colors hover:bg-red-50"
                   >
                     {shareState.loading ? "..." : t("general.delete")}
                   </button>
                 )}
                 <p className="mt-3 text-xs font-sans font-bold leading-5 text-[#7D746D] dark:text-gray-400">
                   {lang === "zh"
-                    ? `默认发布当前阅读版本：${publishLayerLabel}。公开或仅链接可见，以及 GooseHub 上架设置在发布弹框里选择。`
-                    : `Publishes the current reading edition: ${publishLayerLabel}. Visibility and GooseHub listing are selected in the publish dialog.`}
+                    ? `GitHub 发布会打包当前阅读版本：${publishLayerLabel}。本地分享页仍可用于站内预览。`
+                    : `GitHub publishing packages the current reading edition: ${publishLayerLabel}. Share pages remain available for local preview.`}
                 </p>
               </div>
             )}
@@ -1772,6 +1784,18 @@ export default function ReaderPage() {
             shareUrl: payload.shareUrl,
           }));
           setShowPublishDialog(false);
+        }}
+      />
+      <GitHubPublishWizard
+        authorDefaults={{
+          displayName: publishAuthorDefaults.displayName,
+        }}
+        lang={lang}
+        open={showGitHubPublishWizard}
+        story={currentStory}
+        onClose={() => setShowGitHubPublishWizard(false)}
+        onPublished={() => {
+          setShowGitHubPublishWizard(false);
         }}
       />
     </div>

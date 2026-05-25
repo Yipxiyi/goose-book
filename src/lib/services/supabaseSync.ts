@@ -167,6 +167,8 @@ export async function buildCloudSyncSnapshot(): Promise<CloudSyncSnapshot> {
     // Workspace memory is private manuscript context. Keep it local until a
     // dedicated zero-knowledge sync path exists.
     bookProjects: [],
+    githubConnections: [],
+    publications: [],
   };
 
   return {
@@ -370,6 +372,8 @@ export async function mergeRemoteSnapshotIntoLocal(
       (entry) => entry.id,
       (entry) => entry.updatedAt
     ),
+    githubConnections: localAppData.githubConnections,
+    publications: localAppData.publications,
   };
 
   await importSettingsSnapshot(

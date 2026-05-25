@@ -2,10 +2,13 @@
 
 import {
   getAllStories,
+  getPublicationByShareId,
   getBookProjects,
   getHistory,
+  getPublications,
   getStorageMode,
   getTokenUsageByPeriod,
+  savePublicationRecord,
   saveBookProject,
   saveHistory,
   saveStory,
@@ -87,5 +90,37 @@ describe("storage service fallback", () => {
     await expect(getBookProjects()).resolves.toMatchObject([
       { id: project.id, title: "Newer draft" },
     ]);
+  });
+
+  it("persists local GitHub publication records without book body content", async () => {
+    await savePublicationRecord({
+      id: "publication-1",
+      localStoryId: STORY.id,
+      shareId: "gbk_story_1",
+      title: STORY.title,
+      visibility: "public",
+      githubOwner: "janzo",
+      githubRepo: "goose-book-bridge-story",
+      githubBranch: "main",
+      repoUrl: "https://github.com/janzo/goose-book-bridge-story",
+      rawManifestUrl:
+        "https://raw.githubusercontent.com/janzo/goose-book-bridge-story/main/goose-book.json",
+      rawBookUrl:
+        "https://raw.githubusercontent.com/janzo/goose-book-bridge-story/main/book.md",
+      publishedAt: "2026-05-25T00:00:00.000Z",
+      updatedAt: "2026-05-25T00:00:00.000Z",
+      status: "published",
+    });
+
+    await expect(getPublications()).resolves.toMatchObject([
+      {
+        shareId: "gbk_story_1",
+        githubRepo: "goose-book-bridge-story",
+        status: "published",
+      },
+    ]);
+    await expect(getPublicationByShareId("gbk_story_1")).resolves.toMatchObject({
+      repoUrl: "https://github.com/janzo/goose-book-bridge-story",
+    });
   });
 });

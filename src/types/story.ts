@@ -158,6 +158,31 @@ export type WritingPipelineStage =
   | "continuity-pass";
 export type BookChapterDraftStatus = "outline" | "draft" | "revising" | "complete";
 export type BookVisibility = "private" | "unlisted" | "public";
+export type GitHubPermissionMode = "github-app" | "oauth";
+export type GitHubConnectionStatus =
+  | "ready"
+  | "missing-permission"
+  | "expired"
+  | "error";
+export type GitHubPublicationStatus =
+  | "published"
+  | "draft"
+  | "failed"
+  | "revoked";
+export type PublicationLicense =
+  | "all-rights-reserved"
+  | "cc-by-4.0"
+  | "cc-by-nc-4.0"
+  | "cc0"
+  | "mit";
+export type PublicationSafetyWarningKind =
+  | "api-key"
+  | "email"
+  | "phone"
+  | "private-marker"
+  | "empty-field"
+  | "license"
+  | "visibility";
 export type RemixPermission =
   | "no-remix"
   | "remix-allowed"
@@ -206,6 +231,150 @@ export interface OpenPublishingGovernance {
     status: "none" | "open" | "resolved";
     updatedAt?: string;
   };
+}
+
+export interface GitHubConnection {
+  provider: "github";
+  githubUserId: string;
+  login: string;
+  avatarUrl?: string;
+  htmlUrl: string;
+  connectedAt: string;
+  updatedAt: string;
+  permissionMode: GitHubPermissionMode;
+  grantedScopes?: string[];
+  installationId?: number;
+  selectedRepositoryIds?: number[];
+  status: GitHubConnectionStatus;
+  lastError?: string;
+}
+
+export interface GitHubPublicationRecord {
+  id: string;
+  localStoryId?: string;
+  localBookProjectId?: string;
+  shareId: string;
+  title: string;
+  visibility: BookVisibility;
+  githubOwner: string;
+  githubRepo: string;
+  githubBranch: string;
+  repoUrl: string;
+  rawManifestUrl: string;
+  rawBookUrl: string;
+  commitSha?: string;
+  publishedAt: string;
+  updatedAt: string;
+  status: GitHubPublicationStatus;
+  lastError?: string;
+}
+
+export interface PublicationAuthor {
+  displayName: string;
+  githubLogin?: string;
+  githubUrl?: string;
+  avatarUrl?: string;
+}
+
+export interface PublicationPackageFile {
+  path: string;
+  content: string;
+  contentType: string;
+}
+
+export interface PublicationManifest {
+  schemaVersion: "goose-book-publication-v1";
+  shareId: string;
+  title: string;
+  subtitle?: string;
+  summary: string;
+  language: string;
+  genre: string;
+  visibility: BookVisibility;
+  readingTime: number;
+  publishedAt: string;
+  updatedAt: string;
+  source: {
+    type: "goose-book";
+    appVersion: string;
+  };
+  author: {
+    displayName: string;
+    githubLogin?: string;
+    githubUrl?: string;
+  };
+  cover: {
+    path: string;
+    algorithm: "procedural-v1";
+  };
+  files: {
+    markdown: string;
+    html?: string;
+    chaptersDir?: string;
+  };
+  remix: {
+    permission: RemixPermission;
+    attribution: RemixAttribution | null;
+  };
+  license: PublicationLicense;
+}
+
+export interface PublicationMetadata {
+  shareId: string;
+  title: string;
+  description: string;
+  tags: string[];
+  genres: string[];
+  language: string;
+  readingTime: number;
+  coverUrl: string;
+  bundleUrl: string;
+  rawManifestUrl: string;
+  publishedAt: string;
+  updatedAt: string;
+}
+
+export interface PublicationPackage {
+  shareId: string;
+  repoName: string;
+  branch: string;
+  manifest: PublicationManifest;
+  metadata: PublicationMetadata;
+  files: PublicationPackageFile[];
+  warnings: PublicationSafetyWarning[];
+}
+
+export interface PublicationSafetyWarning {
+  kind: PublicationSafetyWarningKind;
+  message: string;
+  field?: string;
+  excerpt?: string;
+}
+
+export interface PublishToGitHubInput {
+  story?: Story;
+  bookProject?: BookProject;
+  package: PublicationPackage;
+  visibility: BookVisibility;
+  repoName: string;
+  repoDescription: string;
+  owner?: string;
+  branch?: string;
+  useExistingRepo?: boolean;
+  targetDirectory?: string;
+  license?: PublicationLicense;
+}
+
+export interface PublishToGitHubResult {
+  shareId: string;
+  repoUrl: string;
+  rawManifestUrl: string;
+  rawBookUrl: string;
+  commitSha?: string;
+  publishedAt: string;
+  githubOwner: string;
+  githubRepo: string;
+  githubBranch: string;
 }
 
 export interface StoryCover {
