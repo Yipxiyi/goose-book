@@ -89,6 +89,7 @@ export default function ExplorePage() {
   const [selectedLayer, setSelectedLayer] = useState<LayerSelection>("auto");
   const [selectedSectionId, setSelectedSectionId] = useState("new-story");
   const [activeEntryTab, setActiveEntryTab] = useState<EntryTab>("question");
+  const [showMobileAdvanced, setShowMobileAdvanced] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [recentStoriesPage, setRecentStoriesPage] = useState(1);
   const [shelvesPage, setShelvesPage] = useState(1);
@@ -472,16 +473,16 @@ export default function ExplorePage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       {/* Header */}
-      <div className="mb-8">
-        <h1 className="max-w-3xl text-4xl font-black leading-tight text-[#2F2B28] dark:text-warm-50 md:text-5xl">
+      <div className="mb-6 sm:mb-8">
+        <h1 className="max-w-3xl text-3xl font-black leading-tight text-[#2F2B28] dark:text-warm-50 md:text-5xl">
           {t("explore.title")}
         </h1>
       </div>
 
       <div className="grid gap-7 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+        <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
           <div className="hidden text-xs font-sans font-bold uppercase tracking-wider text-[#7D746D] lg:mb-3 lg:block">
             {lang === "zh" ? "书架" : "Shelves"}
           </div>
@@ -691,7 +692,7 @@ export default function ExplorePage() {
             <>
       {/* Input */}
       <div className="relative mb-6">
-        <input
+          <input
           ref={inputRef}
           type="text"
           value={topic}
@@ -708,6 +709,118 @@ export default function ExplorePage() {
         />
       </div>
 
+      <div className="mb-6 space-y-3 sm:hidden">
+        <button
+          type="button"
+          onClick={() => void handleSubmit()}
+          disabled={!topic.trim() || !llmConfig || isGenerating || isAssessing || isOffline}
+          className="w-full rounded-2xl bg-[#FBB929] px-6 py-4 font-sans text-base font-black text-[#2F2B28] shadow-[0_12px_24px_rgba(232,155,0,0.22)] transition-colors hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isGenerating
+            ? t("explore.generating")
+            : isAssessing || isImporting
+            ? lang === "zh"
+              ? isImporting
+                ? "导入中..."
+                : "评估中..."
+              : isImporting
+              ? "Importing..."
+              : "Assessing..."
+            : selectedLayer === "auto"
+            ? lang === "zh"
+              ? "生成故事"
+              : "Generate Story"
+            : lang === "zh"
+            ? `生成 ${LAYERS[selectedLayer - 1].code}`
+            : `Generate ${LAYERS[selectedLayer - 1].code}`}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setShowMobileAdvanced((value) => !value)}
+            className="rounded-2xl border border-[#E8DED8] bg-white px-4 py-3 font-sans text-sm font-black text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+          >
+            {lang === "zh" ? "高级设置" : "Advanced"}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              router.push(
+                topic.trim()
+                  ? `/workspace?new=1&idea=${encodeURIComponent(topic.trim())}`
+                  : "/workspace?new=1"
+              )
+            }
+            className="rounded-2xl border border-[#E8DED8] bg-white px-4 py-3 font-sans text-sm font-black text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+          >
+            {lang === "zh" ? "写一本书" : "Write a Book"}
+          </button>
+        </div>
+        {showMobileAdvanced && (
+          <div className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_12px_28px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+            <label className="block">
+              <span className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D]">
+                {lang === "zh" ? "生成层级" : "Layer"}
+              </span>
+              <select
+                value={selectedLayer}
+                onChange={(event) =>
+                  setSelectedLayer(
+                    event.target.value === "auto"
+                      ? "auto"
+                      : Number(event.target.value)
+                  )
+                }
+                className="gb-select mt-2 w-full"
+              >
+                <option value="auto">
+                  {lang === "zh" ? "Auto 自动" : "Auto"}
+                </option>
+                {LAYERS.map((layer) => (
+                  <option key={layer.level} value={layer.level}>
+                    {layer.code}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {isUrlInput && (
+              <label className="mt-4 block">
+                <span className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D]">
+                  {lang === "zh" ? "链接兜底正文" : "Fallback text"}
+                </span>
+                <textarea
+                  value={manualSourceText}
+                  onChange={(event) => setManualSourceText(event.target.value)}
+                  placeholder={
+                    lang === "zh"
+                      ? "如果抓取失败，可在这里粘贴正文。"
+                      : "If fetching fails, paste article text here."
+                  }
+                  className="mt-2 h-24 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                />
+              </label>
+            )}
+            <label className="mt-4 block">
+              <span className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D]">
+                {lang === "zh" ? "补充要求" : "Guidance"}
+              </span>
+              <textarea
+                value={additionalInstructions}
+                onChange={(event) =>
+                  setAdditionalInstructions(event.target.value)
+                }
+                placeholder={
+                  lang === "zh"
+                    ? "语气、角度、重点，可以留空。"
+                    : "Tone, angle, or emphasis. Optional."
+                }
+                className="mt-2 h-24 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+              />
+            </label>
+          </div>
+        )}
+      </div>
+
       {isOffline && (
         <div className="mb-6 rounded-xl border border-yellow-200 bg-yellow-50 p-4 dark:border-yellow-800/30 dark:bg-yellow-900/20">
           <p className="text-sm font-sans text-yellow-800 dark:text-yellow-300">
@@ -719,7 +832,7 @@ export default function ExplorePage() {
       )}
 
       {isUrlInput && (
-        <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+        <div className="mb-6 hidden rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800 sm:block">
           <div className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
             {lang === "zh" ? "从链接生成故事" : "Generate from link"}
           </div>
@@ -752,7 +865,7 @@ export default function ExplorePage() {
         </div>
       )}
 
-      <div className="mb-6">
+      <div className="mb-6 hidden sm:block">
         <textarea
           value={additionalInstructions}
           onChange={(event) => setAdditionalInstructions(event.target.value)}
@@ -789,7 +902,7 @@ export default function ExplorePage() {
       )}
 
       {/* Action buttons */}
-      <div className="mb-6 space-y-2">
+      <div className="mb-6 hidden space-y-2 sm:block">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-stretch">
         <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm shadow-[0_10px_24px_rgba(47,43,40,0.04)] dark:border-gray-700 dark:bg-gray-800">
           <span className="text-gray-500 dark:text-gray-400">
@@ -940,7 +1053,7 @@ export default function ExplorePage() {
           <h2 className="text-sm font-sans text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wider">
             {t("explore.inspirationCards")}
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0">
             {inspirations.map((inspiration) => (
               <button
                 key={inspiration}
@@ -948,7 +1061,7 @@ export default function ExplorePage() {
                   setTopic(inspiration);
                   setSuggestedLayer(null);
                 }}
-                className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 text-left hover:border-goose-300 dark:hover:border-goose-600 hover:shadow-sm transition-all font-sans"
+                className="min-w-[14rem] rounded-xl border border-gray-100 bg-white p-4 text-left font-sans transition-all hover:border-goose-300 hover:shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:hover:border-goose-600 sm:min-w-0"
               >
                 <span className="text-gray-700 dark:text-gray-200">{inspiration}</span>
               </button>

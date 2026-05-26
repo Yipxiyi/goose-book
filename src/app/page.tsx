@@ -299,13 +299,26 @@ export default function HomePage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-10 grid items-center gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(22rem,0.95fr)]">
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mb-8 grid items-center gap-6 sm:mb-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(22rem,0.95fr)] lg:gap-10">
         <div>
-          <h1 className="mb-4 max-w-3xl text-5xl font-black leading-[0.95] text-[#2F2B28] dark:text-gray-100 md:text-6xl">
+          <div className="mb-4 flex items-center gap-3 lg:hidden">
+            <Image
+              src="/brand/illustrations/reading-pose.png"
+              alt="Goose Book reading illustration"
+              width={72}
+              height={72}
+              className="h-16 w-16 rounded-[1.35rem] object-contain"
+              priority
+            />
+            <div className="font-sans text-sm font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              {preferences.uiLanguage === "zh" ? "今日入口" : "Today"}
+            </div>
+          </div>
+          <h1 className="mb-4 max-w-3xl text-4xl font-black leading-[0.95] text-[#2F2B28] dark:text-gray-100 md:text-6xl">
             {t("home.title")}
           </h1>
-          <p className="max-w-2xl font-sans text-xl font-black leading-8 text-[#7D746D] dark:text-gray-300">
+          <p className="max-w-2xl font-sans text-base font-black leading-7 text-[#7D746D] dark:text-gray-300 sm:text-xl sm:leading-8">
             {t("home.subtitle")}
           </p>
           <Link
@@ -327,6 +340,41 @@ export default function HomePage() {
           />
         </div>
       </div>
+
+      {recentHistory.length > 0 && (
+        <section className="mb-7 sm:hidden">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="font-sans text-lg font-black text-[#2F2B28] dark:text-gray-100">
+              {t("home.recentReading")}
+            </h2>
+            <Link
+              href="/library"
+              className="font-sans text-sm font-black text-[#E89B00]"
+            >
+              {preferences.uiLanguage === "zh" ? "全部" : "All"}
+            </Link>
+          </div>
+          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+            {recentHistory.map((entry) => {
+              const layer = getLayerByLevel(entry.currentLayer);
+              return (
+                <Link
+                  key={entry.storyId}
+                  href={`/reader?id=${entry.storyId}`}
+                  className="min-w-[16rem] rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_12px_28px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900"
+                >
+                  <div className="line-clamp-2 font-sans text-base font-black leading-tight text-[#2F2B28] dark:text-gray-100">
+                    {entry.title}
+                  </div>
+                  <div className="mt-3 font-sans text-xs font-bold text-[#7D746D] dark:text-gray-400">
+                    {layer.code} · {layer.readTimeLabel[preferences.uiLanguage]}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {activeDailyTopic && (
         <div className="mb-8">
@@ -420,7 +468,7 @@ export default function HomePage() {
       </section>
 
       {recentHistory.length > 0 && (
-        <section className="mb-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+        <section className="mb-8 hidden rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900 sm:block">
           <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
