@@ -189,7 +189,7 @@ export function AgentControlPanel({
     <aside className="space-y-4 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 xl:max-h-[calc(100vh-12rem)] xl:overflow-y-auto">
       <header>
         <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
-          {lang === "zh" ? "Workflow Sidebar" : "Workflow Sidebar"}
+          {lang === "zh" ? "AI 写作助手" : "AI Assistant"}
         </div>
         <h2 className="mt-1 font-sans text-xl font-black text-[#2F2B28] dark:text-gray-100">
           {activeStep?.label[lang] ?? (lang === "zh" ? "写作流程" : "Writing Flow")}

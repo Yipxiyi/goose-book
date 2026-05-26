@@ -1,8 +1,12 @@
-const SHELL_CACHE = "goose-book-shell-v0.22.0-mobile-ui";
-const RUNTIME_CACHE = "goose-book-runtime-v0.22.0-mobile-ui";
+const SHELL_CACHE = "goose-book-shell-v0.23.0-web-ui";
+const RUNTIME_CACHE = "goose-book-runtime-v0.23.0-web-ui";
 const SHELL_ROUTES = [
   "/",
   "/explore",
+  "/library",
+  "/workspace",
+  "/goosehub",
+  "/profile",
   "/journey",
   "/settings",
   "/offline",

@@ -12,6 +12,7 @@ import type { Story, StoryShelf } from "@/types";
 
 const ALL_SHELF_ID = "all";
 const STORIES_PAGE_SIZE = 12;
+type LibraryView = "all" | "favorites" | "recent" | "drafts" | "published";
 
 function makeShelfId(title: string): string {
   return `user-${title.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]+/gi, "-")}-${Date.now()}`;
@@ -32,6 +33,7 @@ export default function LibraryPage() {
   const [selectedShelfId, setSelectedShelfId] = useState(ALL_SHELF_ID);
   const [draftTitle, setDraftTitle] = useState("");
   const [editingShelfId, setEditingShelfId] = useState<string | null>(null);
+  const [activeView, setActiveView] = useState<LibraryView>("all");
   const [storyPage, setStoryPage] = useState(1);
   const lang = preferences.uiLanguage;
 
@@ -55,9 +57,30 @@ export default function LibraryPage() {
     selectedShelfId === ALL_SHELF_ID
       ? null
       : userShelves.find((shelf) => shelf.id === selectedShelfId) ?? null;
+  const libraryViewStories = useMemo(() => {
+    if (activeView === "favorites") {
+      return stories.filter((story) => story.isFavorited);
+    }
+    if (activeView === "recent") {
+      return stories
+        .filter((story) => story.lastReadAt || story.readProgress > 0)
+        .sort((left, right) =>
+          (right.lastReadAt ?? right.updatedAt ?? right.createdAt).localeCompare(
+            left.lastReadAt ?? left.updatedAt ?? left.createdAt
+          )
+        );
+    }
+    if (activeView === "drafts") {
+      return stories.filter((story) => Boolean(story.chapters?.length));
+    }
+    if (activeView === "published") {
+      return [];
+    }
+    return stories;
+  }, [activeView, stories]);
   const visibleStories =
     selectedShelfId === ALL_SHELF_ID
-      ? stories
+      ? libraryViewStories
       : selectedShelf
       ? selectedShelf.storyIds
           .map((storyId) => stories.find((story) => story.id === storyId))
@@ -74,7 +97,7 @@ export default function LibraryPage() {
 
   useEffect(() => {
     setStoryPage(1);
-  }, [selectedShelfId]);
+  }, [activeView, selectedShelfId]);
 
   useEffect(() => {
     setStoryPage((page) => Math.min(page, storyTotalPages));
@@ -188,13 +211,46 @@ export default function LibraryPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)_20rem]">
         <aside className="rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-24 lg:self-start">
+          <div className="mb-5">
+            <div className="mb-2 font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              {lang === "zh" ? "图书馆视图" : "Library Views"}
+            </div>
+            <div className="grid gap-2">
+              {[
+                ["all", lang === "zh" ? "全部故事" : "All Stories", stories.length],
+                ["favorites", lang === "zh" ? "收藏" : "Favorites", stories.filter((story) => story.isFavorited).length],
+                ["recent", lang === "zh" ? "最近阅读" : "Recently Read", stories.filter((story) => story.lastReadAt || story.readProgress > 0).length],
+                ["drafts", lang === "zh" ? "草稿" : "Drafts", stories.filter((story) => Boolean(story.chapters?.length)).length],
+                ["published", lang === "zh" ? "已发布" : "Published", 0],
+              ].map(([view, label, count]) => (
+                <button
+                  key={view}
+                  type="button"
+                  onClick={() => {
+                    setActiveView(view as LibraryView);
+                    setSelectedShelfId(ALL_SHELF_ID);
+                  }}
+                  className={`w-full rounded-2xl px-4 py-3 text-left font-sans text-sm font-black transition-colors ${
+                    activeView === view && selectedShelfId === ALL_SHELF_ID
+                      ? "bg-[#FFF5D6] text-[#2F2B28]"
+                      : "text-[#7D746D] hover:bg-[#F6F1EE] dark:text-gray-300 dark:hover:bg-gray-800"
+                  }`}
+                >
+                  {label} · <AnimatedValue value={String(count)} />
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             type="button"
-            onClick={() => setSelectedShelfId(ALL_SHELF_ID)}
+            onClick={() => {
+              setActiveView("all");
+              setSelectedShelfId(ALL_SHELF_ID);
+            }}
             className={`mb-2 w-full rounded-2xl px-4 py-3 text-left font-sans text-sm font-black transition-colors ${
-              selectedShelfId === ALL_SHELF_ID
+              activeView === "all" && selectedShelfId === ALL_SHELF_ID
                 ? "bg-[#FFF5D6] text-[#2F2B28]"
                 : "text-[#7D746D] hover:bg-[#F6F1EE]"
             }`}
@@ -273,7 +329,25 @@ export default function LibraryPage() {
             <div>
               <h2 className="font-sans text-2xl font-black text-[#2F2B28] dark:text-gray-100">
                 {selectedShelf?.title ??
-                  (lang === "zh" ? "全部故事" : "All stories")}
+                  (activeView === "favorites"
+                    ? lang === "zh"
+                      ? "收藏"
+                      : "Favorites"
+                    : activeView === "recent"
+                    ? lang === "zh"
+                      ? "最近阅读"
+                      : "Recently Read"
+                    : activeView === "drafts"
+                    ? lang === "zh"
+                      ? "草稿"
+                      : "Drafts"
+                    : activeView === "published"
+                    ? lang === "zh"
+                      ? "已发布"
+                      : "Published"
+                    : lang === "zh"
+                    ? "全部故事"
+                    : "All stories")}
               </h2>
               <p className="mt-1 text-sm font-sans text-[#7D746D] dark:text-gray-400">
                 {selectedShelf
@@ -346,6 +420,52 @@ export default function LibraryPage() {
             </div>
           )}
         </section>
+        <aside className="hidden rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-24 lg:block lg:self-start">
+          <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+            {lang === "zh" ? "图书预览" : "Book Preview"}
+          </div>
+          {paginatedStories[0] ? (
+            <div className="mt-4">
+              <StoryCover story={paginatedStories[0]} />
+              <h3 className="mt-4 line-clamp-3 font-sans text-lg font-black leading-tight text-[#2F2B28] dark:text-gray-100">
+                {paginatedStories[0].title}
+              </h3>
+              <div className="mt-3 grid gap-2 font-sans text-sm font-bold text-[#7D746D] dark:text-gray-400">
+                <div>
+                  {lang === "zh" ? "进度" : "Progress"} ·{" "}
+                  <AnimatedValue
+                    value={`${Math.round((paginatedStories[0].readProgress ?? 0) * 100)}%`}
+                  />
+                </div>
+                <div>
+                  {lang === "zh" ? "标签" : "Tags"} ·{" "}
+                  {paginatedStories[0].tags.slice(0, 3).join(", ") ||
+                    (lang === "zh" ? "暂无" : "None")}
+                </div>
+                <div>
+                  {lang === "zh" ? "发布状态" : "Publish State"} ·{" "}
+                  {activeView === "published"
+                    ? lang === "zh"
+                      ? "已发布"
+                      : "Published"
+                    : lang === "zh"
+                    ? "本地"
+                    : "Local"}
+                </div>
+              </div>
+              <Link
+                href={`/reader?id=${paginatedStories[0].id}`}
+                className="mt-4 inline-flex w-full justify-center rounded-2xl bg-[#FBB929] px-4 py-3 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+              >
+                {lang === "zh" ? "开始阅读" : "Start Reading"}
+              </Link>
+            </div>
+          ) : (
+            <div className="mt-4 rounded-2xl border border-dashed border-[#E8DED8] p-4 font-sans text-sm font-bold text-[#7D746D] dark:border-gray-700 dark:text-gray-400">
+              {lang === "zh" ? "选择一个有图书的视图。" : "Choose a view with books."}
+            </div>
+          )}
+        </aside>
       </div>
     </main>
   );

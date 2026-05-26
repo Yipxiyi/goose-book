@@ -162,10 +162,25 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
 }
 
 const GlobalFooter = memo(function GlobalFooter() {
+  const pathname = usePathname();
   const uiLanguage = usePreferencesStore(
     (state) => state.preferences.uiLanguage
   );
   const year = new Date().getFullYear();
+  const hidden =
+    pathname.startsWith("/explore") ||
+    pathname.startsWith("/reader") ||
+    pathname.startsWith("/workspace") ||
+    pathname.startsWith("/library") ||
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/journey") ||
+    pathname.startsWith("/graph") ||
+    pathname.startsWith("/share/");
+
+  if (hidden) {
+    return null;
+  }
 
   return (
     <footer className="hidden border-t border-[#E8DED8] px-4 py-8 font-sans text-sm text-[#7D746D] dark:border-gray-800 dark:text-gray-400 sm:px-6 md:block lg:px-8">

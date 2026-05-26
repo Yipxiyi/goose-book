@@ -8,7 +8,6 @@ import {
   CaretLeft,
   CaretRight,
   DotsThree,
-  Export,
   GearSix,
   Heart,
   List,
@@ -214,8 +213,7 @@ export default function ReaderPage() {
   const [streamingContent, setStreamingContent] = useState("");
   const [deepModeNotice, setDeepModeNotice] = useState("");
   const [todayTokenTotal, setTodayTokenTotal] = useState(0);
-  const [showExport, setShowExport] = useState(false);
-  const [showShareMenu, setShowShareMenu] = useState(false);
+  const [showReaderMore, setShowReaderMore] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
   const [showGitHubPublishWizard, setShowGitHubPublishWizard] = useState(false);
   const [showReaderSettings, setShowReaderSettings] = useState(false);
@@ -547,7 +545,6 @@ export default function ReaderPage() {
         setIsExporting(false);
       }
 
-      setShowExport(false);
     },
     [currentStory]
   );
@@ -896,10 +893,6 @@ export default function ReaderPage() {
         case "S":
           toggleFavorite(currentStory.id);
           break;
-        case "e":
-        case "E":
-          setShowExport((prev) => !prev);
-          break;
       }
     };
 
@@ -1090,147 +1083,127 @@ export default function ReaderPage() {
           />
         </div>
       </div>
-      {/* Header */}
-      <div className="mb-6 hidden flex-col gap-3 md:flex md:flex-row md:items-center md:justify-between">
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 py-2 font-sans text-sm font-semibold text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
-        >
-          <CaretLeft size={16} weight="bold" />
-          {t("reader.back")}
-        </button>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+      {/* Desktop reader toolbar */}
+      <div className="sticky top-16 z-30 -mx-4 mb-6 hidden border-y border-[#E8DED8]/80 bg-[#F6F1EE]/92 px-4 py-2 backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/90 md:block">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4">
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setShowShareMenu((value) => !value);
-                setShowExport(false);
-              }}
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-3 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-              title={lang === "zh" ? "发布" : "Publish"}
+              onClick={() => router.back()}
+              className="gb-focus-ring inline-flex h-10 items-center gap-2 rounded-full border border-[#E8DED8] bg-white px-4 font-sans text-sm font-bold text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
             >
-              <ShareNetwork size={18} weight="bold" />
-              <span>{lang === "zh" ? "发布" : "Publish"}</span>
+              <CaretLeft size={16} weight="bold" />
+              {t("reader.back")}
             </button>
-            {showShareMenu && (
-              <div className="absolute left-0 top-full z-10 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-[#E8DED8] bg-white p-3 shadow-[0_16px_36px_rgba(47,43,40,0.12)] dark:border-gray-700 dark:bg-gray-900 sm:left-auto sm:right-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowGitHubPublishWizard(true);
-                    setShowShareMenu(false);
-                  }}
-                  className="w-full rounded-xl bg-[#FBB929] px-4 py-2.5 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
-                >
-                  {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
-                </button>
-                {!shareState.shareId ? (
+            <Link
+              href="/library"
+              className="gb-focus-ring inline-flex h-10 items-center rounded-full border border-[#E8DED8] bg-white px-4 font-sans text-sm font-bold text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            >
+              {lang === "zh" ? "书架" : "Library"}
+            </Link>
+          </div>
+          <div className="min-w-0 text-center">
+            <div className="truncate font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+              {currentStory.title}
+            </div>
+            <div className="mt-0.5 font-sans text-xs font-bold text-[#7D746D] dark:text-gray-400">
+              <AnimatedValue
+                value={`${clampedReaderPageIndex + 1} / ${readerPages.length}`}
+              />{" "}
+              · {publishLayerLabel}
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowReaderSettings((value) => !value)}
+              className="gb-focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+              aria-label={lang === "zh" ? "阅读设置" : "Reader settings"}
+            >
+              <GearSix size={18} weight="bold" />
+            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowReaderMore((value) => !value)}
+                className="gb-focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                aria-label={lang === "zh" ? "更多阅读操作" : "More reader actions"}
+              >
+                <DotsThree size={24} weight="bold" />
+              </button>
+              {showReaderMore && (
+                <div className="absolute right-0 top-full z-40 mt-2 w-72 rounded-[1.2rem] border border-[#E8DED8] bg-white p-2 font-sans text-sm font-bold shadow-[0_18px_44px_rgba(47,43,40,0.14)] dark:border-gray-700 dark:bg-gray-900">
+                  <button
+                    type="button"
+                    onClick={() => void toggleFavorite(currentStory.id)}
+                    className="flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                  >
+                    <Heart size={17} weight={currentStory.isFavorited ? "fill" : "bold"} />
+                    {currentStory.isFavorited ? t("reader.unfavorite") : t("reader.favorite")}
+                  </button>
+                  <Link
+                    href={`/workspace?storyId=${currentStory.id}`}
+                    className="block rounded-2xl px-3 py-2 text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                  >
+                    {lang === "zh" ? "Open in Workspace" : "Open in Workspace"}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowGitHubPublishWizard(true);
+                      setShowReaderMore(false);
+                    }}
+                    className="block w-full rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                  >
+                    {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       setShowPublishDialog(true);
-                      setShowShareMenu(false);
+                      setShowReaderMore(false);
                     }}
-                    className="mt-2 w-full rounded-xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2.5 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                    className="block w-full rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
                   >
-                    {lang === "zh" ? "创建本地分享页" : "Create share page"}
+                    {lang === "zh" ? "创建分享页" : "Create share page"}
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void handleRevokeShare()}
-                    className="mt-2 w-full rounded-xl border border-red-200 px-4 py-2.5 font-sans text-sm font-black text-red-600 transition-colors hover:bg-red-50"
-                  >
-                    {shareState.loading ? "..." : t("general.delete")}
-                  </button>
-                )}
-                <p className="mt-3 text-xs font-sans font-bold leading-5 text-[#7D746D] dark:text-gray-400">
-                  {lang === "zh"
-                    ? `GitHub 发布会打包当前阅读版本：${publishLayerLabel}。本地分享页仍可用于站内预览。`
-                    : `GitHub publishing packages the current reading edition: ${publishLayerLabel}. Share pages remain available for local preview.`}
-                </p>
-              </div>
-            )}
+                  <div className="my-2 border-t border-[#E8DED8] dark:border-gray-700" />
+                  {[
+                    ["epub", t("export.epub")],
+                    ["pdf", t("export.pdf")],
+                    ["kindle-epub", t("export.kindleEpub")],
+                    ["markdown", t("export.markdown")],
+                  ].map(([format, label]) => (
+                    <button
+                      key={format}
+                      type="button"
+                      onClick={() => handleExport(format as "epub" | "pdf" | "kindle-epub" | "markdown")}
+                      className="block w-full rounded-2xl px-3 py-2 text-left text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100"
+                    >
+                      {isExporting ? t("export.downloading") : label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-          <Link
-            href={`/workspace?storyId=${currentStory.id}`}
-            className="inline-flex h-10 items-center rounded-full border border-[#E8DED8] bg-white px-3 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-          >
-            {lang === "zh" ? "编辑故事" : "Edit Story"}
-          </Link>
-          <button
-            type="button"
-            onClick={() => void toggleFavorite(currentStory.id)}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
-              currentStory.isFavorited
-                ? "border-[#FBB929] bg-[#FBB929]/20 text-[#E89B00]"
-                : "border-[#E8DED8] bg-white text-[#7D746D] hover:border-[#FBB929] hover:text-[#E89B00] dark:border-gray-700 dark:bg-gray-900"
-            }`}
-            title={
-              currentStory.isFavorited
-                ? t("reader.unfavorite")
-                : t("reader.favorite")
-            }
-            aria-label={
-              currentStory.isFavorited
-                ? t("reader.unfavorite")
-                : t("reader.favorite")
-            }
-          >
-            <Heart
-              size={19}
-              weight={currentStory.isFavorited ? "fill" : "bold"}
-            />
-          </button>
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setShowExport(!showExport);
-                setShowShareMenu(false);
-              }}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900"
-              title={t("reader.export")}
-              aria-label={t("reader.export")}
-            >
-              <Export size={19} weight="bold" />
-            </button>
-            {showExport && (
-              <div className="absolute right-0 top-full z-10 mt-2 min-w-[180px] rounded-xl border border-gray-200 bg-white py-2 shadow-lg dark:border-gray-700 dark:bg-gray-800">
-                <button
-                  onClick={() => handleExport("epub")}
-                  className="w-full px-4 py-2 text-left text-sm font-sans hover:bg-gray-50 dark:hover:bg-gray-700"
-                >
-                  {isExporting ? t("export.downloading") : t("export.epub")}
-                </button>
-                <button
-                  onClick={() => handleExport("pdf")}
-                  className="w-full px-4 py-2 text-left text-sm font-sans hover:bg-gray-50 dark:hover:bg-gray-700"
-                >
-                  {isExporting ? t("export.downloading") : t("export.pdf")}
-                </button>
-                <button
-                  onClick={() => handleExport("kindle-epub")}
-                  className="w-full px-4 py-2 text-left text-sm font-sans hover:bg-gray-50 dark:hover:bg-gray-700"
-                >
-                  {isExporting ? t("export.downloading") : t("export.kindleEpub")}
-                </button>
-                <button
-                  onClick={() => handleExport("markdown")}
-                  className="w-full px-4 py-2 text-left text-sm font-sans hover:bg-gray-50 dark:hover:bg-gray-700"
-                >
-                  {isExporting ? t("export.downloading") : t("export.markdown")}
-                </button>
-              </div>
-            )}
-          </div>
+        </div>
+        <div className="mx-auto mt-2 h-1 max-w-[1200px] overflow-hidden rounded-full bg-[#E8DED8] dark:bg-gray-800">
+          <div
+            className="h-full rounded-full bg-[#FBB929] transition-all"
+            style={{
+              width: `${
+                readerPages.length <= 1
+                  ? 100
+                  : ((clampedReaderPageIndex + 1) / readerPages.length) * 100
+              }%`,
+            }}
+          />
         </div>
       </div>
 
       {/* Title */}
-      <h1 className="max-w-4xl font-sans text-2xl font-black leading-tight text-[#2F2B28] dark:text-gray-100 sm:text-4xl">
+      <h1 className="max-w-4xl font-sans text-2xl font-black leading-tight text-[#2F2B28] dark:text-gray-100 sm:text-3xl md:hidden">
         {currentStory.title}
       </h1>
       <div className="mb-6 mt-3 flex flex-wrap items-center gap-3 text-sm font-sans text-[#7D746D] dark:text-gray-400">
@@ -1624,7 +1597,7 @@ export default function ReaderPage() {
           {renderTocPanel()}
         </aside>
 
-        <article className="bg-transparent px-1 py-4 shadow-none dark:bg-transparent sm:rounded-[2rem] sm:border sm:border-[#E8DED8] sm:bg-white sm:px-10 sm:py-7 sm:shadow-[0_22px_48px_rgba(47,43,40,0.07)] sm:dark:border-gray-800 sm:dark:bg-gray-900">
+        <article className="bg-transparent px-1 py-4 shadow-none dark:bg-transparent sm:rounded-[1.25rem] sm:border sm:border-[#E8DED8]/70 sm:bg-[#FBF8F4] sm:px-10 sm:py-8 sm:shadow-none sm:dark:border-gray-800 sm:dark:bg-gray-900/70">
           {currentReaderPage?.chapterTitle && (
             <div className="mb-6 border-b border-[#E8DED8] pb-4 font-sans dark:border-gray-800">
               <div className="text-xs font-bold uppercase tracking-wider text-[#7D746D]">

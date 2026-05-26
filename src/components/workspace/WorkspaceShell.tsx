@@ -72,6 +72,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
     "ai" | "chapters" | "more" | "workflow" | null
   >(null);
   const [focusMode, setFocusMode] = useState(false);
+  const [isAiPanelOpen, setIsAiPanelOpen] = useState(false);
+  const [isWorkspaceMoreOpen, setIsWorkspaceMoreOpen] = useState(false);
   const [detailsTitle, setDetailsTitle] = useState(initialProject.title);
   const [detailsSubtitle, setDetailsSubtitle] = useState(
     initialProject.subtitle ?? ""
@@ -425,59 +427,93 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
               </span>
             </div>
           </div>
-          <div className="hidden flex-wrap gap-2 sm:flex">
-            <button
-              type="button"
-              onClick={handleOpenDetails}
-              className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-            >
-              <PencilSimpleLine size={17} weight="bold" />
-              {lang === "zh" ? "图书信息" : "Book Details"}
-            </button>
-            {draftProject.sourceStoryId && (
-              <Link
-                href={`/reader?id=${draftProject.sourceStoryId}`}
-                className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-              >
-                <ArrowSquareOut size={17} weight="bold" />
-                {lang === "zh" ? "打开阅读器" : "Open Reader"}
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={() => persistProject(draftProjectRef.current)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
-            >
-              <FloppyDisk size={17} weight="bold" />
-              {saveStatus === "error"
-                ? lang === "zh"
-                  ? "保存失败"
-                  : "Save failed"
-                : saveStatus === "saving"
+          <div className="hidden flex-wrap items-center justify-end gap-2 sm:flex">
+            <div className="rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+              {saveStatus === "saving"
                 ? lang === "zh"
                   ? "保存中"
                   : "Saving"
+                : saveStatus === "error"
+                ? lang === "zh"
+                  ? "保存失败"
+                  : "Save failed"
                 : lang === "zh"
-                ? "已自动保存"
-                : "Autosaved"}
-            </button>
+                ? "已保存"
+                : "Saved"}
+            </div>
             <button
               type="button"
-              onClick={() => void handleExportBook()}
+              onClick={() => setFocusMode(true)}
               className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-              title={exportStatus || undefined}
             >
-              <DownloadSimple size={17} weight="bold" />
-              {lang === "zh" ? "导出图书" : "Export Book"}
+              <PencilSimpleLine size={17} weight="bold" />
+              {lang === "zh" ? "专注写作" : "Focus"}
             </button>
             <button
               type="button"
               onClick={() => setPublishOpen(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+              className="inline-flex items-center gap-2 rounded-full bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
             >
               <ShareNetwork size={17} weight="bold" />
-              {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
+              {lang === "zh" ? "发布" : "Publish"}
             </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsWorkspaceMoreOpen((value) => !value)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-[#F6F1EE] text-[#7D746D] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                aria-label={lang === "zh" ? "更多工作区操作" : "More workspace actions"}
+              >
+                <DotsThree size={22} weight="bold" />
+              </button>
+              {isWorkspaceMoreOpen && (
+                <div className="absolute right-0 top-full z-30 mt-2 w-56 rounded-[1.2rem] border border-[#E8DED8] bg-white p-2 font-sans text-sm font-bold shadow-[0_18px_44px_rgba(47,43,40,0.14)] dark:border-gray-700 dark:bg-gray-900">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      persistProject(draftProjectRef.current);
+                      setIsWorkspaceMoreOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                  >
+                    <FloppyDisk size={17} weight="bold" />
+                    {lang === "zh" ? "手动保存" : "Save now"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleOpenDetails();
+                      setIsWorkspaceMoreOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                  >
+                    <PencilSimpleLine size={17} weight="bold" />
+                    {lang === "zh" ? "图书信息" : "Book Details"}
+                  </button>
+                  {draftProject.sourceStoryId && (
+                    <Link
+                      href={`/reader?id=${draftProject.sourceStoryId}`}
+                      className="flex items-center gap-2 rounded-2xl px-3 py-2 text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                    >
+                      <ArrowSquareOut size={17} weight="bold" />
+                      {lang === "zh" ? "打开阅读器" : "Open Reader"}
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleExportBook();
+                      setIsWorkspaceMoreOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                    title={exportStatus || undefined}
+                  >
+                    <DownloadSimple size={17} weight="bold" />
+                    {lang === "zh" ? "导出图书" : "Export Book"}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
         {publishedShare && (
@@ -500,7 +536,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
 
       <div
         className={`grid gap-6 ${
-          focusMode ? "xl:grid-cols-[minmax(0,1fr)]" : "xl:grid-cols-[20rem_minmax(0,1fr)_24rem]"
+          focusMode ? "xl:grid-cols-[minmax(0,1fr)]" : "xl:grid-cols-[20rem_minmax(0,1fr)_20rem]"
         }`}
       >
         {!focusMode && (
@@ -535,38 +571,83 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
             activeStage={activeChapter?.stage}
             lang={lang}
           />
-          <AgentControlPanel
-            project={draftProject}
-            activeChapter={activeChapter}
-            lang={lang}
-            onSettingsChange={(generationSettings) =>
-              updateProject((current) => ({
-                ...current,
-                genre: generationSettings.genre,
-                generationSettings,
-              }))
-            }
-            onBibleChange={(storyBible) =>
-              updateProject((current) => ({
-                ...current,
-                storyBible,
-              }))
-            }
-            onWriterMemoryChange={(writerMemory) =>
-              updateProject((current) => ({
-                ...current,
-                writerMemory,
-              }))
-            }
-            onProjectChange={(nextProject) => updateProject(() => nextProject)}
-            onCreateSnapshot={handleCreateSnapshot}
-            onRestoreSnapshot={handleRestoreSnapshot}
-            onRunWorkflowAction={handleRunWorkflowAction}
-            onExportBook={() => void handleExportWorkflowBook()}
-            onPublishBook={() => setPublishOpen(true)}
-            runningActionId={runningActionId}
-            skillMessage={skillMessage}
-          />
+          <section className="rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
+            <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              {lang === "zh" ? "AI 写作助手" : "AI Writing Assistant"}
+            </div>
+            <h2 className="mt-1 font-sans text-lg font-black text-[#2F2B28] dark:text-gray-100">
+              {lang === "zh" ? "Writing Actions" : "Writing Actions"}
+            </h2>
+            <div className="mt-4 grid gap-2">
+              <button
+                type="button"
+                onClick={() => void handleRunWorkflowAction("draft-chapter")}
+                disabled={Boolean(runningActionId)}
+                className="gb-button-primary w-full justify-center"
+              >
+                <Sparkle size={17} weight="fill" />
+                {runningActionId === "draft-chapter"
+                  ? lang === "zh"
+                    ? "正在续写"
+                    : "Writing"
+                  : lang === "zh"
+                  ? "继续写作"
+                  : "Continue Writing"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsAiPanelOpen((value) => !value)}
+                className="gb-button-secondary w-full justify-center"
+              >
+                {isAiPanelOpen
+                  ? lang === "zh"
+                    ? "收起完整面板"
+                    : "Hide full panel"
+                  : lang === "zh"
+                  ? "打开完整面板"
+                  : "Open full panel"}
+              </button>
+            </div>
+            {skillMessage && (
+              <p className="mt-3 font-sans text-xs font-bold leading-5 text-[#7D746D] dark:text-gray-400">
+                {skillMessage}
+              </p>
+            )}
+          </section>
+          {isAiPanelOpen && (
+            <AgentControlPanel
+              project={draftProject}
+              activeChapter={activeChapter}
+              lang={lang}
+              onSettingsChange={(generationSettings) =>
+                updateProject((current) => ({
+                  ...current,
+                  genre: generationSettings.genre,
+                  generationSettings,
+                }))
+              }
+              onBibleChange={(storyBible) =>
+                updateProject((current) => ({
+                  ...current,
+                  storyBible,
+                }))
+              }
+              onWriterMemoryChange={(writerMemory) =>
+                updateProject((current) => ({
+                  ...current,
+                  writerMemory,
+                }))
+              }
+              onProjectChange={(nextProject) => updateProject(() => nextProject)}
+              onCreateSnapshot={handleCreateSnapshot}
+              onRestoreSnapshot={handleRestoreSnapshot}
+              onRunWorkflowAction={handleRunWorkflowAction}
+              onExportBook={() => void handleExportWorkflowBook()}
+              onPublishBook={() => setPublishOpen(true)}
+              runningActionId={runningActionId}
+              skillMessage={skillMessage}
+            />
+          )}
         </div>
         )}
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
@@ -20,16 +21,12 @@ import { LAYERS } from "@/constants";
 import type { Story, StoryCoverIcon } from "@/types";
 
 type LayerSelection = "auto" | number;
-type EntryTab = "question" | "workspace";
 type SourcePreview = {
   content: string;
   sourceSite: string;
   sourceTitle: string;
   sourceUrl: string;
 };
-
-const RECENT_STORIES_PAGE_SIZE = 5;
-const SHELVES_PAGE_SIZE = 4;
 
 const INSPIRATION_ZH = [
   "为什么天是蓝的？",
@@ -88,11 +85,8 @@ export default function ExplorePage() {
   const [isAssessing, setIsAssessing] = useState(false);
   const [selectedLayer, setSelectedLayer] = useState<LayerSelection>("auto");
   const [selectedSectionId, setSelectedSectionId] = useState("new-story");
-  const [activeEntryTab, setActiveEntryTab] = useState<EntryTab>("question");
   const [showMobileAdvanced, setShowMobileAdvanced] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
-  const [recentStoriesPage, setRecentStoriesPage] = useState(1);
-  const [shelvesPage, setShelvesPage] = useState(1);
   const [editingStory, setEditingStory] = useState<Story | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editColorA, setEditColorA] = useState("#FBB929");
@@ -104,43 +98,11 @@ export default function ExplorePage() {
   );
 
   const lang = preferences.uiLanguage;
-  const entryTabNote =
-    activeEntryTab === "question"
-      ? lang === "zh"
-        ? "从一个问题、话题或链接开始，自动评估深度并生成可阅读的故事。"
-        : "Start from a question, topic, or link, then turn it into a readable story with the right depth."
-      : lang === "zh"
-      ? "进入长篇图书创作空间，编辑章节结构、Story Bible 和 AI 写作控制。"
-      : "Enter the long-form book workspace for chapters, Story Bible, and AI writing controls.";
   const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
   const isUrlInput = /^https?:\/\//i.test(topic.trim());
-  const recentStoriesTotalPages = Math.max(
-    1,
-    Math.ceil(stories.length / RECENT_STORIES_PAGE_SIZE)
-  );
-  const recentStories = useMemo(
-    () =>
-      stories.slice(
-        (recentStoriesPage - 1) * RECENT_STORIES_PAGE_SIZE,
-        recentStoriesPage * RECENT_STORIES_PAGE_SIZE
-      ),
-    [recentStoriesPage, stories]
-  );
   const userShelves = useMemo(
     () => shelves.filter((shelf) => shelf.generatedBy === "user"),
     [shelves]
-  );
-  const shelvesTotalPages = Math.max(
-    1,
-    Math.ceil(userShelves.length / SHELVES_PAGE_SIZE)
-  );
-  const paginatedShelves = useMemo(
-    () =>
-      userShelves.slice(
-        (shelvesPage - 1) * SHELVES_PAGE_SIZE,
-        shelvesPage * SHELVES_PAGE_SIZE
-      ),
-    [shelvesPage, userShelves]
   );
   const selectedStory = useMemo(
     () => stories.find((story) => story.id === selectedSectionId) ?? null,
@@ -182,14 +144,6 @@ export default function ExplorePage() {
       setGenerating(false, "");
     };
   }, [loadShelves, loadStories, preferences.preferredDepth, setGenerating]);
-
-  useEffect(() => {
-    setRecentStoriesPage((page) => Math.min(page, recentStoriesTotalPages));
-  }, [recentStoriesTotalPages]);
-
-  useEffect(() => {
-    setShelvesPage((page) => Math.min(page, shelvesTotalPages));
-  }, [shelvesTotalPages]);
 
   // Handle topic from URL
   useEffect(() => {
@@ -482,91 +436,86 @@ export default function ExplorePage() {
       </div>
 
       <div className="grid gap-7 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
-          <div className="hidden text-xs font-sans font-bold uppercase tracking-wider text-[#7D746D] lg:mb-3 lg:block">
-            {lang === "zh" ? "书架" : "Shelves"}
-          </div>
-          <div className="mb-5 grid gap-3">
-            {paginatedShelves.length > 0 ? (
-              paginatedShelves.map((shelf) => (
+        <aside className="hidden space-y-4 lg:sticky lg:top-24 lg:block lg:self-start">
+          <section className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_10px_26px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
+            <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              {lang === "zh" ? "提示模板" : "Prompt Templates"}
+            </div>
+            <div className="mt-3 grid gap-2">
+              {[
+                lang === "zh" ? "解释一个复杂概念" : "Explain a complex idea",
+                lang === "zh" ? "把新闻变成故事" : "Turn news into a story",
+                lang === "zh" ? "追问一个冷知识" : "Follow a curiosity",
+              ].map((template) => (
                 <button
-                  key={shelf.id}
+                  key={template}
                   type="button"
-                  onClick={() => router.push(`/library?shelf=${shelf.id}`)}
-                  className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-3 text-left transition-all hover:-translate-y-0.5 hover:border-[#FBB929]/70 hover:shadow-[0_12px_26px_rgba(47,43,40,0.08)] dark:border-gray-700 dark:bg-gray-800"
+                  onClick={() => {
+                    setTopic(template);
+                    setSelectedSectionId("new-story");
+                  }}
+                  className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 text-left font-sans text-sm font-bold text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                 >
-                  <span className="block truncate font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
-                    {shelf.title}
-                  </span>
-                  <span className="mt-1 block text-xs font-sans font-medium text-[#7D746D] dark:text-gray-400">
-                    <AnimatedValue value={shelf.storyIds.length} />{" "}
-                    {lang === "zh" ? "本故事" : "stories"}
-                  </span>
+                  {template}
                 </button>
-              ))
-            ) : (
-              <button
-                type="button"
-                onClick={() => router.push("/library")}
-                className="rounded-[1.35rem] border border-dashed border-[#E8DED8] bg-white p-3 text-left font-sans text-sm font-semibold text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
-              >
-                {lang === "zh"
-                  ? "还没有自定义书架，去创建一个"
-                  : "No custom shelves yet. Create one"}
-              </button>
-            )}
-            {userShelves.length > SHELVES_PAGE_SIZE && (
-              <PaginationControls
-                lang={lang}
-                page={shelvesPage}
-                totalPages={shelvesTotalPages}
-                onPrevious={() =>
-                  setShelvesPage((page) => Math.max(1, page - 1))
-                }
-                onNext={() =>
-                  setShelvesPage((page) =>
-                    Math.min(shelvesTotalPages, page + 1)
-                  )
-                }
-              />
-            )}
-          </div>
+              ))}
+            </div>
+          </section>
 
-          <div className="hidden text-xs font-sans font-bold uppercase tracking-wider text-[#7D746D] lg:mb-3 lg:block">
-            {lang === "zh" ? "最近生成" : "Recent Stories"}
-          </div>
-          <div className="grid gap-3">
-            {recentStories.map((story) => (
-              <StoryBookCard
-                key={story.id}
-                story={story}
-                variant="row"
-                selected={selectedSectionId === story.id}
-                onClick={() => setSelectedSectionId(story.id)}
-                meta={`${new Date(story.createdAt).toLocaleDateString(
-                  lang === "zh" ? "zh-CN" : "en-US",
-                  { month: "short", day: "numeric" }
-                )} · ${
-                  story.readProgress ? Math.round(story.readProgress * 100) : 0
-                }%`}
-              />
-            ))}
-            {stories.length > RECENT_STORIES_PAGE_SIZE && (
-              <PaginationControls
-                lang={lang}
-                page={recentStoriesPage}
-                totalPages={recentStoriesTotalPages}
-                onPrevious={() =>
-                  setRecentStoriesPage((page) => Math.max(1, page - 1))
-                }
-                onNext={() =>
-                  setRecentStoriesPage((page) =>
-                    Math.min(recentStoriesTotalPages, page + 1)
-                  )
-                }
-              />
-            )}
-          </div>
+          <section className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_10px_26px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
+            <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              {lang === "zh" ? "灵感" : "Inspiration"}
+            </div>
+            <div className="mt-3 grid gap-2">
+              {inspirations.slice(0, 4).map((inspiration) => (
+                <button
+                  key={inspiration}
+                  type="button"
+                  onClick={() => {
+                    setTopic(inspiration);
+                    setSuggestedLayer(null);
+                    setSelectedSectionId("new-story");
+                  }}
+                  className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 text-left font-sans text-sm font-bold text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                >
+                  {inspiration}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_10px_26px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
+            <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              {lang === "zh" ? "最近探索" : "Recent Prompts"}
+            </div>
+            <div className="mt-3 grid gap-2">
+              {stories.slice(0, 3).length > 0 ? (
+                stories.slice(0, 3).map((story) => (
+                  <button
+                    key={story.id}
+                    type="button"
+                    onClick={() => {
+                      setTopic(story.topic);
+                      setSelectedSectionId("new-story");
+                    }}
+                    className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 text-left font-sans text-sm font-bold text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                  >
+                    <span className="line-clamp-2">{story.topic}</span>
+                  </button>
+                ))
+              ) : (
+                <div className="rounded-2xl border border-dashed border-[#E8DED8] px-3 py-3 font-sans text-sm font-bold text-[#7D746D] dark:border-gray-700 dark:text-gray-400">
+                  {lang === "zh" ? "生成后会显示最近主题。" : "Recent topics appear after generation."}
+                </div>
+              )}
+            </div>
+            <Link
+              href="/library"
+              className="mt-3 inline-flex w-full justify-center rounded-2xl border border-[#E8DED8] px-3 py-2 font-sans text-sm font-black text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
+            >
+              {lang === "zh" ? "管理图书去书架" : "Manage books in Library"}
+            </Link>
+          </section>
         </aside>
 
         <main className="min-w-0">
@@ -865,18 +814,53 @@ export default function ExplorePage() {
         </div>
       )}
 
-      <div className="mb-6 hidden sm:block">
-        <textarea
-          value={additionalInstructions}
-          onChange={(event) => setAdditionalInstructions(event.target.value)}
-          placeholder={
-            lang === "zh"
-              ? "补充生成要求，比如强调某个角度、语气或输出重点。"
-              : "Optional guidance for tone, angle, or what to emphasize."
-          }
-          className="h-28 w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-sans text-gray-800 focus:border-goose-400 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-        />
-      </div>
+      <details className="mb-6 hidden rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 font-sans shadow-[0_10px_24px_rgba(47,43,40,0.04)] dark:border-gray-700 dark:bg-gray-900 sm:block">
+        <summary className="cursor-pointer list-none text-sm font-black text-[#2F2B28] dark:text-gray-100">
+          {lang === "zh" ? "高级生成设置" : "Advanced generation settings"}
+        </summary>
+        <div className="mt-4 grid gap-4 xl:grid-cols-2">
+          <label className="block">
+            <span className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D]">
+              {lang === "zh" ? "生成层级" : "Layer"}
+            </span>
+            <select
+              value={selectedLayer}
+              onChange={(event) =>
+                setSelectedLayer(
+                  event.target.value === "auto"
+                    ? "auto"
+                    : Number(event.target.value)
+                )
+              }
+              className="gb-select mt-2 w-full"
+            >
+              <option value="auto">
+                {lang === "zh" ? "Auto 自动" : "Auto"}
+              </option>
+              {LAYERS.map((layer) => (
+                <option key={layer.level} value={layer.level}>
+                  {layer.code}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D]">
+              {lang === "zh" ? "补充要求" : "Guidance"}
+            </span>
+            <textarea
+              value={additionalInstructions}
+              onChange={(event) => setAdditionalInstructions(event.target.value)}
+              placeholder={
+                lang === "zh"
+                  ? "语气、角度、重点，可以留空。"
+                  : "Tone, angle, or emphasis. Optional."
+              }
+              className="mt-2 h-24 w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+            />
+          </label>
+        </div>
+      </details>
 
       {/* Layer suggestion */}
       {suggestedLayer && !isGenerating && selectedLayer === "auto" && (
@@ -904,97 +888,13 @@ export default function ExplorePage() {
       {/* Action buttons */}
       <div className="mb-6 hidden space-y-2 sm:block">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-stretch">
-        <div className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 font-sans text-sm shadow-[0_10px_24px_rgba(47,43,40,0.04)] dark:border-gray-700 dark:bg-gray-800">
-          <span className="text-gray-500 dark:text-gray-400">
-            {lang === "zh" ? "层级" : "Layer"}
-          </span>
-          <select
-            value={selectedLayer}
-            onChange={(event) =>
-              setSelectedLayer(
-                event.target.value === "auto" ? "auto" : Number(event.target.value)
-              )
-            }
-            className="gb-select min-w-24 rounded-xl border-transparent bg-transparent py-1.5 pl-3 pr-9 font-semibold text-gray-800 dark:text-gray-100"
-          >
-            <option value="auto">
-              {lang === "zh" ? "Auto 自动" : "Auto"}
-            </option>
-            {LAYERS.map((layer) => (
-              <option key={layer.level} value={layer.level}>
-                {layer.code}
-              </option>
-            ))}
-          </select>
           <button
             type="button"
-            onClick={() =>
-              selectedLayer !== "auto" &&
-              usePreferencesStore.getState().setPreferredDepth(selectedLayer)
-            }
-            disabled={selectedLayer === "auto"}
-            className="text-xs text-goose-700 disabled:opacity-40 dark:text-goose-300"
+            onClick={() => void handleSubmit()}
+            disabled={!topic.trim() || !llmConfig || isGenerating || isAssessing || isOffline}
+            className="flex-1 rounded-2xl bg-[#FBB929] px-6 py-3 font-sans font-black text-[#2F2B28] shadow-[0_12px_24px_rgba(232,155,0,0.18)] transition-colors hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {lang === "zh" ? "设为默认" : "Default"}
-          </button>
-        </div>
-        <div
-          role="tablist"
-          aria-label={lang === "zh" ? "探索入口" : "Explore entry points"}
-          className="grid min-h-12 grid-cols-2 rounded-2xl border border-[#E8DED8] bg-white p-1 font-sans text-sm shadow-[0_10px_24px_rgba(47,43,40,0.04)] dark:border-gray-700 dark:bg-gray-800 sm:min-w-[18rem]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeEntryTab === "question"}
-            onClick={() => {
-              setActiveEntryTab("question");
-              setSelectedSectionId("new-story");
-            }}
-            className={`rounded-xl px-3 py-2 font-black transition-all active:translate-y-px ${
-              activeEntryTab === "question"
-                ? "bg-[#FBB929] text-[#2F2B28] shadow-[0_8px_18px_rgba(232,155,0,0.18)]"
-                : "text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-900"
-            }`}
-          >
-            {lang === "zh" ? "问题探索" : "Question"}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeEntryTab === "workspace"}
-            onClick={() => setActiveEntryTab("workspace")}
-            className={`rounded-xl px-3 py-2 font-black transition-all active:translate-y-px ${
-              activeEntryTab === "workspace"
-                ? "bg-[#FBB929] text-[#2F2B28] shadow-[0_8px_18px_rgba(232,155,0,0.18)]"
-                : "text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-900"
-            }`}
-          >
-            Workspace
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={() =>
-            activeEntryTab === "workspace"
-              ? router.push(
-                  topic.trim()
-                    ? `/workspace?new=1&idea=${encodeURIComponent(topic.trim())}`
-                    : "/workspace?new=1"
-                )
-              : void handleSubmit()
-          }
-          disabled={
-            activeEntryTab === "question" &&
-            (!topic.trim() || !llmConfig || isGenerating || isAssessing || isOffline)
-          }
-          className="flex-1 rounded-2xl bg-[#FBB929] px-6 py-3 font-sans font-black text-[#2F2B28] shadow-[0_12px_24px_rgba(232,155,0,0.24)] transition-all hover:-translate-y-0.5 hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {activeEntryTab === "workspace"
-            ? lang === "zh"
-              ? "进入 Goose Workspace"
-              : "Open Goose Workspace"
-            : isGenerating
+            {isGenerating
             ? t("explore.generating")
             : isAssessing || isImporting
             ? lang === "zh"
@@ -1011,10 +911,25 @@ export default function ExplorePage() {
             : lang === "zh"
             ? `生成 ${LAYERS[selectedLayer - 1].code} 故事`
             : `Generate ${LAYERS[selectedLayer - 1].code} Story`}
-        </button>
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              router.push(
+                topic.trim()
+                  ? `/workspace?new=1&idea=${encodeURIComponent(topic.trim())}`
+                  : "/workspace?new=1"
+              )
+            }
+            className="rounded-2xl border border-[#E8DED8] bg-white px-6 py-3 font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+          >
+            {lang === "zh" ? "Create Long-form Book" : "Create Long-form Book"}
+          </button>
         </div>
         <p className="px-1 font-sans text-xs font-bold leading-5 text-[#7D746D] dark:text-gray-400">
-          {entryTabNote}
+          {lang === "zh"
+            ? "Explore 只负责快速生成。图书管理、书架和封面信息在 Library 中处理。"
+            : "Explore is for quick generation. Library owns book management, shelves, and cover details."}
         </p>
       </div>
 

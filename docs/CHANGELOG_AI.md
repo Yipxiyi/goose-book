@@ -25,6 +25,42 @@
 
 ---
 
+### 2026-05-26 - v0.23.0 Desktop Web UI/UX Optimization
+
+#### Summary
+
+落地 Goose Book 0.23 桌面 Web UI/UX 优化：重构桌面导航信息架构，Home 改为三栏工作台，Explore 聚焦快速生成，Reader 默认阅读优先，Workspace 改为 editor-first，Library 承接图书管理与视图切换。
+
+#### Changed Files
+
+- `docs/specs/goose-book-web-ui-spec-0.23.md` — 归档 v0.23 桌面 Web UI/UX spec。
+- `package.json` / `package-lock.json` / `public/sw.js` — 版本与 PWA cache namespace 升级到 `0.23.0`。
+- `src/components/layout/Navigation.tsx` / `ClientLayout.tsx` — 桌面导航新增 Explore / Library / Workspace / GooseHub 信息架构，Settings 收进 Profile 菜单，工具型页面隐藏全局 footer。
+- `src/app/page.tsx` — 桌面 Home 改为三栏 Dashboard，首屏前置 Continue Reading、主行动、Daily Drift 与 GooseHub 活动。
+- `src/app/explore/page.tsx` — Explore 桌面端移除默认书架/图书管理视图，改为提示模板、灵感、最近主题与可展开高级生成设置。
+- `src/app/library/page.tsx` — Library 增加桌面视图导航与右侧图书 metadata preview，承接收藏、最近阅读、草稿等管理入口。
+- `src/app/reader/page.tsx` — Reader 桌面端改为阅读优先 toolbar，发布、导出、收藏、Workspace 等低频操作进入 More，正文 surface 降低卡片感。
+- `src/components/workspace/WorkspaceShell.tsx` / `AgentControlPanel.tsx` — Workspace 顶部操作降噪，保存状态改为状态展示，AI 面板默认收起并保留核心写作动作。
+
+#### Key Decisions
+
+- v0.23 不做全量重写，也不新增依赖；按最短可发布路径落地桌面信息架构和关键页面体验。
+- Performance / virtualization 先通过分页、收起面板和 lazy visibility 降低默认渲染压力，暂不引入虚拟列表库。
+- Explore 不再承担图书管理；书架、收藏、最近阅读和 metadata preview 统一归到 Library。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- Playwright desktop QA at 1440px: Home / Explore / Library / Reader route / Workspace route had no horizontal overflow; Explore advanced panel and Library desktop views rendered correctly.
+- 待执行：PR checks / production deploy / `v0.23.0` GitHub Release。
+
+#### Remaining Work
+
+- PR 合并、Cloudflare production deploy、`v0.23.0` tag 与 GitHub Release 待执行。
+
 ### 2026-05-26 - v0.22.0 Mobile UI/UX Optimization
 
 #### Summary
