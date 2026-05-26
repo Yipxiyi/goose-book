@@ -6,15 +6,19 @@ import { v4 as uuid } from "uuid";
 import {
   ArrowSquareOut,
   DownloadSimple,
+  DotsThree,
   FloppyDisk,
+  List,
   PencilSimpleLine,
   ShareNetwork,
+  Sparkle,
 } from "@phosphor-icons/react";
 import { AgentControlPanel } from "./AgentControlPanel";
 import { ChapterListPanel } from "./ChapterListPanel";
 import { WritingCanvas } from "./WritingCanvas";
 import { GitHubPublishWizard } from "@/components/publishing/GitHubPublishWizard";
 import { LineagePanel } from "@/components/remix/LineagePanel";
+import { BottomSheet } from "@/components/shared/BottomSheet";
 import {
   STORY_COVER_ICON_COMPONENTS,
 } from "@/components/story/StoryCover";
@@ -64,6 +68,10 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
   const [draftProject, setDraftProject] = useState(initialProject);
   const [publishOpen, setPublishOpen] = useState(false);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [mobileSheet, setMobileSheet] = useState<
+    "ai" | "chapters" | "more" | "workflow" | null
+  >(null);
+  const [focusMode, setFocusMode] = useState(false);
   const [detailsTitle, setDetailsTitle] = useState(initialProject.title);
   const [detailsSubtitle, setDetailsSubtitle] = useState(
     initialProject.subtitle ?? ""
@@ -377,7 +385,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
 
   return (
     <main className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8">
-      <header className="mb-6 rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_48px_rgba(47,43,40,0.08)] dark:border-gray-800 dark:bg-gray-900">
+      {!focusMode && (
+      <header className="mb-6 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_12px_28px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_48px_rgba(47,43,40,0.08)]">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
@@ -391,15 +400,32 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
                   title: event.target.value,
                 }))
               }
-              className="mt-2 w-full bg-transparent font-sans text-4xl font-black leading-tight text-[#2F2B28] outline-none dark:text-gray-100"
+              className="mt-2 w-full bg-transparent font-sans text-2xl font-black leading-tight text-[#2F2B28] outline-none dark:text-gray-100 sm:text-4xl"
             />
-            <p className="mt-2 max-w-3xl font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300">
+            <p className="mt-2 hidden max-w-3xl font-sans text-sm leading-6 text-[#7D746D] dark:text-gray-300 sm:block">
               {lang === "zh"
                 ? "这是图书级写作空间。先搭建结构、Story Bible 和作者声音，再逐章推进正文。"
                 : "This is the book-level writing space. Shape the structure, Story Bible, and author voice before drafting chapter by chapter."}
             </p>
+            <div className="mt-2 flex flex-wrap gap-2 font-sans text-xs font-black text-[#7D746D] dark:text-gray-400 sm:hidden">
+              <span>{activeChapter?.title ?? (lang === "zh" ? "无章节" : "No chapter")}</span>
+              <span>·</span>
+              <span>
+                {saveStatus === "saving"
+                  ? lang === "zh"
+                    ? "保存中"
+                    : "Saving"
+                  : saveStatus === "error"
+                  ? lang === "zh"
+                    ? "保存失败"
+                    : "Save failed"
+                  : lang === "zh"
+                  ? "已保存"
+                  : "Saved"}
+              </span>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="hidden flex-wrap gap-2 sm:flex">
             <button
               type="button"
               onClick={handleOpenDetails}
@@ -464,6 +490,7 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           </a>
         )}
       </header>
+      )}
 
       {draftProject.remixAttribution && (
         <div className="mb-6">
@@ -471,22 +498,30 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[20rem_minmax(0,1fr)_24rem]">
-        <ChapterListPanel
-          chapters={draftProject.chapters}
-          activeChapterId={activeChapter?.id}
-          lang={lang}
-          onSelect={(chapterId) =>
-            updateProject((current) => ({
-              ...current,
-              activeChapterId: chapterId,
-            }))
-          }
-          onAddChapter={handleAddChapter}
-          onDuplicateChapter={handleDuplicateChapter}
-          onMoveChapter={handleMoveChapter}
-          onDeleteChapter={handleDeleteChapter}
-        />
+      <div
+        className={`grid gap-6 ${
+          focusMode ? "xl:grid-cols-[minmax(0,1fr)]" : "xl:grid-cols-[20rem_minmax(0,1fr)_24rem]"
+        }`}
+      >
+        {!focusMode && (
+          <div className="hidden xl:block">
+            <ChapterListPanel
+              chapters={draftProject.chapters}
+              activeChapterId={activeChapter?.id}
+              lang={lang}
+              onSelect={(chapterId) =>
+                updateProject((current) => ({
+                  ...current,
+                  activeChapterId: chapterId,
+                }))
+              }
+              onAddChapter={handleAddChapter}
+              onDuplicateChapter={handleDuplicateChapter}
+              onMoveChapter={handleMoveChapter}
+              onDeleteChapter={handleDeleteChapter}
+            />
+          </div>
+        )}
         <WritingCanvas
           chapter={activeChapter}
           lang={lang}
@@ -494,7 +529,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           onChange={handleChapterChange}
           onGenerate={() => void handleRunWorkflowAction("draft-chapter")}
         />
-        <div className="space-y-4 xl:sticky xl:top-24 xl:self-start">
+        {!focusMode && (
+        <div className="hidden space-y-4 xl:sticky xl:top-24 xl:block xl:self-start">
           <WorkspacePipelineOverview
             activeStage={activeChapter?.stage}
             lang={lang}
@@ -532,7 +568,183 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
             skillMessage={skillMessage}
           />
         </div>
+        )}
       </div>
+      <div className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 grid grid-cols-4 gap-1 rounded-[1.45rem] border border-[#E8DED8] bg-white/94 p-1.5 shadow-[0_16px_34px_rgba(47,43,40,0.16)] backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/94 xl:hidden">
+        {[
+          {
+            key: "chapters" as const,
+            label: lang === "zh" ? "章节" : "Chapters",
+            icon: List,
+          },
+          {
+            key: "ai" as const,
+            label: "AI",
+            icon: Sparkle,
+          },
+          {
+            key: "workflow" as const,
+            label: lang === "zh" ? "流程" : "Flow",
+            icon: PencilSimpleLine,
+          },
+          {
+            key: "more" as const,
+            label: lang === "zh" ? "更多" : "More",
+            icon: DotsThree,
+          },
+        ].map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <button
+              type="button"
+              key={item.key}
+              onClick={() => setMobileSheet(item.key)}
+              className="gb-focus-ring flex min-h-[3.25rem] flex-col items-center justify-center gap-1 rounded-2xl font-sans text-[0.68rem] font-black text-[#7D746D] transition-colors hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-100"
+            >
+              <Icon size={19} weight="bold" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <BottomSheet
+        open={mobileSheet === "chapters"}
+        title={lang === "zh" ? "章节" : "Chapters"}
+        onClose={() => setMobileSheet(null)}
+      >
+        <ChapterListPanel
+          chapters={draftProject.chapters}
+          activeChapterId={activeChapter?.id}
+          lang={lang}
+          onSelect={(chapterId) => {
+            updateProject((current) => ({
+              ...current,
+              activeChapterId: chapterId,
+            }));
+            setMobileSheet(null);
+          }}
+          onAddChapter={handleAddChapter}
+          onDuplicateChapter={handleDuplicateChapter}
+          onMoveChapter={handleMoveChapter}
+          onDeleteChapter={handleDeleteChapter}
+        />
+      </BottomSheet>
+      <BottomSheet
+        open={mobileSheet === "workflow"}
+        title={lang === "zh" ? "当前写作阶段" : "Current Writing Stage"}
+        onClose={() => setMobileSheet(null)}
+      >
+        <WorkspacePipelineOverview
+          activeStage={activeChapter?.stage}
+          lang={lang}
+        />
+      </BottomSheet>
+      <BottomSheet
+        open={mobileSheet === "ai"}
+        title={lang === "zh" ? "AI 写作助手" : "AI Writing Assistant"}
+        description={lang === "zh" ? "移动端默认只暴露核心写作动作。" : "Mobile keeps the core writing actions close."}
+        onClose={() => setMobileSheet(null)}
+      >
+        <AgentControlPanel
+          project={draftProject}
+          activeChapter={activeChapter}
+          lang={lang}
+          onSettingsChange={(generationSettings) =>
+            updateProject((current) => ({
+              ...current,
+              genre: generationSettings.genre,
+              generationSettings,
+            }))
+          }
+          onBibleChange={(storyBible) =>
+            updateProject((current) => ({
+              ...current,
+              storyBible,
+            }))
+          }
+          onWriterMemoryChange={(writerMemory) =>
+            updateProject((current) => ({
+              ...current,
+              writerMemory,
+            }))
+          }
+          onProjectChange={(nextProject) => updateProject(() => nextProject)}
+          onCreateSnapshot={handleCreateSnapshot}
+          onRestoreSnapshot={handleRestoreSnapshot}
+          onRunWorkflowAction={handleRunWorkflowAction}
+          onExportBook={() => void handleExportWorkflowBook()}
+          onPublishBook={() => setPublishOpen(true)}
+          runningActionId={runningActionId}
+          skillMessage={skillMessage}
+        />
+      </BottomSheet>
+      <BottomSheet
+        open={mobileSheet === "more"}
+        title={lang === "zh" ? "更多" : "More"}
+        onClose={() => setMobileSheet(null)}
+      >
+        <div className="grid gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              persistProject(draftProjectRef.current);
+              setMobileSheet(null);
+            }}
+            className="gb-button-primary w-full"
+          >
+            <FloppyDisk size={17} weight="bold" />
+            {lang === "zh" ? "保存" : "Save"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFocusMode((value) => !value)}
+            className="gb-button-secondary w-full"
+          >
+            {focusMode
+              ? lang === "zh"
+                ? "退出专注写作"
+                : "Exit Focus"
+              : lang === "zh"
+              ? "专注写作"
+              : "Focus Writing"}
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenDetails}
+            className="gb-button-secondary w-full"
+          >
+            <PencilSimpleLine size={17} weight="bold" />
+            {lang === "zh" ? "图书信息" : "Book Details"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExportBook()}
+            className="gb-button-secondary w-full"
+          >
+            <DownloadSimple size={17} weight="bold" />
+            {lang === "zh" ? "导出图书" : "Export Book"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPublishOpen(true)}
+            className="gb-button-secondary w-full"
+          >
+            <ShareNetwork size={17} weight="bold" />
+            {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
+          </button>
+          {draftProject.sourceStoryId && (
+            <Link
+              href={`/reader?id=${draftProject.sourceStoryId}`}
+              className="gb-button-secondary w-full"
+              onClick={() => setMobileSheet(null)}
+            >
+              <ArrowSquareOut size={17} weight="bold" />
+              {lang === "zh" ? "打开阅读器" : "Open Reader"}
+            </Link>
+          )}
+        </div>
+      </BottomSheet>
       {isDetailsOpen && (
         <div className="fixed inset-0 z-50 flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-[#2F2B28]/45 px-3 py-3 backdrop-blur-sm sm:px-4 sm:py-6">
           <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-[min(42rem,calc(100vw-1.5rem))] overflow-y-auto rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900 sm:max-h-[calc(100dvh-3rem)] sm:p-6">

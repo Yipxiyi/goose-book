@@ -25,6 +25,42 @@
 
 ---
 
+### 2026-05-26 - v0.22.0 Mobile UI/UX Optimization
+
+#### Summary
+
+开始落地 Goose Book 0.22 移动端 UI/UX 优化：移动端导航、Reader、Explore、Home 与 Workspace 按 mobile-first 方向收敛，减少桌面缩放式布局和低频操作常驻暴露。
+
+#### Changed Files
+
+- `docs/specs/goose-book-mobile-ui-spec-0.22.md` — 归档 v0.22 移动端 UI/UX spec。
+- `package.json` / `package-lock.json` / `public/sw.js` — 版本与 PWA cache namespace 升级到 `0.22.0`。
+- `src/components/layout/Navigation.tsx` / `ClientLayout.tsx` — 新增移动端简化 Header、Bottom Tab，并在 Reader / Workspace 隐藏全局移动导航。
+- `src/components/shared/BottomSheet.tsx` — 新增移动端 bottom sheet 基础组件。
+- `src/app/reader/page.tsx` — Reader 移动端改为页面级 Top Bar、底部阅读工具栏与 More / Contents / Settings / Bookmarks sheets。
+- `src/components/workspace/WorkspaceShell.tsx` — Workspace 移动端改为 editor-first，章节 / AI / Workflow / More 进入底部 Dock，并支持 Focus Writing。
+- `src/app/explore/page.tsx` / `src/app/page.tsx` — Explore 移动端输入和 Generate 前置，Advanced 折叠；Home 移动端首屏收敛并前置 Continue Reading。
+
+#### Key Decisions
+
+- v0.22 只处理移动端体验，不提前吞并 v0.23 的桌面信息架构重构。
+- 低频操作采用 bottom sheet / more menu / progressive disclosure，保留现有业务能力但降低默认视觉权重。
+- 不新增第三方依赖；移动端长列表先采用分页、折叠与懒加载策略，虚拟化如需引库另行确认。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- `git diff --check`
+- Playwright mobile QA at 390px: Home / Explore / Workspace / Reader had no horizontal overflow; Explore Advanced, Workspace More Dock, and Reader More Sheet opened correctly.
+- 待执行：PR checks / production deploy / `v0.22.0` GitHub Release。
+
+#### Remaining Work
+
+- GitHub CLI 当前 token 失效；PR / tag / GitHub Release 前需要重新认证。
+
 ### 2026-05-26 - v0.21.0 Custom Covers, Comments, and Ratings
 
 #### Summary

@@ -4,7 +4,11 @@ import { memo, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Navigation } from "./Navigation";
+import {
+  MobileBottomBar,
+  MobileNavigationHeader,
+  Navigation,
+} from "./Navigation";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { startCloudSyncScheduler } from "@/lib/services/cloudSyncScheduler";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
@@ -143,14 +147,16 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col">
       <Navigation />
+      <MobileNavigationHeader />
       <main className="flex-1">
         <ErrorBoundary>
-          <div key={pathname} className="page-transition">
+          <div key={pathname} className="page-transition pb-24 md:pb-0">
             {children}
           </div>
         </ErrorBoundary>
       </main>
       <GlobalFooter />
+      <MobileBottomBar />
     </div>
   );
 }
@@ -162,7 +168,7 @@ const GlobalFooter = memo(function GlobalFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="border-t border-[#E8DED8] px-4 py-8 font-sans text-sm text-[#7D746D] dark:border-gray-800 dark:text-gray-400 sm:px-6 lg:px-8">
+    <footer className="hidden border-t border-[#E8DED8] px-4 py-8 font-sans text-sm text-[#7D746D] dark:border-gray-800 dark:text-gray-400 sm:px-6 md:block lg:px-8">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
           <Image

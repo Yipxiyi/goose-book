@@ -10,6 +10,8 @@ Use this index to find the active spec set:
   `docs/specs/goose-book-spec-v*.md`
 - v0.10+ publishing, workspace, sharing, registry, remix, and GooseHub specs:
   `docs/specs/goose-book-v*.md`
+- v0.22+ app-shell and UI/UX optimization specs:
+  `docs/specs/goose-book-*-ui-spec-*.md`
 
 Future OpenArc-native feature specs should also be added here unless a specific
 release workflow requires another path.

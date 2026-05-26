@@ -7,6 +7,7 @@ import {
   BookmarkSimple,
   CaretLeft,
   CaretRight,
+  DotsThree,
   Export,
   GearSix,
   Heart,
@@ -22,6 +23,7 @@ import { ReaderToc } from "@/components/reader/ReaderToc";
 import { ReaderToolbar } from "@/components/reader/ReaderToolbar";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
+import { BottomSheet } from "@/components/shared/BottomSheet";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
 import {
@@ -218,6 +220,9 @@ export default function ReaderPage() {
   const [showGitHubPublishWizard, setShowGitHubPublishWizard] = useState(false);
   const [showReaderSettings, setShowReaderSettings] = useState(false);
   const [readerDrawerOpen, setReaderDrawerOpen] = useState(false);
+  const [readerMobileSheet, setReaderMobileSheet] = useState<
+    "bookmarks" | "contents" | "more" | "settings" | null
+  >(null);
   const [isExporting, setIsExporting] = useState(false);
   const [shareState, setShareState] = useState<{
     loading: boolean;
@@ -1042,9 +1047,51 @@ export default function ReaderPage() {
   );
 
   return (
-    <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-[1500px] px-4 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <div className="sticky top-0 z-30 -mx-4 mb-4 border-y border-[#E8DED8]/80 bg-[#F6F1EE]/92 px-4 py-2 backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/90 md:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="gb-focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            aria-label={t("reader.back")}
+          >
+            <CaretLeft size={18} weight="bold" />
+          </button>
+          <div className="min-w-0 text-center">
+            <div className="truncate font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+              {currentReaderPage?.chapterTitle ?? currentStory.title}
+            </div>
+            <div className="mt-0.5 font-sans text-[0.68rem] font-bold text-[#7D746D] dark:text-gray-400">
+              <AnimatedValue
+                value={`${clampedReaderPageIndex + 1}/${readerPages.length}`}
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReaderMobileSheet("more")}
+            className="gb-focus-ring inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            aria-label={lang === "zh" ? "更多阅读操作" : "More reader actions"}
+          >
+            <DotsThree size={24} weight="bold" />
+          </button>
+        </div>
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-[#E8DED8] dark:bg-gray-800">
+          <div
+            className="h-full rounded-full bg-[#FBB929] transition-all"
+            style={{
+              width: `${
+                readerPages.length <= 1
+                  ? 100
+                  : ((clampedReaderPageIndex + 1) / readerPages.length) * 100
+              }%`,
+            }}
+          />
+        </div>
+      </div>
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-6 hidden flex-col gap-3 md:flex md:flex-row md:items-center md:justify-between">
         <button
           type="button"
           onClick={() => router.back()}
@@ -1183,7 +1230,7 @@ export default function ReaderPage() {
       </div>
 
       {/* Title */}
-      <h1 className="max-w-4xl text-4xl font-black leading-tight text-[#2F2B28] dark:text-gray-100">
+      <h1 className="max-w-4xl font-sans text-2xl font-black leading-tight text-[#2F2B28] dark:text-gray-100 sm:text-4xl">
         {currentStory.title}
       </h1>
       <div className="mb-6 mt-3 flex flex-wrap items-center gap-3 text-sm font-sans text-[#7D746D] dark:text-gray-400">
@@ -1512,7 +1559,7 @@ export default function ReaderPage() {
         </section>
       )}
 
-      <div className="mb-4 xl:hidden">
+      <div className="mb-4 hidden md:block xl:hidden">
         <button
           type="button"
           onClick={() => setReaderDrawerOpen(true)}
@@ -1577,7 +1624,7 @@ export default function ReaderPage() {
           {renderTocPanel()}
         </aside>
 
-        <article className="rounded-[2rem] border border-[#E8DED8] bg-white px-5 py-7 shadow-[0_22px_48px_rgba(47,43,40,0.07)] dark:border-gray-800 dark:bg-gray-900 sm:px-10">
+        <article className="bg-transparent px-1 py-4 shadow-none dark:bg-transparent sm:rounded-[2rem] sm:border sm:border-[#E8DED8] sm:bg-white sm:px-10 sm:py-7 sm:shadow-[0_22px_48px_rgba(47,43,40,0.07)] sm:dark:border-gray-800 sm:dark:bg-gray-900">
           {currentReaderPage?.chapterTitle && (
             <div className="mb-6 border-b border-[#E8DED8] pb-4 font-sans dark:border-gray-800">
               <div className="text-xs font-bold uppercase tracking-wider text-[#7D746D]">
@@ -1798,6 +1845,134 @@ export default function ReaderPage() {
           setShowGitHubPublishWizard(false);
         }}
       />
+      <div className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 grid grid-cols-5 gap-1 rounded-[1.45rem] border border-[#E8DED8] bg-white/94 p-1.5 shadow-[0_16px_34px_rgba(47,43,40,0.16)] backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/94 md:hidden">
+        {[
+          {
+            key: "contents" as const,
+            label: lang === "zh" ? "目录" : "Contents",
+            icon: List,
+          },
+          {
+            key: "settings" as const,
+            label: lang === "zh" ? "字体" : "Font",
+            icon: GearSix,
+          },
+          {
+            key: "bookmarks" as const,
+            label: lang === "zh" ? "书签" : "Mark",
+            icon: BookmarkSimple,
+          },
+          {
+            key: "contents" as const,
+            label: lang === "zh" ? "进度" : "Progress",
+            icon: CaretRight,
+          },
+          {
+            key: "more" as const,
+            label: lang === "zh" ? "更多" : "More",
+            icon: DotsThree,
+          },
+        ].map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <button
+              type="button"
+              key={`${item.key}-${item.label}`}
+              onClick={() => setReaderMobileSheet(item.key)}
+              className="gb-focus-ring flex min-h-[3.25rem] flex-col items-center justify-center gap-1 rounded-2xl font-sans text-[0.66rem] font-black text-[#7D746D] transition-colors hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-100"
+            >
+              <Icon size={19} weight="bold" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <BottomSheet
+        open={readerMobileSheet === "contents"}
+        title={lang === "zh" ? "目录与进度" : "Contents and Progress"}
+        description={`${clampedReaderPageIndex + 1} / ${readerPages.length}`}
+        onClose={() => setReaderMobileSheet(null)}
+      >
+        {renderTocPanel(() => setReaderMobileSheet(null))}
+      </BottomSheet>
+      <BottomSheet
+        open={readerMobileSheet === "settings"}
+        title={lang === "zh" ? "阅读设置" : "Reading Settings"}
+        onClose={() => setReaderMobileSheet(null)}
+      >
+        {readerSettingsPanel}
+      </BottomSheet>
+      <BottomSheet
+        open={readerMobileSheet === "bookmarks"}
+        title={lang === "zh" ? "书签" : "Bookmarks"}
+        onClose={() => setReaderMobileSheet(null)}
+      >
+        {bookmarkPanel}
+      </BottomSheet>
+      <BottomSheet
+        open={readerMobileSheet === "more"}
+        title={lang === "zh" ? "更多操作" : "More Actions"}
+        onClose={() => setReaderMobileSheet(null)}
+      >
+        <div className="grid gap-3">
+          <Link
+            href={`/workspace?storyId=${currentStory.id}`}
+            className="gb-button-secondary w-full"
+            onClick={() => setReaderMobileSheet(null)}
+          >
+            {lang === "zh" ? "在写作空间打开" : "Open in Workspace"}
+          </Link>
+          <button
+            type="button"
+            onClick={() => void toggleFavorite(currentStory.id)}
+            className="gb-button-secondary w-full"
+          >
+            <Heart
+              size={18}
+              weight={currentStory.isFavorited ? "fill" : "bold"}
+            />
+            {currentStory.isFavorited
+              ? t("reader.unfavorite")
+              : t("reader.favorite")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowGitHubPublishWizard(true);
+              setReaderMobileSheet(null);
+            }}
+            className="gb-button-primary w-full"
+          >
+            <ShareNetwork size={18} weight="bold" />
+            {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowPublishDialog(true);
+              setReaderMobileSheet(null);
+            }}
+            className="gb-button-secondary w-full"
+          >
+            {lang === "zh" ? "创建分享页" : "Create share page"}
+          </button>
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            {(["epub", "pdf", "kindle-epub", "markdown"] as const).map(
+              (format) => (
+                <button
+                  type="button"
+                  key={format}
+                  onClick={() => void handleExport(format)}
+                  className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-3 font-sans text-sm font-black text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                >
+                  {format === "kindle-epub" ? "Kindle" : format.toUpperCase()}
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      </BottomSheet>
     </div>
   );
 }
