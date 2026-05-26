@@ -6,7 +6,6 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CloudCheck,
-  GearSix,
   HardDrives,
   GlobeHemisphereEast,
   House,
@@ -20,10 +19,16 @@ import { useCloudSyncStore } from "@/lib/stores/cloudSyncStore";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 
 const navItems = [
-  { href: "/", labelKey: "nav.home", icon: House },
-  { href: "/explore", labelKey: "nav.exploreLibrary", icon: Books },
-  { href: "/goosehub", labelKey: "nav.goosehub", icon: GlobeHemisphereEast },
-  { href: "/settings", labelKey: "nav.settings", icon: GearSix },
+  { href: "/", labelZh: "首页", labelEn: "Home", icon: House },
+  { href: "/explore", labelZh: "探索", labelEn: "Explore", icon: MagnifyingGlass },
+  { href: "/library", labelZh: "书架", labelEn: "Library", icon: Books },
+  {
+    href: "/workspace",
+    labelZh: "写作空间",
+    labelEn: "Workspace",
+    icon: PencilSimpleLine,
+  },
+  { href: "/goosehub", labelZh: "GooseHub", labelEn: "GooseHub", icon: GlobeHemisphereEast },
 ];
 
 const mobileNavItems = [
@@ -84,13 +89,16 @@ export const Navigation = memo(function Navigation() {
   const displayName = usePreferencesStore(
     (state) => state.preferences.profile.displayName
   );
-  const t = usePreferencesStore((state) => state.t);
   const isScheduled = useCloudSyncStore((state) => state.isScheduled);
   const isSyncing = useCloudSyncStore((state) => state.isSyncing);
   const phase = useCloudSyncStore((state) => state.phase);
   const isCloudSync = syncMode === "cloud";
   const isSyncActive = isCloudSync && isSyncing;
   const isSyncQueued = isCloudSync && isScheduled && !isSyncing;
+  const isProfileActive =
+    pathname.startsWith("/profile") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/journey");
   const syncLabel =
     uiLanguage === "zh"
       ? isSyncActive
@@ -110,8 +118,8 @@ export const Navigation = memo(function Navigation() {
   const SyncIcon = isSyncActive ? SpinnerGap : isCloudSync ? CloudCheck : HardDrives;
 
   return (
-    <nav className="sticky top-0 z-40 hidden border-b border-[#E8DED8]/80 bg-[#F6F1EE]/86 backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/82 md:block">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-8">
+    <nav className="sticky top-0 z-40 hidden border-b border-[#E8DED8]/80 bg-[#F6F1EE]/88 backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/84 md:block">
+      <div className="mx-auto grid h-16 max-w-[1440px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-2 font-sans">
           <Image
             src="/brand/logo.png"
@@ -126,20 +134,18 @@ export const Navigation = memo(function Navigation() {
           </span>
         </Link>
 
-        <div className="flex min-w-0 items-center gap-0.5 sm:gap-1">
+        <div className="flex min-w-0 items-center justify-center gap-1">
           {navItems.map((item) => {
             const isActive =
               item.href === "/"
                 ? pathname === "/"
-                : item.href === "/explore"
-                ? pathname.startsWith("/explore") ||
-                  pathname.startsWith("/library")
                 : item.href === "/goosehub"
                 ? pathname.startsWith("/goosehub") ||
                   pathname.startsWith("/author")
                 : pathname.startsWith(item.href);
 
             const Icon = item.icon;
+            const label = uiLanguage === "zh" ? item.labelZh : item.labelEn;
 
             return (
               <Link
@@ -147,85 +153,99 @@ export const Navigation = memo(function Navigation() {
                 href={item.href}
                 onFocus={() => router.prefetch(item.href)}
                 onPointerEnter={() => router.prefetch(item.href)}
-                aria-label={t(item.labelKey)}
-                className={`inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-full text-sm font-sans font-bold transition-colors sm:w-auto sm:px-3 sm:py-2 ${
+                aria-label={label}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-sans font-bold transition-colors ${
                   isActive
                     ? "bg-white text-[#E89B00] shadow-[0_8px_22px_rgba(47,43,40,0.08)] dark:bg-gray-900 dark:text-goose-300"
                     : "text-[#7D746D] hover:bg-white/70 hover:text-[#2F2B28] dark:text-gray-400 dark:hover:bg-gray-900 dark:hover:text-gray-100"
                 }`}
               >
                 <Icon size={18} weight={isActive ? "fill" : "bold"} />
-                <span className="hidden sm:inline">{t(item.labelKey)}</span>
+                <span className="hidden lg:inline">{label}</span>
               </Link>
             );
           })}
+        </div>
 
+        <div className="flex items-center justify-end gap-2">
           <Link
-            href="/profile"
-            onFocus={() => router.prefetch("/profile")}
-            onPointerEnter={() => router.prefetch("/profile")}
-            className={`ml-0.5 inline-flex min-h-10 w-10 items-center justify-center rounded-full border bg-white/90 p-1 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 sm:ml-1 sm:w-auto sm:justify-start sm:gap-2 sm:pr-3 ${
-              isSyncActive
-                ? "border-[#FBB929] ring-2 ring-[#FBB929]/25"
-                : isSyncQueued
-                ? "border-[#FBB929]/70"
-                : phase === "error"
-                ? "border-red-300 dark:border-red-800"
-                : "border-[#E8DED8] dark:border-gray-700"
+            href="/explore"
+            onFocus={() => router.prefetch("/explore")}
+            onPointerEnter={() => router.prefetch("/explore")}
+            className="gb-focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#7D746D] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            aria-label={uiLanguage === "zh" ? "搜索与探索" : "Search and explore"}
+          >
+            <MagnifyingGlass size={18} weight="bold" />
+          </Link>
+          <Link
+            href="/profile?tab=sync"
+            className={`gb-focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border bg-white px-3 font-sans text-xs font-black shadow-sm transition-colors ${
+              phase === "error"
+                ? "border-red-300 text-red-600 dark:border-red-800 dark:text-red-300"
+                : isSyncActive || isSyncQueued
+                ? "border-[#FBB929] text-[#E89B00] dark:border-goose-500 dark:text-goose-300"
+                : "border-[#E8DED8] text-[#7D746D] hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
             }`}
-            title={
-              uiLanguage === "zh"
-                ? isSyncActive
-                  ? "正在同步云端数据"
-                  : isSyncQueued
-                  ? "云同步已排队"
-                  : "进入个人中心"
-                : isSyncActive
-                ? "Cloud sync is running"
-                : isSyncQueued
-                ? "Cloud sync is queued"
-                : "Open personal center"
-            }
+            title={syncLabel}
             aria-label={
               uiLanguage === "zh"
-                ? isSyncActive
-                  ? "正在同步云端数据"
-                  : isSyncQueued
-                  ? "云同步已排队"
-                  : "进入个人中心"
-                : isSyncActive
-                ? "Cloud sync is running"
-                : isSyncQueued
-                ? "Cloud sync is queued"
-                : "Open personal center"
+                ? `同步状态：${syncLabel}`
+                : `Sync status: ${syncLabel}`
             }
           >
-            <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cover bg-center text-xs font-black text-[#E89B00]"
-              style={
-                avatarDataUrl
-                  ? {
-                      backgroundImage: `url(${avatarDataUrl})`,
-                    }
-                  : undefined
-              }
-              aria-hidden="true"
-            >
-              {!avatarDataUrl &&
-                (displayName.trim() ||
-                  (uiLanguage === "zh" ? "本" : "L"))
-                  .slice(0, 1)
-                  .toUpperCase()}
-            </span>
-            <span className="hidden items-center gap-1 sm:inline-flex" aria-live="polite">
-              <SyncIcon
-                size={15}
-                weight="bold"
-                className={isSyncActive ? "animate-spin" : undefined}
-              />
-              {syncLabel}
-            </span>
+            <SyncIcon
+              size={16}
+              weight="bold"
+              className={isSyncActive ? "animate-spin" : undefined}
+            />
+            <span className="hidden xl:inline">{syncLabel}</span>
           </Link>
+
+          <details className="group relative">
+            <summary
+              className={`gb-focus-ring flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full border bg-white p-1 pr-3 font-sans text-sm font-black text-[#2F2B28] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#E89B00] dark:bg-gray-900 dark:text-gray-100 dark:hover:border-goose-500 dark:hover:text-goose-300 ${
+                isProfileActive
+                  ? "border-[#FBB929]"
+                  : "border-[#E8DED8] dark:border-gray-700"
+              }`}
+              aria-label={uiLanguage === "zh" ? "打开个人菜单" : "Open profile menu"}
+            >
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cover bg-center text-xs font-black text-[#E89B00]"
+                style={
+                  avatarDataUrl
+                    ? {
+                        backgroundImage: `url(${avatarDataUrl})`,
+                      }
+                    : undefined
+                }
+                aria-hidden="true"
+              >
+                {!avatarDataUrl &&
+                  (displayName.trim() || (uiLanguage === "zh" ? "本" : "L"))
+                    .slice(0, 1)
+                    .toUpperCase()}
+              </span>
+              <span className="hidden max-w-24 truncate xl:inline">
+                {displayName.trim() || (uiLanguage === "zh" ? "我的" : "Profile")}
+              </span>
+            </summary>
+            <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-[1.25rem] border border-[#E8DED8] bg-white p-2 font-sans text-sm font-bold text-[#2F2B28] shadow-[0_18px_44px_rgba(47,43,40,0.12)] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+              {[
+                ["/profile", uiLanguage === "zh" ? "个人中心" : "Profile"],
+                ["/settings", uiLanguage === "zh" ? "设置" : "Settings"],
+                ["/settings?tab=journey", uiLanguage === "zh" ? "阅读旅程" : "Journey"],
+              ].map(([href, label]) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="block rounded-2xl px-3 py-2 transition-colors hover:bg-[#FFF5D6] hover:text-[#E89B00] dark:hover:bg-gray-800"
+                >
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </details>
         </div>
       </div>
     </nav>

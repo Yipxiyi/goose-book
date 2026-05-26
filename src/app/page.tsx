@@ -300,9 +300,9 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      <div className="mb-8 grid items-center gap-6 sm:mb-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(22rem,0.95fr)] lg:gap-10">
+      <div className="mb-8 md:hidden">
         <div>
-          <div className="mb-4 flex items-center gap-3 lg:hidden">
+          <div className="mb-4 flex items-center gap-3">
             <Image
               src="/brand/illustrations/reading-pose.png"
               alt="Goose Book reading illustration"
@@ -329,17 +329,176 @@ export default function HomePage() {
             {t("home.startJourney")}
           </Link>
         </div>
-        <div className="relative hidden min-h-[24rem] lg:block">
-          <Image
-            src="/brand/illustrations/reading-pose.png"
-            alt="Goose Book reading illustration"
-            fill
-            sizes="520px"
-            className="object-contain drop-shadow-[0_26px_38px_rgba(47,43,40,0.18)]"
-            priority
-          />
-        </div>
       </div>
+
+      <section className="mb-8 hidden min-h-[calc(100dvh-10rem)] grid-cols-[19rem_minmax(0,1fr)_23rem] gap-5 md:grid xl:grid-cols-[21rem_minmax(0,1fr)_25rem]">
+        <aside className="space-y-4">
+          <div className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_10px_28px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
+            <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              {preferences.uiLanguage === "zh" ? "继续阅读" : "Continue Reading"}
+            </div>
+            {recentHistory.length > 0 ? (
+              <div className="mt-4 space-y-3">
+                {recentHistory.slice(0, 2).map((entry) => {
+                  const layer = getLayerByLevel(entry.currentLayer);
+                  return (
+                    <Link
+                      key={entry.storyId}
+                      href={`/reader?id=${entry.storyId}`}
+                      className="block rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800"
+                    >
+                      <div className="line-clamp-2 font-sans text-sm font-black leading-snug text-[#2F2B28] dark:text-gray-100">
+                        {entry.title}
+                      </div>
+                      <div className="mt-2 font-sans text-xs font-bold text-[#7D746D] dark:text-gray-400">
+                        {layer.code} · {layer.readTimeLabel[preferences.uiLanguage]}
+                      </div>
+                    </Link>
+                  );
+                })}
+                <Link href="/library" className="gb-button-secondary w-full justify-center text-sm">
+                  {preferences.uiLanguage === "zh" ? "打开书架" : "Open Library"}
+                </Link>
+              </div>
+            ) : (
+              <GooseMessage tone="quiet">
+                {preferences.uiLanguage === "zh"
+                  ? "还没有最近阅读。先生成一本故事书。"
+                  : "No recent reading yet. Generate a story first."}
+              </GooseMessage>
+            )}
+          </div>
+
+          {interestProfile.topTags.length > 0 && (
+            <div className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_10px_28px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
+              <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+                {preferences.uiLanguage === "zh" ? "兴趣线索" : "Interest Signals"}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {interestProfile.topTags.slice(0, 5).map((tag) => (
+                  <span
+                    key={tag.label}
+                    className="rounded-full bg-goose-50 px-3 py-1 text-sm font-sans text-goose-700 dark:bg-goose-900/20 dark:text-goose-300"
+                  >
+                    {tag.label} · <AnimatedValue value={tag.count} />
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+
+        <main className="min-w-0 rounded-[1.5rem] border border-[#E8DED8] bg-white p-6 shadow-[0_14px_34px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
+          <div className="flex items-start gap-5">
+            <div className="min-w-0 flex-1">
+              <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
+                {preferences.uiLanguage === "zh" ? "今日工作台" : "Today"}
+              </div>
+              <h1 className="mt-2 max-w-3xl text-4xl font-black leading-[0.98] text-[#2F2B28] dark:text-gray-100 xl:text-5xl">
+                {t("home.title")}
+              </h1>
+              <p className="mt-3 max-w-2xl font-sans text-base font-black leading-7 text-[#7D746D] dark:text-gray-300">
+                {t("home.subtitle")}
+              </p>
+            </div>
+            <Image
+              src="/brand/illustrations/reading-pose.png"
+              alt="Goose Book reading illustration"
+              width={150}
+              height={150}
+              className="hidden h-36 w-36 shrink-0 object-contain drop-shadow-[0_18px_28px_rgba(47,43,40,0.14)] xl:block"
+              priority
+            />
+          </div>
+
+          <div className="mt-8 grid gap-3 xl:grid-cols-2">
+            {[
+              ["/explore", preferences.uiLanguage === "zh" ? "生成故事" : "Generate Story", preferences.uiLanguage === "zh" ? "从一个问题开始。" : "Start from a question."],
+              ["/workspace", preferences.uiLanguage === "zh" ? "继续写作" : "Continue Writing", preferences.uiLanguage === "zh" ? "回到长书创作空间。" : "Return to your writing room."],
+              ["/workspace?new=1", preferences.uiLanguage === "zh" ? "开始新书" : "Start New Book", preferences.uiLanguage === "zh" ? "搭建章节、记忆与 Story Bible。" : "Shape chapters, memory, and Story Bible."],
+              ["/goosehub", preferences.uiLanguage === "zh" ? "打开 GooseHub" : "Open GooseHub", preferences.uiLanguage === "zh" ? "浏览已发布故事。" : "Browse published books."],
+            ].map(([href, title, copy], index) => (
+              <Link
+                key={href}
+                href={href}
+                className={`rounded-[1.15rem] border p-4 font-sans transition-colors ${
+                  index === 0
+                    ? "border-[#FBB929] bg-[#FFF5D6] text-[#2F2B28]"
+                    : "border-[#E8DED8] bg-[#F6F1EE] text-[#2F2B28] hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                }`}
+              >
+                <div className="font-black">{title}</div>
+                <div className="mt-1 text-sm font-bold leading-5 text-[#7D746D] dark:text-gray-400">
+                  {copy}
+                </div>
+              </Link>
+            ))}
+          </div>
+
+          <div className="mt-6">
+            <div className="mb-3 font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              {preferences.uiLanguage === "zh" ? "相邻兔子洞" : "Nearby Rabbit Holes"}
+            </div>
+            {explorationFeed.length > 0 ? (
+              <div className="grid gap-3 xl:grid-cols-3">
+                {explorationFeed.slice(0, 3).map((item) => (
+                  <Link
+                    key={item.id}
+                    href={
+                      item.storyId
+                        ? `/reader?id=${item.storyId}`
+                        : `/explore?topic=${encodeURIComponent(item.topic)}&source=curiosity-link`
+                    }
+                    className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800"
+                  >
+                    <div className="line-clamp-1 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+                      {item.title}
+                    </div>
+                    <div className="mt-2 line-clamp-2 text-sm text-[#7D746D] dark:text-gray-400">
+                      {item.description}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <GooseMessage tone="quiet" align="center">
+                {preferences.uiLanguage === "zh"
+                  ? "再读几本故事，Goose 就能把相邻主题摆上来。"
+                  : "Read a few more stories and Goose will arrange nearby topics here."}
+              </GooseMessage>
+            )}
+          </div>
+        </main>
+
+        <aside className="space-y-4">
+          {activeDailyTopic && (
+            <DailyDrift
+              daily={todaysDaily}
+              activeTopic={activeDailyTopic}
+              alternatives={alternativeTopics}
+              lang={preferences.uiLanguage}
+              isRefreshing={isDailyRefreshing}
+              refreshError={dailyRefreshError}
+              onOpen={handleDailyCuriosity}
+              onSwap={handleSwapDaily}
+              onSelect={setActiveTopicId}
+            />
+          )}
+          <div className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_10px_28px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
+            <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+              GooseHub
+            </div>
+            <div className="mt-3 grid gap-2 font-sans text-sm font-bold text-[#7D746D] dark:text-gray-400">
+              <Link href="/goosehub" className="rounded-2xl bg-[#F6F1EE] px-3 py-2 hover:text-[#2F2B28] dark:bg-gray-800 dark:hover:text-gray-100">
+                {preferences.uiLanguage === "zh" ? "最新发布" : "Recently Published"}
+              </Link>
+              <Link href="/profile" className="rounded-2xl bg-[#F6F1EE] px-3 py-2 hover:text-[#2F2B28] dark:bg-gray-800 dark:hover:text-gray-100">
+                {preferences.uiLanguage === "zh" ? "我的发布" : "My Publications"}
+              </Link>
+            </div>
+          </div>
+        </aside>
+      </section>
 
       {recentHistory.length > 0 && (
         <section className="mb-7 sm:hidden">
@@ -377,7 +536,7 @@ export default function HomePage() {
       )}
 
       {activeDailyTopic && (
-        <div className="mb-8">
+        <div className="mb-8 md:hidden">
           <DailyDrift
             daily={todaysDaily}
             activeTopic={activeDailyTopic}
@@ -393,7 +552,7 @@ export default function HomePage() {
       )}
 
       {interestProfile.topTags.length > 0 && (
-        <section className="mb-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+        <section className="mb-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900 md:hidden">
           <div className="mb-4">
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
               {preferences.uiLanguage === "zh" ? "兴趣线索" : "Interest Signals"}
@@ -415,7 +574,7 @@ export default function HomePage() {
         </section>
       )}
 
-      <section className="mb-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
+      <section className="mb-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900 md:hidden">
         <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
@@ -468,7 +627,7 @@ export default function HomePage() {
       </section>
 
       {recentHistory.length > 0 && (
-        <section className="mb-8 hidden rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900 sm:block">
+        <section className="mb-8 hidden rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_38px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900 sm:block md:hidden">
           <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
