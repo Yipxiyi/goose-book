@@ -159,20 +159,19 @@ export function GooseHubDashboard({
                 {lang === "zh" ? "本公开图书" : "public editions"}
               </p>
             </div>
+            <div className="mt-5">
+              <RegistrySearch
+                genres={filterOptions.genres}
+                lang={lang}
+                languageOptions={languageOptions}
+                query={query}
+                selectedGenre={filters.genre}
+                selectedLanguage={filters.language}
+                selectedTag={filters.tag}
+                tags={filterOptions.themes}
+              />
+            </div>
           </div>
-        </div>
-
-        <div className="mt-6">
-          <RegistrySearch
-            genres={filterOptions.genres}
-            lang={lang}
-            languageOptions={languageOptions}
-            query={query}
-            selectedGenre={filters.genre}
-            selectedLanguage={filters.language}
-            selectedTag={filters.tag}
-            tags={filterOptions.themes}
-          />
         </div>
 
         <div className="mt-8 flex items-center justify-between gap-4">
@@ -213,7 +212,10 @@ export function GooseHubDashboard({
                 </h2>
               </div>
             </div>
-            <div className="-mx-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+            <div className="relative -mx-4 sm:-mx-6 lg:-mx-8">
+              <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[#FEFCF9] to-transparent dark:from-gray-950" />
+              <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[#FEFCF9] to-transparent dark:from-gray-950" />
+              <div className="overflow-x-auto px-4 pb-3 sm:px-6 lg:px-8">
               <div className="flex w-max gap-5">
                 {discovery.trending
                   .slice(0, TRENDING_PREVIEW_LIMIT)
@@ -229,6 +231,7 @@ export function GooseHubDashboard({
                       />
                     </div>
                   ))}
+              </div>
               </div>
             </div>
           </section>

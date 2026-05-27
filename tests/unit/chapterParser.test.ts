@@ -68,4 +68,24 @@ describe("chapter parser", () => {
     );
     expect(next.chapters?.some((chapter) => chapter.layerLevel === 3)).toBe(true);
   });
+
+  it("uses stable numbered titles when content has no chapter headings", () => {
+    const chapters = parseChaptersFromMarkdown([
+      {
+        id: "layer-no-headings",
+        level: 2,
+        codeName: "Gosling",
+        title: "Repeated layer title",
+        content: "First paragraph.\n\nSecond paragraph.\n\nThird paragraph.\n\nFourth paragraph.",
+        readTime: 120,
+      },
+    ]);
+
+    expect(chapters.map((chapter) => chapter.title)).toEqual([
+      "Chapter 1",
+      "Chapter 2",
+      "Chapter 3",
+      "Chapter 4",
+    ]);
+  });
 });

@@ -114,8 +114,20 @@ export function WritingCanvas({
               updatedAt: new Date().toISOString(),
             })
           }
-          className="mt-2 h-24 w-full resize-none rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm leading-6 text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+          placeholder={
+            lang === "zh"
+              ? "写下这一章要完成什么：要回答的问题、读者应该获得的感受、必须出现的情节或知识点。"
+              : "Write what this chapter should accomplish: the question it answers, the feeling it creates, and the scene or knowledge points it must include."
+          }
+          className="mt-2 h-32 w-full resize-y rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm leading-6 text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
         />
+        {!chapter.summary.trim() && (
+          <div className="mt-2 rounded-2xl border border-[#E8DED8] bg-[#FBF8F4] px-4 py-3 font-sans text-xs leading-5 text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+            {lang === "zh"
+              ? "可以先写一句：这一章要让读者明白什么？AI 会把它当作生成本章的方向。"
+              : "Start with one sentence: what should the reader understand after this chapter? AI will use it as the drafting direction."}
+          </div>
+        )}
       </label>
 
       <textarea

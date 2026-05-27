@@ -72,11 +72,7 @@ export function RemixDialog({ record }: RemixDialogProps) {
   };
 
   if (!canFork) {
-    return (
-      <div className="mt-5 rounded-2xl border border-[#E8DED8] bg-white p-4 font-sans text-sm leading-6 text-[#7D746D]">
-        This edition is not open for remixing.
-      </div>
-    );
+    return null;
   }
 
   return (

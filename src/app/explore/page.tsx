@@ -3,22 +3,24 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowsClockwise, StopCircle } from "@phosphor-icons/react";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { StoryBookCard } from "@/components/story/StoryBookCard";
 import { StoryCoverIconPicker } from "@/components/story/StoryCoverIconPicker";
-import { resolveStoryLanguage } from "@/constants";
+import { NARRATIVE_STYLES, resolveStoryLanguage } from "@/constants";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
 import { useStoryStore } from "@/lib/stores/storyStore";
 import {
   LLMUsageTracker,
   StoryEngine,
+  buildExploreInspirations,
   inferTopicTags,
 } from "@/lib/services";
 import { generateStoryCover } from "@/lib/services/coverGenerator";
 import { LAYERS } from "@/constants";
-import type { Story, StoryCoverIcon } from "@/types";
+import type { NarrativeStyle, Story, StoryCoverIcon } from "@/types";
 
 type LayerSelection = "auto" | number;
 type SourcePreview = {
@@ -28,31 +30,19 @@ type SourcePreview = {
   sourceUrl: string;
 };
 
-const INSPIRATION_ZH = [
-  "为什么天是蓝的？",
-  "电梯是怎么工作的？",
-  "咖啡因到底是怎么让人清醒的？",
-  "隧道是怎么挖的？",
-  "WiFi 信号怎么穿墙？",
-  "为什么我们会做梦？",
-];
-
-const INSPIRATION_EN = [
-  "Why is the sky blue?",
-  "How do elevators work?",
-  "How does caffeine keep you awake?",
-  "How are tunnels built?",
-  "How does WiFi pass through walls?",
-  "Why do we dream?",
-];
-
 export default function ExplorePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const generationAbortRef = useRef<AbortController | null>(null);
 
-  const { narrativeStylePresets, preferences, t, llmConfig } =
-    usePreferencesStore();
+  const {
+    narrativeStylePresets,
+    preferences,
+    setNarrativeStylePreference,
+    t,
+    llmConfig,
+  } = usePreferencesStore();
   const {
     stories,
     isGenerating,
@@ -86,6 +76,7 @@ export default function ExplorePage() {
   const [selectedLayer, setSelectedLayer] = useState<LayerSelection>("auto");
   const [selectedSectionId, setSelectedSectionId] = useState("new-story");
   const [showMobileAdvanced, setShowMobileAdvanced] = useState(false);
+  const [inspirationSalt, setInspirationSalt] = useState("initial");
   const [isOffline, setIsOffline] = useState(false);
   const [editingStory, setEditingStory] = useState<Story | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -98,7 +89,58 @@ export default function ExplorePage() {
   );
 
   const lang = preferences.uiLanguage;
-  const inspirations = lang === "zh" ? INSPIRATION_ZH : INSPIRATION_EN;
+  const storyLanguage = resolveStoryLanguage(
+    preferences.storyLanguagePreference,
+    preferences.uiLanguage
+  );
+  const inspirations = useMemo(
+    () =>
+      buildExploreInspirations({
+        language: storyLanguage,
+        salt: inspirationSalt,
+        stories,
+      }),
+    [inspirationSalt, stories, storyLanguage]
+  );
+  const promptTemplates = useMemo(
+    () =>
+      lang === "zh"
+        ? [
+            {
+              title: "解释概念",
+              prompt:
+                "请把这个主题写成一个适合普通读者阅读的知识故事：先用一个具体场景引入，再解释核心机制，最后给出一个容易记住的类比。避免教科书口吻。",
+            },
+            {
+              title: "新闻故事",
+              prompt:
+                "请把这个主题转化成一篇有叙事感的新闻背景故事：先交代事件或现象为什么值得关注，再解释背后的历史、技术或社会机制，最后留下一个延伸问题。",
+            },
+            {
+              title: "冷知识追问",
+              prompt:
+                "请从一个反直觉的冷知识角度切入这个主题：提出一个看似奇怪但真实的问题，用故事推进解释，并把结论写得像读完后会想分享给朋友。",
+            },
+          ]
+        : [
+            {
+              title: "Explain idea",
+              prompt:
+                "Turn this topic into a knowledge story for a general reader: open with a concrete scene, explain the core mechanism, and end with a memorable analogy. Avoid textbook language.",
+            },
+            {
+              title: "News story",
+              prompt:
+                "Turn this topic into a narrative news-background story: explain why the event or phenomenon matters, unpack the historical, technical, or social mechanism behind it, and end with one follow-up question.",
+            },
+            {
+              title: "Fun fact",
+              prompt:
+                "Approach this topic through a counterintuitive fun-fact question. Use story momentum to explain the idea, and make the conclusion feel worth sharing with a friend.",
+            },
+          ],
+    [lang]
+  );
   const isUrlInput = /^https?:\/\//i.test(topic.trim());
   const userShelves = useMemo(
     () => shelves.filter((shelf) => shelf.generatedBy === "user"),
@@ -206,7 +248,10 @@ export default function ExplorePage() {
     }
   };
 
-  const handleAssessComplexity = async (sourcePreview?: SourcePreview | null) => {
+  const handleAssessComplexity = async (
+    sourcePreview?: SourcePreview | null,
+    signal?: AbortSignal
+  ) => {
     if (!topic.trim() || !llmConfig || isOffline) return;
 
     setIsAssessing(true);
@@ -221,7 +266,7 @@ export default function ExplorePage() {
         return;
       }
 
-      const engine = new StoryEngine(llmConfig);
+      const engine = new StoryEngine(llmConfig, { signal });
       const result = await engine.assessComplexity(
         imported?.sourceTitle ?? topic.trim(),
         lang
@@ -241,23 +286,23 @@ export default function ExplorePage() {
   const handleSubmit = async () => {
     if (!topic.trim() || !llmConfig || isGenerating || isOffline) return;
 
+    const abortController = new AbortController();
+    generationAbortRef.current = abortController;
     setGenerating(true, "");
     setError(null);
 
     try {
-      const engine = new StoryEngine(llmConfig);
+      const engine = new StoryEngine(llmConfig, {
+        signal: abortController.signal,
+      });
       const imported = isUrlInput ? importPreview ?? (await importSource()) : importPreview;
       if (isUrlInput && !imported) {
         return;
       }
       const preferredLayer =
         selectedLayer === "auto"
-          ? await handleAssessComplexity(imported)
+          ? await handleAssessComplexity(imported, abortController.signal)
           : selectedLayer;
-      const storyLanguage = resolveStoryLanguage(
-        preferences.storyLanguagePreference,
-        preferences.uiLanguage
-      );
       const sourceType =
         (searchParams.get("source") as
           | "manual"
@@ -336,23 +381,38 @@ export default function ExplorePage() {
       setImportPreview(null);
       router.push(`/reader?id=${story.id}`);
     } catch (err) {
+      if (abortController.signal.aborted) {
+        setError(null);
+        return;
+      }
       setError(
         err instanceof Error ? err.message : "Failed to generate story"
       );
     } finally {
+      if (generationAbortRef.current === abortController) {
+        generationAbortRef.current = null;
+      }
       setGenerating(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      if (suggestedLayer === null) {
-        void handleSubmit();
-        return;
-      }
       void handleSubmit();
     }
+  };
+
+  const handleCancelGeneration = () => {
+    generationAbortRef.current?.abort();
+    generationAbortRef.current = null;
+    setGenerating(false, "");
+  };
+
+  const handleApplyPromptTemplate = (prompt: string) => {
+    setAdditionalInstructions((value) =>
+      value.trim() ? `${value.trim()}\n\n${prompt}` : prompt
+    );
   };
 
   const handleOpenStoryEditor = (story: Story) => {
@@ -438,47 +498,32 @@ export default function ExplorePage() {
       <div className="grid gap-7 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside className="hidden space-y-4 lg:sticky lg:top-24 lg:block lg:self-start">
           <section className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_10px_26px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
-            <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
-              {lang === "zh" ? "提示模板" : "Prompt Templates"}
+            <div className="flex items-center justify-between gap-3">
+              <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+                {lang === "zh" ? "灵感" : "Inspiration"}
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspirationSalt(`manual-${Date.now()}`)}
+                className="gb-focus-ring inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#E8DED8] bg-[#F6F1EE] text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                aria-label={lang === "zh" ? "刷新灵感" : "Refresh inspiration"}
+              >
+                <ArrowsClockwise size={16} weight="bold" />
+              </button>
             </div>
             <div className="mt-3 grid gap-2">
-              {[
-                lang === "zh" ? "解释一个复杂概念" : "Explain a complex idea",
-                lang === "zh" ? "把新闻变成故事" : "Turn news into a story",
-                lang === "zh" ? "追问一个冷知识" : "Follow a curiosity",
-              ].map((template) => (
+              {inspirations.map((inspiration) => (
                 <button
-                  key={template}
+                  key={inspiration.id}
                   type="button"
                   onClick={() => {
-                    setTopic(template);
-                    setSelectedSectionId("new-story");
-                  }}
-                  className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 text-left font-sans text-sm font-bold text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-                >
-                  {template}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="rounded-[1.35rem] border border-[#E8DED8] bg-white p-4 shadow-[0_10px_26px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
-            <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
-              {lang === "zh" ? "灵感" : "Inspiration"}
-            </div>
-            <div className="mt-3 grid gap-2">
-              {inspirations.slice(0, 4).map((inspiration) => (
-                <button
-                  key={inspiration}
-                  type="button"
-                  onClick={() => {
-                    setTopic(inspiration);
+                    setTopic(inspiration.topic);
                     setSuggestedLayer(null);
                     setSelectedSectionId("new-story");
                   }}
                   className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 text-left font-sans text-sm font-bold text-[#2F2B28] transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                 >
-                  {inspiration}
+                  <span className="line-clamp-2">{inspiration.topic}</span>
                 </button>
               ))}
             </div>
@@ -513,7 +558,7 @@ export default function ExplorePage() {
               href="/library"
               className="mt-3 inline-flex w-full justify-center rounded-2xl border border-[#E8DED8] px-3 py-2 font-sans text-sm font-black text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
             >
-              {lang === "zh" ? "管理图书去书架" : "Manage books in Library"}
+              {lang === "zh" ? "管理图书" : "Manage books"}
             </Link>
           </section>
         </aside>
@@ -641,9 +686,8 @@ export default function ExplorePage() {
             <>
       {/* Input */}
       <div className="relative mb-6">
-          <input
+          <textarea
           ref={inputRef}
-          type="text"
           value={topic}
           onChange={(e) => {
             setTopic(e.target.value);
@@ -653,36 +697,48 @@ export default function ExplorePage() {
           }}
           onKeyDown={handleKeyDown}
           placeholder={t("explore.inputPlaceholder")}
-            className="w-full rounded-[1.75rem] border-2 border-[#E8DED8] bg-white px-5 py-4 font-sans text-lg text-[#2F2B28] shadow-[0_14px_34px_rgba(47,43,40,0.06)] transition-colors focus:border-[#FBB929] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+            className="min-h-32 w-full resize-y rounded-[1.75rem] border-2 border-[#E8DED8] bg-white px-5 py-4 font-sans text-lg leading-7 text-[#2F2B28] shadow-[0_14px_34px_rgba(47,43,40,0.06)] transition-colors focus:border-[#FBB929] focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
           disabled={isGenerating}
         />
       </div>
 
       <div className="mb-6 space-y-3 sm:hidden">
-        <button
-          type="button"
-          onClick={() => void handleSubmit()}
-          disabled={!topic.trim() || !llmConfig || isGenerating || isAssessing || isOffline}
-          className="w-full rounded-2xl bg-[#FBB929] px-6 py-4 font-sans text-base font-black text-[#2F2B28] shadow-[0_12px_24px_rgba(232,155,0,0.22)] transition-colors hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isGenerating
-            ? t("explore.generating")
-            : isAssessing || isImporting
-            ? lang === "zh"
-              ? isImporting
-                ? "导入中..."
-                : "评估中..."
-              : isImporting
-              ? "Importing..."
-              : "Assessing..."
-            : selectedLayer === "auto"
-            ? lang === "zh"
-              ? "生成故事"
-              : "Generate Story"
-            : lang === "zh"
-            ? `生成 ${LAYERS[selectedLayer - 1].code}`
-            : `Generate ${LAYERS[selectedLayer - 1].code}`}
-        </button>
+        <div className="grid gap-2">
+          <button
+            type="button"
+            onClick={() => void handleSubmit()}
+            disabled={!topic.trim() || !llmConfig || isGenerating || isAssessing || isOffline}
+            className="w-full rounded-2xl bg-[#FBB929] px-6 py-4 font-sans text-base font-black text-[#2F2B28] shadow-[0_12px_24px_rgba(232,155,0,0.22)] transition-colors hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isGenerating
+              ? t("explore.generating")
+              : isAssessing || isImporting
+              ? lang === "zh"
+                ? isImporting
+                  ? "导入中..."
+                  : "评估中..."
+                : isImporting
+                ? "Importing..."
+                : "Assessing..."
+              : selectedLayer === "auto"
+              ? lang === "zh"
+                ? "生成故事"
+                : "Generate Story"
+              : lang === "zh"
+              ? `生成 ${LAYERS[selectedLayer - 1].code}`
+              : `Generate ${LAYERS[selectedLayer - 1].code}`}
+          </button>
+          {isGenerating && (
+            <button
+              type="button"
+              onClick={handleCancelGeneration}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-[#E8DED8] bg-white px-6 py-4 font-sans text-base font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            >
+              <StopCircle size={18} weight="bold" />
+              {lang === "zh" ? "暂停生成" : "Stop generation"}
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -753,6 +809,18 @@ export default function ExplorePage() {
               <span className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D]">
                 {lang === "zh" ? "补充要求" : "Guidance"}
               </span>
+              <div className="mt-2 grid gap-2">
+                {promptTemplates.map((template) => (
+                  <button
+                    key={template.title}
+                    type="button"
+                    onClick={() => handleApplyPromptTemplate(template.prompt)}
+                    className="rounded-2xl border border-[#E8DED8] bg-white px-3 py-2 text-left font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                  >
+                    {template.title}
+                  </button>
+                ))}
+              </div>
               <textarea
                 value={additionalInstructions}
                 onChange={(event) =>
@@ -846,8 +914,48 @@ export default function ExplorePage() {
           </label>
           <label className="block">
             <span className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D]">
+              {lang === "zh" ? "文体" : "Narrative style"}
+            </span>
+            <select
+              value={preferences.narrativeStylePreference ?? "auto"}
+              onChange={(event) =>
+                setNarrativeStylePreference(
+                  event.target.value === "auto"
+                    ? undefined
+                    : (event.target.value as NarrativeStyle)
+                )
+              }
+              className="gb-select mt-2 w-full"
+            >
+              <option value="auto">{lang === "zh" ? "自动" : "Auto"}</option>
+              {NARRATIVE_STYLES.map((style) => (
+                <option key={style.id} value={style.id}>
+                  {style.name[lang]}
+                </option>
+              ))}
+              {narrativeStylePresets.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="font-sans text-xs font-black uppercase tracking-[0.12em] text-[#7D746D]">
               {lang === "zh" ? "补充要求" : "Guidance"}
             </span>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {promptTemplates.map((template) => (
+                <button
+                  key={template.title}
+                  type="button"
+                  onClick={() => handleApplyPromptTemplate(template.prompt)}
+                  className="rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-3 py-1.5 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                >
+                  {template.title}
+                </button>
+              ))}
+            </div>
             <textarea
               value={additionalInstructions}
               onChange={(event) => setAdditionalInstructions(event.target.value)}
@@ -912,6 +1020,16 @@ export default function ExplorePage() {
             ? `生成 ${LAYERS[selectedLayer - 1].code} 故事`
             : `Generate ${LAYERS[selectedLayer - 1].code} Story`}
           </button>
+          {isGenerating && (
+            <button
+              type="button"
+              onClick={handleCancelGeneration}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[#E8DED8] bg-white px-6 py-3 font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+            >
+              <StopCircle size={18} weight="bold" />
+              {lang === "zh" ? "暂停" : "Stop"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() =>
@@ -923,13 +1041,13 @@ export default function ExplorePage() {
             }
             className="rounded-2xl border border-[#E8DED8] bg-white px-6 py-3 font-sans font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
           >
-            {lang === "zh" ? "Create Long-form Book" : "Create Long-form Book"}
+            {lang === "zh" ? "进阶创作" : "Advanced Creation"}
           </button>
         </div>
         <p className="px-1 font-sans text-xs font-bold leading-5 text-[#7D746D] dark:text-gray-400">
           {lang === "zh"
-            ? "Explore 只负责快速生成。图书管理、书架和封面信息在 Library 中处理。"
-            : "Explore is for quick generation. Library owns book management, shelves, and cover details."}
+            ? "故思书会自动理解你的好奇心，评估适合的创作层级与文体，并生成对应故事。你也可以自定义设置，或进入进阶写作，获得更完整的创作体验。"
+            : "Goose Book can understand your curiosity, estimate a fitting depth and style, then generate the matching story. You can customize the settings or enter advanced writing for a fuller creation flow."}
         </p>
       </div>
 
@@ -962,28 +1080,6 @@ export default function ExplorePage() {
         </div>
       )}
 
-      {/* Inspiration cards */}
-      {!isGenerating && (
-        <section>
-          <h2 className="text-sm font-sans text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wider">
-            {t("explore.inspirationCards")}
-          </h2>
-          <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0">
-            {inspirations.map((inspiration) => (
-              <button
-                key={inspiration}
-                onClick={() => {
-                  setTopic(inspiration);
-                  setSuggestedLayer(null);
-                }}
-                className="min-w-[14rem] rounded-xl border border-gray-100 bg-white p-4 text-left font-sans transition-all hover:border-goose-300 hover:shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:hover:border-goose-600 sm:min-w-0"
-              >
-                <span className="text-gray-700 dark:text-gray-200">{inspiration}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
             </>
           )}
         </main>

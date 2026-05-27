@@ -14,9 +14,11 @@ export interface StreamCallbacks {
 
 export class LLMService {
   private config: LLMConfig;
+  private signal?: AbortSignal;
 
-  constructor(config: LLMConfig) {
+  constructor(config: LLMConfig, signal?: AbortSignal) {
     this.config = config;
+    this.signal = signal;
   }
 
   private get isClaude(): boolean {
@@ -91,6 +93,7 @@ export class LLMService {
       body: JSON.stringify(
         this.buildBody(prompt, maxTokens ?? this.config.maxTokens, system)
       ),
+      signal: this.signal,
     });
 
     if (!response.ok) {
@@ -153,6 +156,10 @@ export class LLMService {
     system?: string
   ): () => void {
     const controller = new AbortController();
+    const abortFromExternalSignal = () => controller.abort();
+    this.signal?.addEventListener("abort", abortFromExternalSignal, {
+      once: true,
+    });
 
     const doStream = async () => {
       try {
@@ -244,6 +251,8 @@ export class LLMService {
         callbacks.onError(
           err instanceof Error ? err : new Error("Stream failed")
         );
+      } finally {
+        this.signal?.removeEventListener("abort", abortFromExternalSignal);
       }
     };
 

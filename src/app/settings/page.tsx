@@ -270,6 +270,13 @@ export default function SettingsPage() {
       narrativeStylePresets.find((preset) => preset.id === styleEditorId) ?? null,
     [narrativeStylePresets, styleEditorId]
   );
+  const selectedCustomNarrativePreset = useMemo(
+    () =>
+      narrativeStylePresets.find(
+        (preset) => preset.id === preferences.narrativeStylePreference
+      ) ?? null,
+    [narrativeStylePresets, preferences.narrativeStylePreference]
+  );
   const selectedNarrativeExample = useMemo(() => {
     const style = preferences.narrativeStylePreference;
     if (!style) {
@@ -1400,6 +1407,32 @@ export default function SettingsPage() {
               lang={preferences.uiLanguage}
               presets={narrativeStylePresets}
             />
+            {!selectedCustomNarrativePreset && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStyleEditorId("new-style");
+                    setStyleModalMode("editor");
+                    setIsStyleModalOpen(true);
+                  }}
+                  className="gb-button-secondary px-3 py-1.5"
+                >
+                  {preferences.uiLanguage === "zh" ? "创建风格" : "New Style"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStyleImportText("");
+                    setStyleModalMode("import");
+                    setIsStyleModalOpen(true);
+                  }}
+                  className="gb-button-secondary px-3 py-1.5"
+                >
+                  {preferences.uiLanguage === "zh" ? "导入 JSON" : "Import JSON"}
+                </button>
+              </div>
+            )}
             {preferences.narrativeStylePreference && selectedNarrativeExample && (
               <div className="mt-4 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 dark:border-gray-700 dark:bg-gray-900/40">
                 <div className="mb-2 text-xs font-sans font-black uppercase tracking-[0.14em] text-[#E89B00]">
@@ -1420,10 +1453,11 @@ export default function SettingsPage() {
                 </p>
               </div>
             )}
-            <div className={`mt-4 ${settingsSoftPanelClass}`}>
+            {selectedCustomNarrativePreset && (
+              <div className={`mt-4 ${settingsSoftPanelClass}`}>
               <div
                 className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${
-                  narrativeStylePresets.length > 0 ? "mb-3" : ""
+                  selectedCustomNarrativePreset ? "mb-3" : ""
                 }`}
               >
                 <div className={settingsLabelClass}>
@@ -1460,7 +1494,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-3">
-                {narrativeStylePresets.map((preset) => (
+                {[selectedCustomNarrativePreset].map((preset) => (
                   <div
                     key={preset.id}
                     className="rounded-2xl border border-[#E8DED8] bg-white p-3 dark:border-gray-700 dark:bg-gray-900"
@@ -1510,6 +1544,7 @@ export default function SettingsPage() {
                 ))}
               </div>
             </div>
+            )}
           </div>
         </div>
       </section>

@@ -182,11 +182,16 @@ export function GitHubPublishWizard({
   const activePackage = pkg;
   const stepIndex = STEPS.indexOf(step);
   const canAutoPublish = Boolean(configured && connection);
+  const nextRequiresGitHubConnection = step === "repo" && !canAutoPublish;
   const needsPublicConsent = visibility === "public";
   const canPublish =
     !publishing && (!needsPublicConsent || consent) && Boolean(repoName.trim());
 
   const goNext = () => {
+    if (nextRequiresGitHubConnection) {
+      return;
+    }
+
     setStep(STEPS[Math.min(stepIndex + 1, STEPS.length - 1)] ?? "publish");
   };
   const goBack = () => {
@@ -369,7 +374,8 @@ export function GitHubPublishWizard({
               <button
                 type="button"
                 onClick={goNext}
-                className="rounded-full bg-[#FBB929] px-5 py-2.5 font-sans text-sm font-black text-[#2F2B28] hover:bg-[#E89B00]"
+                disabled={nextRequiresGitHubConnection}
+                className="rounded-full bg-[#FBB929] px-5 py-2.5 font-sans text-sm font-black text-[#2F2B28] hover:bg-[#E89B00] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {lang === "zh" ? "下一步" : "Next"}
               </button>
@@ -505,7 +511,7 @@ export function GitHubPublishWizard({
             <select
               value={license}
               onChange={(event) => setLicense(event.target.value as PublicationLicense)}
-              className="w-full rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-bold text-[#2F2B28] outline-none focus:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+              className="gb-select w-full"
             >
               <option value="all-rights-reserved">All rights reserved</option>
               <option value="cc-by-4.0">CC BY 4.0</option>
@@ -513,14 +519,19 @@ export function GitHubPublishWizard({
               <option value="cc0">CC0</option>
               <option value="mit">MIT</option>
             </select>
+            <p className="mt-2 font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+              {lang === "zh"
+                ? "Goose Book 并不持有该书版权；除非你主动授权，版权归你所有。"
+                : "Goose Book does not own this book; unless you explicitly license it, the copyright remains yours."}
+            </p>
           </Field>
           {!connection && (
             <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 font-sans text-sm leading-6 text-amber-800 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-300 sm:flex-row sm:items-center sm:justify-between">
               <span>
                 {configured
                   ? lang === "zh"
-                    ? "连接 GitHub 后可以自动创建仓库；未连接时可下载 ZIP 手动发布。"
-                    : "Connect GitHub for automatic repository creation, or download the ZIP package for manual publishing."
+                    ? "继续发布前需要先连接 GitHub；未连接时只能下载 ZIP 手动发布。"
+                    : "Connect GitHub before continuing to publish, or download the ZIP package for manual publishing."
                   : lang === "zh"
                   ? "此部署未配置 GitHub App，只能下载 ZIP 手动发布。"
                   : "This deployment has no GitHub App configured. Use the ZIP package for manual publishing."}

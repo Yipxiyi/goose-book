@@ -22,6 +22,7 @@ export * from "./goosehubRatings";
 export * from "./remix";
 export * from "./dailyCuriosity";
 export * from "./dailyDrift";
+export * from "./exploreInspiration";
 export * from "./knowledgeGraph";
 export * from "./deepExploration";
 export * from "./supabaseSync";

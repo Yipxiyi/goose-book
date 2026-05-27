@@ -11,7 +11,6 @@ import {
   House,
   Books,
   MagnifyingGlass,
-  PencilSimpleLine,
   SpinnerGap,
   UserCircle,
 } from "@phosphor-icons/react";
@@ -22,12 +21,6 @@ const navItems = [
   { href: "/", labelZh: "首页", labelEn: "Home", icon: House },
   { href: "/explore", labelZh: "探索", labelEn: "Explore", icon: MagnifyingGlass },
   { href: "/library", labelZh: "书架", labelEn: "Library", icon: Books },
-  {
-    href: "/workspace",
-    labelZh: "写作空间",
-    labelEn: "Workspace",
-    icon: PencilSimpleLine,
-  },
   { href: "/goosehub", labelZh: "GooseHub", labelEn: "GooseHub", icon: GlobeHemisphereEast },
 ];
 
@@ -35,12 +28,6 @@ const mobileNavItems = [
   { href: "/", labelZh: "首页", labelEn: "Home", icon: House },
   { href: "/explore", labelZh: "探索", labelEn: "Explore", icon: MagnifyingGlass },
   { href: "/library", labelZh: "书架", labelEn: "Library", icon: Books },
-  {
-    href: "/workspace",
-    labelZh: "写作",
-    labelEn: "Write",
-    icon: PencilSimpleLine,
-  },
   { href: "/profile", labelZh: "我的", labelEn: "Profile", icon: UserCircle },
 ];
 
@@ -168,15 +155,6 @@ export const Navigation = memo(function Navigation() {
         </div>
 
         <div className="flex items-center justify-end gap-2">
-          <Link
-            href="/explore"
-            onFocus={() => router.prefetch("/explore")}
-            onPointerEnter={() => router.prefetch("/explore")}
-            className="gb-focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] bg-white text-[#7D746D] shadow-sm transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
-            aria-label={uiLanguage === "zh" ? "搜索与探索" : "Search and explore"}
-          >
-            <MagnifyingGlass size={18} weight="bold" />
-          </Link>
           <Link
             href="/profile?tab=sync"
             className={`gb-focus-ring inline-flex h-10 items-center gap-1.5 rounded-full border bg-white px-3 font-sans text-xs font-black shadow-sm transition-colors ${
@@ -329,7 +307,7 @@ export const MobileBottomBar = memo(function MobileBottomBar() {
       className="fixed inset-x-0 bottom-0 z-50 border-t border-[#E8DED8]/90 bg-[#FBF8F4]/94 px-2 pb-[calc(env(safe-area-inset-bottom)+0.35rem)] pt-2 shadow-[0_-10px_24px_rgba(47,43,40,0.08)] backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/92 md:hidden"
       aria-label={uiLanguage === "zh" ? "移动端主导航" : "Mobile primary navigation"}
     >
-      <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+      <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
         {mobileNavItems.map((item) => {
           const active = isMobileNavActive(pathname, item.href);
           const Icon = item.icon;

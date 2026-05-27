@@ -63,7 +63,7 @@ export function parseChaptersFromLayer(layer: StoryLayer): StoryChapter[] {
     .split(/\n{2,}/)
     .map((part) => part.trim())
     .filter(Boolean);
-  const chunkSize = Math.max(3, Math.ceil(paragraphs.length / 4));
+  const chunkSize = Math.max(1, Math.ceil(paragraphs.length / 4));
   const chunks: string[] = [];
 
   for (let index = 0; index < paragraphs.length; index += chunkSize) {
@@ -72,7 +72,7 @@ export function parseChaptersFromLayer(layer: StoryLayer): StoryChapter[] {
 
   return (chunks.length > 0 ? chunks : [layer.content]).map((content, index) => ({
     id: buildChapterId(layer, `chapter-${layer.level}-${index + 1}`, index + 1),
-    title: layer.title || `Chapter ${index + 1}`,
+    title: `Chapter ${index + 1}`,
     order: index + 1,
     layerLevel: layer.level,
     anchor: `chapter-${layer.level}-${index + 1}`,
