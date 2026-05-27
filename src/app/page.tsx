@@ -361,11 +361,13 @@ export default function HomePage() {
                 </Link>
               </div>
             ) : (
-              <GooseMessage tone="quiet">
-                {preferences.uiLanguage === "zh"
-                  ? "还没有最近阅读。先生成一本故事书。"
-                  : "No recent reading yet. Generate a story first."}
-              </GooseMessage>
+              <div className="mt-3">
+                <GooseMessage tone="quiet">
+                  {preferences.uiLanguage === "zh"
+                    ? "还没有最近阅读。先生成一本故事书。"
+                    : "No recent reading yet. Generate a story first."}
+                </GooseMessage>
+              </div>
             )}
           </div>
 

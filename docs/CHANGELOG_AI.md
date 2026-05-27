@@ -25,6 +25,32 @@
 
 ---
 
+### 2026-05-27 - v0.24.0 Review Comment UX Polish
+
+#### Summary
+
+按浏览器标注反馈收敛 v0.24.0：Explore 快速生成、Library 分页与书架整理、Reader 操作菜单和阅读分页、Workspace 写作助手、GooseHub 搜索/横向预览、公开分享页和发布向导做成一轮可发布的体验修正。
+
+#### Changed Files
+
+- `package.json` / `package-lock.json` / `public/sw.js` — 版本与 PWA cache namespace 升级到 `0.24.0`。
+- `src/app/explore/page.tsx` / `src/lib/services/exploreInspiration.ts` — 输入框改为多行，生成支持暂停，灵感卡片复用每日好奇刷新逻辑，提示模板插入完整补充 Prompt，高级设置新增文体选择。
+- `src/app/library/page.tsx` — 移除重复入口和预览侧栏，书架与全部故事分页，加入书架弹框提升到页面级，故事卡片增加开始阅读。
+- `src/app/reader/page.tsx` / `src/components/reader/ReaderToolbar.tsx` — 目录与分页逻辑修正，低频操作菜单分组，阅读设置改为居中弹框，结尾推荐与好奇链接合并且只在最后一页展示。
+- `src/components/workspace/*` / `src/components/publishing/GitHubPublishWizard.tsx` — 写作助手卡片整合，保存逻辑收敛，发布前 GitHub 绑定 gating，补充封面上传和版权说明。
+- `src/components/goosehub/GooseHubDashboard.tsx` / `src/components/share/*` / `src/app/profile/page.tsx` / `src/app/settings/page.tsx` — GooseHub 搜索位置与横向遮罩、公开分享页动作菜单、Profile 发布区排序、自定义叙事风格卡片显示条件。
+
+#### Verification
+
+- `npm run test`
+- `npm run lint`
+- `npm run build`
+- `npm run cf:pages:bundle`
+- Playwright local smoke at 1440px: `/`, `/explore`, `/library`, `/reader`, `/workspace`, `/goosehub`, `/settings`, `/profile`, `/share/fd721abd-75d8-4a53-a03f-6f707d22a6ab` returned 200, with no horizontal overflow.
+- 待执行：PR checks、production deploy、`v0.24.0` GitHub Release。
+
+---
+
 ### 2026-05-26 - v0.23.0 Desktop Web UI/UX Optimization
 
 #### Summary

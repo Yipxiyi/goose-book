@@ -12,6 +12,7 @@ import type {
 } from "@/types";
 
 interface PublicInteractionPanelProps {
+  className?: string;
   comments?: GooseHubCommentsConfig;
   lang: "zh" | "en";
   ratings?: GooseHubRatingsConfig;
@@ -20,6 +21,7 @@ interface PublicInteractionPanelProps {
 }
 
 export function PublicInteractionPanel({
+  className = "",
   comments,
   lang,
   ratings,
@@ -224,7 +226,9 @@ export function PublicInteractionPanel({
   }
 
   return (
-    <section className="mt-10 grid gap-5 rounded-[24px] border border-[#E8DED8] bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
+    <section
+      className={`grid gap-5 rounded-[24px] border border-[#E8DED8] bg-white p-5 dark:border-gray-800 dark:bg-gray-900 ${className}`}
+    >
       {needsLogin && (
         <div className="flex flex-col gap-3 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 font-sans text-sm leading-6 text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 sm:flex-row sm:items-center sm:justify-between">
           <span>

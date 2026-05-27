@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { CaretLeft, Plus, X } from "@phosphor-icons/react";
+import { BookOpen, Plus, X } from "@phosphor-icons/react";
 import { AnimatedValue } from "@/components/shared/AnimatedValue";
 import { StoryCover } from "@/components/story/StoryCover";
 import { usePreferencesStore } from "@/lib/stores/preferencesStore";
@@ -12,6 +12,7 @@ import type { Story, StoryShelf } from "@/types";
 
 const ALL_SHELF_ID = "all";
 const STORIES_PAGE_SIZE = 12;
+const SHELVES_PAGE_SIZE = 4;
 type LibraryView = "all" | "favorites" | "recent" | "drafts" | "published";
 
 function makeShelfId(title: string): string {
@@ -35,6 +36,8 @@ export default function LibraryPage() {
   const [editingShelfId, setEditingShelfId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<LibraryView>("all");
   const [storyPage, setStoryPage] = useState(1);
+  const [shelfPage, setShelfPage] = useState(1);
+  const [assignStory, setAssignStory] = useState<Story | null>(null);
   const lang = preferences.uiLanguage;
 
   useEffect(() => {
@@ -44,6 +47,14 @@ export default function LibraryPage() {
   const userShelves = useMemo(
     () => shelves.filter((shelf) => shelf.generatedBy === "user"),
     [shelves]
+  );
+  const shelfTotalPages = Math.max(
+    1,
+    Math.ceil(userShelves.length / SHELVES_PAGE_SIZE)
+  );
+  const paginatedShelves = userShelves.slice(
+    (shelfPage - 1) * SHELVES_PAGE_SIZE,
+    shelfPage * SHELVES_PAGE_SIZE
   );
 
   useEffect(() => {
@@ -102,6 +113,10 @@ export default function LibraryPage() {
   useEffect(() => {
     setStoryPage((page) => Math.min(page, storyTotalPages));
   }, [storyTotalPages]);
+
+  useEffect(() => {
+    setShelfPage((page) => Math.min(page, shelfTotalPages));
+  }, [shelfTotalPages]);
 
   const handleSaveShelf = async () => {
     const title = draftTitle.trim();
@@ -163,6 +178,7 @@ export default function LibraryPage() {
       shelfIds: Array.from(new Set([...(story.shelfIds ?? []), shelfId])),
       updatedAt: now,
     });
+    setAssignStory(null);
   };
 
   const handleRemoveStoryFromShelf = async (storyId: string) => {
@@ -185,15 +201,9 @@ export default function LibraryPage() {
   };
 
   return (
+    <>
     <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8 rounded-[2rem] border border-[#E8DED8] bg-white p-6 shadow-[0_18px_48px_rgba(47,43,40,0.08)] dark:border-gray-800 dark:bg-gray-900">
-        <Link
-          href="/explore"
-          className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-        >
-          <CaretLeft size={16} weight="bold" />
-          {lang === "zh" ? "返回" : "Back"}
-        </Link>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="font-sans text-sm font-black uppercase tracking-[0.16em] text-[#E89B00]">
@@ -211,11 +221,11 @@ export default function LibraryPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)_20rem]">
+      <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
         <aside className="rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-24 lg:self-start">
           <div className="mb-5">
             <div className="mb-2 font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
-              {lang === "zh" ? "图书馆视图" : "Library Views"}
+              {lang === "zh" ? "我的书架" : "My Shelves"}
             </div>
             <div className="grid gap-2">
               {[
@@ -243,24 +253,9 @@ export default function LibraryPage() {
               ))}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveView("all");
-              setSelectedShelfId(ALL_SHELF_ID);
-            }}
-            className={`mb-2 w-full rounded-2xl px-4 py-3 text-left font-sans text-sm font-black transition-colors ${
-              activeView === "all" && selectedShelfId === ALL_SHELF_ID
-                ? "bg-[#FFF5D6] text-[#2F2B28]"
-                : "text-[#7D746D] hover:bg-[#F6F1EE]"
-            }`}
-          >
-            {lang === "zh" ? "全部故事" : "All stories"} ·{" "}
-            <AnimatedValue value={stories.length} />
-          </button>
 
           <div className="space-y-2">
-            {userShelves.map((shelf) => (
+            {paginatedShelves.map((shelf) => (
               <div
                 key={shelf.id}
                 className={`rounded-2xl border p-3 transition-colors ${
@@ -299,6 +294,17 @@ export default function LibraryPage() {
               </div>
             ))}
           </div>
+          {userShelves.length > SHELVES_PAGE_SIZE && (
+            <PaginationControls
+              lang={lang}
+              page={shelfPage}
+              totalPages={shelfTotalPages}
+              onPrevious={() => setShelfPage((page) => Math.max(1, page - 1))}
+              onNext={() =>
+                setShelfPage((page) => Math.min(shelfTotalPages, page + 1))
+              }
+            />
+          )}
 
           <div className="mt-5 rounded-2xl border border-dashed border-[#E8DED8] p-3 dark:border-gray-700">
             <input
@@ -377,8 +383,8 @@ export default function LibraryPage() {
                     shelves={userShelves}
                     selectedShelfId={selectedShelf?.id}
                     lang={lang}
-                    onAddStoryToShelf={handleAddStoryToShelf}
                     onRemoveStoryFromShelf={handleRemoveStoryFromShelf}
+                    onRequestAssign={setAssignStory}
                   />
                 ))}
               </div>
@@ -420,54 +426,23 @@ export default function LibraryPage() {
             </div>
           )}
         </section>
-        <aside className="hidden rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-24 lg:block lg:self-start">
-          <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
-            {lang === "zh" ? "图书预览" : "Book Preview"}
-          </div>
-          {paginatedStories[0] ? (
-            <div className="mt-4">
-              <StoryCover story={paginatedStories[0]} />
-              <h3 className="mt-4 line-clamp-3 font-sans text-lg font-black leading-tight text-[#2F2B28] dark:text-gray-100">
-                {paginatedStories[0].title}
-              </h3>
-              <div className="mt-3 grid gap-2 font-sans text-sm font-bold text-[#7D746D] dark:text-gray-400">
-                <div>
-                  {lang === "zh" ? "进度" : "Progress"} ·{" "}
-                  <AnimatedValue
-                    value={`${Math.round((paginatedStories[0].readProgress ?? 0) * 100)}%`}
-                  />
-                </div>
-                <div>
-                  {lang === "zh" ? "标签" : "Tags"} ·{" "}
-                  {paginatedStories[0].tags.slice(0, 3).join(", ") ||
-                    (lang === "zh" ? "暂无" : "None")}
-                </div>
-                <div>
-                  {lang === "zh" ? "发布状态" : "Publish State"} ·{" "}
-                  {activeView === "published"
-                    ? lang === "zh"
-                      ? "已发布"
-                      : "Published"
-                    : lang === "zh"
-                    ? "本地"
-                    : "Local"}
-                </div>
-              </div>
-              <Link
-                href={`/reader?id=${paginatedStories[0].id}`}
-                className="mt-4 inline-flex w-full justify-center rounded-2xl bg-[#FBB929] px-4 py-3 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
-              >
-                {lang === "zh" ? "开始阅读" : "Start Reading"}
-              </Link>
-            </div>
-          ) : (
-            <div className="mt-4 rounded-2xl border border-dashed border-[#E8DED8] p-4 font-sans text-sm font-bold text-[#7D746D] dark:border-gray-700 dark:text-gray-400">
-              {lang === "zh" ? "选择一个有图书的视图。" : "Choose a view with books."}
-            </div>
-          )}
-        </aside>
       </div>
     </main>
+    {assignStory && (
+      <ShelfAssignDialog
+        story={assignStory}
+        shelves={userShelves.filter((shelf) => {
+          const joined =
+            shelf.storyIds.includes(assignStory.id) ||
+            assignStory.shelfIds?.includes(shelf.id);
+          return !joined;
+        })}
+        lang={lang}
+        onClose={() => setAssignStory(null)}
+        onAddStoryToShelf={handleAddStoryToShelf}
+      />
+    )}
+    </>
   );
 }
 
@@ -476,17 +451,16 @@ function StoryTile({
   shelves,
   selectedShelfId,
   lang,
-  onAddStoryToShelf,
   onRemoveStoryFromShelf,
+  onRequestAssign,
 }: {
   story: Story;
   shelves: StoryShelf[];
   selectedShelfId?: string;
   lang: "zh" | "en";
-  onAddStoryToShelf: (storyId: string, shelfId: string) => Promise<void>;
   onRemoveStoryFromShelf: (storyId: string) => Promise<void>;
+  onRequestAssign: (story: Story) => void;
 }) {
-  const [isAssignOpen, setIsAssignOpen] = useState(false);
   const joinedShelves = shelves.filter(
     (shelf) =>
       shelf.storyIds.includes(story.id) || story.shelfIds?.includes(shelf.id)
@@ -498,7 +472,7 @@ function StoryTile({
   const canAssignToShelf = !selectedShelfId && availableShelves.length > 0;
 
   return (
-    <article className="rounded-[1.25rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] transition-transform hover:-translate-y-0.5 dark:border-gray-800 dark:bg-gray-900">
+    <article className="rounded-[1.25rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900">
       <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4">
         <Link href={`/reader?id=${story.id}`} className="block">
           <StoryCover story={story} compact />
@@ -543,7 +517,7 @@ function StoryTile({
         {canAssignToShelf ? (
           <button
             type="button"
-            onClick={() => setIsAssignOpen(true)}
+            onClick={() => onRequestAssign(story)}
             className="inline-flex items-center gap-2 rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-3 py-2 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
           >
             <Plus size={17} weight="bold" />
@@ -555,11 +529,16 @@ function StoryTile({
               ? lang === "zh"
                 ? "已归入书架"
                 : "Already shelved"
-              : lang === "zh"
-              ? "先创建书架后再整理"
-              : "Create a shelf to organize"}
+              : ""}
           </div>
         )}
+        <Link
+          href={`/reader?id=${story.id}`}
+          className="inline-flex items-center gap-2 rounded-2xl bg-[#FBB929] px-3 py-2 font-sans text-xs font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
+        >
+          <BookOpen size={17} weight="bold" />
+          {lang === "zh" ? "开始阅读" : "Start reading"}
+        </Link>
         {selectedShelfId && (
           <button
             type="button"
@@ -570,18 +549,6 @@ function StoryTile({
           </button>
         )}
       </div>
-      {isAssignOpen && (
-        <ShelfAssignDialog
-          story={story}
-          shelves={availableShelves}
-          lang={lang}
-          onClose={() => setIsAssignOpen(false)}
-          onAddStoryToShelf={async (storyId, shelfId) => {
-            await onAddStoryToShelf(storyId, shelfId);
-            setIsAssignOpen(false);
-          }}
-        />
-      )}
     </article>
   );
 }
@@ -640,6 +607,44 @@ function ShelfAssignDialog({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function PaginationControls({
+  lang,
+  page,
+  totalPages,
+  onPrevious,
+  onNext,
+}: {
+  lang: "zh" | "en";
+  page: number;
+  totalPages: number;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <div className="mt-4 flex items-center justify-center gap-2 font-sans text-xs font-black text-[#7D746D] dark:text-gray-300">
+      <button
+        type="button"
+        onClick={onPrevious}
+        disabled={page <= 1}
+        className="rounded-full border border-[#E8DED8] bg-white px-3 py-1.5 transition-colors hover:border-[#FBB929] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900"
+      >
+        {lang === "zh" ? "上一页" : "Prev"}
+      </button>
+      <span>
+        <AnimatedValue value={`${page}/${totalPages}`} />
+      </span>
+      <button
+        type="button"
+        onClick={onNext}
+        disabled={page >= totalPages}
+        className="rounded-full border border-[#E8DED8] bg-white px-3 py-1.5 transition-colors hover:border-[#FBB929] disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900"
+      >
+        {lang === "zh" ? "下一页" : "Next"}
+      </button>
     </div>
   );
 }

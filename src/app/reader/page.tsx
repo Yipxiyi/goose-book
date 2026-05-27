@@ -8,16 +8,18 @@ import {
   CaretLeft,
   CaretRight,
   DotsThree,
+  DownloadSimple,
   GearSix,
   Heart,
+  Info,
   List,
+  PencilSimpleLine,
   ShareNetwork,
   X,
 } from "@phosphor-icons/react";
 import { BookmarkPanel } from "@/components/reader/BookmarkPanel";
 import { GooseMessage } from "@/components/goose/GooseMessage";
 import { PublishDialog } from "@/components/publishing/PublishDialog";
-import { GitHubPublishWizard } from "@/components/publishing/GitHubPublishWizard";
 import { ReaderToc } from "@/components/reader/ReaderToc";
 import { ReaderToolbar } from "@/components/reader/ReaderToolbar";
 import { StreamingMarkdownRenderer } from "@/components/reader/StreamingMarkdownRenderer";
@@ -43,7 +45,7 @@ import { getNarrativeStyleName } from "@/constants";
 import type { Story, StoryBookmark, StoryChapter, StoryLayer } from "@/types";
 import { getTokenUsageByPeriod } from "@/lib/storage";
 
-const READER_PAGE_CHAR_LIMIT = 1600;
+const READER_PAGE_CHAR_LIMIT = 2800;
 const READER_SERIF_FONT_STACK = [
   "Noto Serif",
   "Noto Serif CJK SC",
@@ -214,8 +216,9 @@ export default function ReaderPage() {
   const [deepModeNotice, setDeepModeNotice] = useState("");
   const [todayTokenTotal, setTodayTokenTotal] = useState(0);
   const [showReaderMore, setShowReaderMore] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [showBookInfo, setShowBookInfo] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
-  const [showGitHubPublishWizard, setShowGitHubPublishWizard] = useState(false);
   const [showReaderSettings, setShowReaderSettings] = useState(false);
   const [readerDrawerOpen, setReaderDrawerOpen] = useState(false);
   const [readerMobileSheet, setReaderMobileSheet] = useState<
@@ -302,14 +305,14 @@ export default function ReaderPage() {
 
     const updatePageLimit = () => {
       if (window.innerWidth < 640) {
-        setReaderPageCharLimit(900);
+        setReaderPageCharLimit(1200);
         return;
       }
       if (window.innerWidth < 1024) {
-        setReaderPageCharLimit(1400);
+        setReaderPageCharLimit(2200);
         return;
       }
-      setReaderPageCharLimit(2200);
+      setReaderPageCharLimit(3600);
     };
 
     updatePageLimit();
@@ -393,6 +396,8 @@ export default function ReaderPage() {
     Math.max(0, readerPages.length - 1)
   );
   const currentReaderPage = readerPages[clampedReaderPageIndex] ?? readerPages[0];
+  const isFinalReaderPage =
+    readerPages.length > 0 && clampedReaderPageIndex >= readerPages.length - 1;
   const shelves = useMemo(() => generateStoryShelves(stories), [stories]);
   const rabbitHoleRecommendations = useMemo(
     () =>
@@ -1095,12 +1100,14 @@ export default function ReaderPage() {
               <CaretLeft size={16} weight="bold" />
               {t("reader.back")}
             </button>
-            <Link
-              href="/library"
+            <button
+              type="button"
+              onClick={() => setShowBookInfo(true)}
               className="gb-focus-ring inline-flex h-10 items-center rounded-full border border-[#E8DED8] bg-white px-4 font-sans text-sm font-bold text-[#7D746D] transition-colors hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
             >
-              {lang === "zh" ? "书架" : "Library"}
-            </Link>
+              <Info size={16} weight="bold" />
+              <span className="ml-1">{lang === "zh" ? "信息" : "Info"}</span>
+            </button>
           </div>
           <div className="min-w-0 text-center">
             <div className="truncate font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
@@ -1143,46 +1150,61 @@ export default function ReaderPage() {
                   </button>
                   <Link
                     href={`/workspace?storyId=${currentStory.id}`}
-                    className="block rounded-2xl px-3 py-2 text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                    className="flex items-center gap-2 rounded-2xl px-3 py-2 text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
                   >
+                    <PencilSimpleLine size={17} weight="bold" />
                     {lang === "zh" ? "Open in Workspace" : "Open in Workspace"}
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowGitHubPublishWizard(true);
-                      setShowReaderMore(false);
-                    }}
-                    className="block w-full rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
-                  >
-                    {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
-                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       setShowPublishDialog(true);
                       setShowReaderMore(false);
                     }}
-                    className="block w-full rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                    className="flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
                   >
-                    {lang === "zh" ? "创建分享页" : "Create share page"}
+                    <ShareNetwork size={17} weight="bold" />
+                    {lang === "zh" ? "分享" : "Share"}
                   </button>
                   <div className="my-2 border-t border-[#E8DED8] dark:border-gray-700" />
-                  {[
-                    ["epub", t("export.epub")],
-                    ["pdf", t("export.pdf")],
-                    ["kindle-epub", t("export.kindleEpub")],
-                    ["markdown", t("export.markdown")],
-                  ].map(([format, label]) => (
-                    <button
-                      key={format}
-                      type="button"
-                      onClick={() => handleExport(format as "epub" | "pdf" | "kindle-epub" | "markdown")}
-                      className="block w-full rounded-2xl px-3 py-2 text-left text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100"
-                    >
-                      {isExporting ? t("export.downloading") : label}
-                    </button>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setShowExportMenu((value) => !value)}
+                    className="flex w-full items-center justify-between rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <DownloadSimple size={17} weight="bold" />
+                      {lang === "zh" ? "导出" : "Export"}
+                    </span>
+                    <CaretRight
+                      size={14}
+                      weight="bold"
+                      className={showExportMenu ? "rotate-90 transition-transform" : "transition-transform"}
+                    />
+                  </button>
+                  {showExportMenu && (
+                    <div className="mt-1 grid gap-1 pl-5">
+                      {[
+                        ["epub", t("export.epub")],
+                        ["pdf", t("export.pdf")],
+                        ["kindle-epub", t("export.kindleEpub")],
+                        ["markdown", t("export.markdown")],
+                      ].map(([format, label]) => (
+                        <button
+                          key={format}
+                          type="button"
+                          onClick={() =>
+                            handleExport(
+                              format as "epub" | "pdf" | "kindle-epub" | "markdown"
+                            )
+                          }
+                          className="block w-full rounded-2xl px-3 py-2 text-left text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100"
+                        >
+                          {isExporting ? t("export.downloading") : label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1581,19 +1603,6 @@ export default function ReaderPage() {
 
       <div className={`mb-8 grid gap-6 xl:grid-cols-[14rem_minmax(0,76ch)_14rem] xl:justify-center ${focusMode ? "xl:grid-cols-[minmax(0,82ch)]" : ""}`}>
         <aside className={`hidden xl:block xl:sticky xl:top-24 xl:self-start ${focusMode ? "xl:hidden" : ""}`}>
-          <div className="mb-4">
-            <button
-              type="button"
-              onClick={() => setShowReaderSettings((value) => !value)}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FBB929] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:bg-[#E89B00]"
-            >
-              <GearSix size={17} weight="bold" />
-              {lang === "zh" ? "阅读设置" : "Reading"}
-            </button>
-            {showReaderSettings && (
-              <div className="mt-3">{readerSettingsPanel}</div>
-            )}
-          </div>
           {renderTocPanel()}
         </aside>
 
@@ -1676,21 +1685,23 @@ export default function ReaderPage() {
         </aside>
       </div>
 
-      {rabbitHoleRecommendations.length > 0 && (
+      {isFinalReaderPage &&
+        (rabbitHoleRecommendations.length > 0 ||
+          currentStory.curiosityLinks.length > 0) && (
         <section className="mt-8 rounded-[1.75rem] border border-[#E8DED8] bg-white p-5 shadow-[0_18px_34px_rgba(47,43,40,0.06)] dark:border-gray-700 dark:bg-gray-900">
           <div className="mb-4">
             <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
               {lang === "zh" ? "也许可以继续漂向" : "You may also wander into"}
             </div>
             <h2 className="mt-1 font-sans text-xl font-black text-[#2F2B28] dark:text-gray-100">
-              {lang === "zh" ? "兔子洞推荐" : "Rabbit-hole paths"}
+              {lang === "zh" ? "兔子洞推荐与好奇链接" : "Rabbit-hole paths and curiosity links"}
             </h2>
           </div>
           <div className="mb-4">
             <GooseMessage tone="quiet">
               {lang === "zh"
-                ? "这里展示的是你书架里已经存在、并且与当前故事相邻的内容。"
-                : "These are already-generated stories from your shelves that sit near this one."}
+                ? "这里只在故事最后一页出现：一部分来自你的书架，一部分来自 AI 为当前故事生成的新问题。"
+                : "This appears only on the final story page: some paths come from your shelves, and some are AI-suggested new questions."}
             </GooseMessage>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -1712,34 +1723,19 @@ export default function ReaderPage() {
                 </div>
               </Link>
             ))}
-          </div>
-        </section>
-      )}
-
-      {/* Curiosity links */}
-      {currentStory.curiosityLinks.length > 0 && (
-        <section className="mt-8 pt-8 border-t border-gray-200">
-          <div className="mb-4">
-            <h2 className="text-lg font-bold text-gray-700 dark:text-gray-200 font-sans">
-              {t("reader.curiosityLinks")}
-            </h2>
-            <p className="mt-1 font-sans text-sm text-gray-500 dark:text-gray-400">
-              {lang === "zh"
-                ? "这些是 AI 为当前故事生成的新问题，点击后会进入探索页生成新故事。"
-                : "These are new AI-suggested questions for this story. Open one to generate a fresh story in Explore."}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {currentStory.curiosityLinks.map((link) => (
               <button
                 key={link.id}
+                type="button"
                 onClick={() => handleCuriosityLink(link.toTopic)}
-                className="curiosity-card p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 text-left hover:border-goose-300 dark:hover:border-goose-600"
+                className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-4 text-left transition-colors hover:border-[#FBB929] dark:border-gray-700 dark:bg-gray-800"
               >
-                <div className="font-bold text-gray-800 dark:text-gray-100 mb-1">
+                <div className="font-sans font-black text-[#2F2B28] dark:text-gray-100">
                   {link.toTopic}
                 </div>
-                <div className="text-sm text-gray-500 dark:text-gray-400">{link.linkText}</div>
+                <div className="mt-2 text-sm text-[#7D746D] dark:text-gray-400">
+                  {link.linkText}
+                </div>
               </button>
             ))}
           </div>
@@ -1806,18 +1802,6 @@ export default function ReaderPage() {
           setShowPublishDialog(false);
         }}
       />
-      <GitHubPublishWizard
-        authorDefaults={{
-          displayName: publishAuthorDefaults.displayName,
-        }}
-        lang={lang}
-        open={showGitHubPublishWizard}
-        story={currentStory}
-        onClose={() => setShowGitHubPublishWizard(false)}
-        onPublished={() => {
-          setShowGitHubPublishWizard(false);
-        }}
-      />
       <div className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 grid grid-cols-5 gap-1 rounded-[1.45rem] border border-[#E8DED8] bg-white/94 p-1.5 shadow-[0_16px_34px_rgba(47,43,40,0.16)] backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/94 md:hidden">
         {[
           {
@@ -1861,6 +1845,111 @@ export default function ReaderPage() {
           );
         })}
       </div>
+      {showReaderSettings && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2B28]/40 px-4 py-6 backdrop-blur-sm">
+          <div className="w-full max-w-2xl rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+                  {lang === "zh" ? "阅读设置" : "Reading Settings"}
+                </div>
+                <h2 className="mt-1 font-sans text-2xl font-black text-[#2F2B28] dark:text-gray-100">
+                  {lang === "zh" ? "调整正文显示" : "Tune reading display"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReaderSettings(false)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
+                aria-label={lang === "zh" ? "关闭" : "Close"}
+              >
+                <X size={18} weight="bold" />
+              </button>
+            </div>
+            {readerSettingsPanel}
+          </div>
+        </div>
+      )}
+      {showBookInfo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2F2B28]/40 px-4 py-6 backdrop-blur-sm">
+          <div className="w-full max-w-2xl rounded-[2rem] border border-[#E8DED8] bg-white p-5 shadow-[0_28px_80px_rgba(47,43,40,0.22)] dark:border-gray-700 dark:bg-gray-900">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
+                  {lang === "zh" ? "图书信息" : "Book Info"}
+                </div>
+                <h2 className="mt-1 font-sans text-2xl font-black text-[#2F2B28] dark:text-gray-100">
+                  {currentStory.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBookInfo(false)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DED8] text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:text-gray-300"
+                aria-label={lang === "zh" ? "关闭" : "Close"}
+              >
+                <X size={18} weight="bold" />
+              </button>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-[10rem_minmax(0,1fr)]">
+              <div className="rounded-[1.5rem] border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800">
+                <div className="aspect-[3/4] rounded-[1.2rem] bg-[#FFF5D6] p-4 font-sans text-sm font-black text-[#2F2B28] shadow-inner dark:bg-gray-900 dark:text-gray-100">
+                  <div className="line-clamp-6">{currentStory.title}</div>
+                </div>
+              </div>
+              <div className="grid gap-3 font-sans text-sm">
+                {[
+                  [
+                    lang === "zh" ? "创建时间" : "Created",
+                    new Date(currentStory.createdAt).toLocaleString(
+                      lang === "zh" ? "zh-CN" : "en-US"
+                    ),
+                  ],
+                  [
+                    lang === "zh" ? "上次修改" : "Last updated",
+                    new Date(
+                      currentStory.updatedAt ??
+                        currentStory.lastReadAt ??
+                        currentStory.createdAt
+                    ).toLocaleString(lang === "zh" ? "zh-CN" : "en-US"),
+                  ],
+                  [lang === "zh" ? "当前层级" : "Layer", publishLayerLabel],
+                  [
+                    lang === "zh" ? "章节数" : "Chapters",
+                    String(activeChapters.length || currentStory.layers.length),
+                  ],
+                  [
+                    lang === "zh" ? "版本" : "Version",
+                    currentStory.remixAttribution ? "Remix" : "Local draft",
+                  ],
+                  [
+                    lang === "zh" ? "发布状态" : "Publishing",
+                    shareState.shareUrl
+                      ? lang === "zh"
+                        ? "已创建分享页"
+                        : "Share page created"
+                      : lang === "zh"
+                      ? "本地"
+                      : "Local",
+                  ],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] p-3 dark:border-gray-700 dark:bg-gray-800"
+                  >
+                    <div className="text-xs font-black uppercase tracking-[0.12em] text-[#7D746D] dark:text-gray-400">
+                      {label}
+                    </div>
+                    <div className="mt-1 font-black text-[#2F2B28] dark:text-gray-100">
+                      {value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <BottomSheet
         open={readerMobileSheet === "contents"}
         title={lang === "zh" ? "目录与进度" : "Contents and Progress"}
@@ -1894,6 +1983,7 @@ export default function ReaderPage() {
             className="gb-button-secondary w-full"
             onClick={() => setReaderMobileSheet(null)}
           >
+            <PencilSimpleLine size={18} weight="bold" />
             {lang === "zh" ? "在写作空间打开" : "Open in Workspace"}
           </Link>
           <button
@@ -1912,25 +2002,20 @@ export default function ReaderPage() {
           <button
             type="button"
             onClick={() => {
-              setShowGitHubPublishWizard(true);
-              setReaderMobileSheet(null);
-            }}
-            className="gb-button-primary w-full"
-          >
-            <ShareNetwork size={18} weight="bold" />
-            {lang === "zh" ? "发布到 GitHub" : "Publish to GitHub"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
               setShowPublishDialog(true);
               setReaderMobileSheet(null);
             }}
             className="gb-button-secondary w-full"
           >
-            {lang === "zh" ? "创建分享页" : "Create share page"}
+            <ShareNetwork size={18} weight="bold" />
+            {lang === "zh" ? "分享" : "Share"}
           </button>
-          <div className="grid grid-cols-2 gap-2 pt-2">
+          <div className="pt-2">
+            <div className="mb-2 flex items-center gap-2 font-sans text-sm font-black text-[#2F2B28] dark:text-gray-100">
+              <DownloadSimple size={18} weight="bold" />
+              {lang === "zh" ? "导出" : "Export"}
+            </div>
+          <div className="grid grid-cols-2 gap-2">
             {(["epub", "pdf", "kindle-epub", "markdown"] as const).map(
               (format) => (
                 <button
@@ -1943,6 +2028,7 @@ export default function ReaderPage() {
                 </button>
               )
             )}
+          </div>
           </div>
         </div>
       </BottomSheet>

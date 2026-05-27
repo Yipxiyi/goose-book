@@ -71,8 +71,6 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
   const [mobileSheet, setMobileSheet] = useState<
     "ai" | "chapters" | "more" | "workflow" | null
   >(null);
-  const [focusMode, setFocusMode] = useState(false);
-  const [isAiPanelOpen, setIsAiPanelOpen] = useState(false);
   const [isWorkspaceMoreOpen, setIsWorkspaceMoreOpen] = useState(false);
   const [detailsTitle, setDetailsTitle] = useState(initialProject.title);
   const [detailsSubtitle, setDetailsSubtitle] = useState(
@@ -387,7 +385,6 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
 
   return (
     <main className="mx-auto max-w-[1680px] px-4 py-6 sm:px-6 lg:px-8">
-      {!focusMode && (
       <header className="mb-6 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_12px_28px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 sm:rounded-[2rem] sm:p-5 sm:shadow-[0_18px_48px_rgba(47,43,40,0.08)]">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
@@ -428,7 +425,11 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
             </div>
           </div>
           <div className="hidden flex-wrap items-center justify-end gap-2 sm:flex">
-            <div className="rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#7D746D] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+            <button
+              type="button"
+              onClick={() => persistProject(draftProjectRef.current)}
+              className="rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#7D746D] transition-colors hover:border-[#FBB929] hover:text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+            >
               {saveStatus === "saving"
                 ? lang === "zh"
                   ? "保存中"
@@ -440,14 +441,6 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
                 : lang === "zh"
                 ? "已保存"
                 : "Saved"}
-            </div>
-            <button
-              type="button"
-              onClick={() => setFocusMode(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-[#E8DED8] bg-[#F6F1EE] px-4 py-2 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
-            >
-              <PencilSimpleLine size={17} weight="bold" />
-              {lang === "zh" ? "专注写作" : "Focus"}
             </button>
             <button
               type="button"
@@ -468,17 +461,6 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
               </button>
               {isWorkspaceMoreOpen && (
                 <div className="absolute right-0 top-full z-30 mt-2 w-56 rounded-[1.2rem] border border-[#E8DED8] bg-white p-2 font-sans text-sm font-bold shadow-[0_18px_44px_rgba(47,43,40,0.14)] dark:border-gray-700 dark:bg-gray-900">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      persistProject(draftProjectRef.current);
-                      setIsWorkspaceMoreOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-2xl px-3 py-2 text-left text-[#2F2B28] hover:bg-[#FFF5D6] dark:text-gray-100 dark:hover:bg-gray-800"
-                  >
-                    <FloppyDisk size={17} weight="bold" />
-                    {lang === "zh" ? "手动保存" : "Save now"}
-                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -526,7 +508,6 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           </a>
         )}
       </header>
-      )}
 
       {draftProject.remixAttribution && (
         <div className="mb-6">
@@ -535,11 +516,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
       )}
 
       <div
-        className={`grid gap-6 ${
-          focusMode ? "xl:grid-cols-[minmax(0,1fr)]" : "xl:grid-cols-[20rem_minmax(0,1fr)_20rem]"
-        }`}
+        className="grid gap-6 xl:grid-cols-[20rem_minmax(0,1fr)_20rem]"
       >
-        {!focusMode && (
           <div className="hidden xl:block">
             <ChapterListPanel
               chapters={draftProject.chapters}
@@ -557,21 +535,18 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
               onDeleteChapter={handleDeleteChapter}
             />
           </div>
-        )}
         <WritingCanvas
           chapter={activeChapter}
           lang={lang}
           isGenerating={runningActionId === "draft-chapter"}
           onChange={handleChapterChange}
-          onGenerate={() => void handleRunWorkflowAction("draft-chapter")}
         />
-        {!focusMode && (
         <div className="hidden space-y-4 xl:sticky xl:top-24 xl:block xl:self-start">
           <WorkspacePipelineOverview
             activeStage={activeChapter?.stage}
             lang={lang}
           />
-          <section className="rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
+          <section className="space-y-4 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.05)] dark:border-gray-800 dark:bg-gray-900">
             <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
               {lang === "zh" ? "AI 写作助手" : "AI Writing Assistant"}
             </div>
@@ -591,21 +566,8 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
                     ? "正在续写"
                     : "Writing"
                   : lang === "zh"
-                  ? "继续写作"
-                  : "Continue Writing"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsAiPanelOpen((value) => !value)}
-                className="gb-button-secondary w-full justify-center"
-              >
-                {isAiPanelOpen
-                  ? lang === "zh"
-                    ? "收起完整面板"
-                    : "Hide full panel"
-                  : lang === "zh"
-                  ? "打开完整面板"
-                  : "Open full panel"}
+                  ? "AI 生成本章"
+                  : "Draft chapter with AI"}
               </button>
             </div>
             {skillMessage && (
@@ -613,43 +575,42 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
                 {skillMessage}
               </p>
             )}
+            <div className="border-t border-[#E8DED8] pt-4 dark:border-gray-800">
+              <AgentControlPanel
+                project={draftProject}
+                activeChapter={activeChapter}
+                lang={lang}
+                onSettingsChange={(generationSettings) =>
+                  updateProject((current) => ({
+                    ...current,
+                    genre: generationSettings.genre,
+                    generationSettings,
+                  }))
+                }
+                onBibleChange={(storyBible) =>
+                  updateProject((current) => ({
+                    ...current,
+                    storyBible,
+                  }))
+                }
+                onWriterMemoryChange={(writerMemory) =>
+                  updateProject((current) => ({
+                    ...current,
+                    writerMemory,
+                  }))
+                }
+                onProjectChange={(nextProject) => updateProject(() => nextProject)}
+                onCreateSnapshot={handleCreateSnapshot}
+                onRestoreSnapshot={handleRestoreSnapshot}
+                onRunWorkflowAction={handleRunWorkflowAction}
+                onExportBook={() => void handleExportWorkflowBook()}
+                onPublishBook={() => setPublishOpen(true)}
+                runningActionId={runningActionId}
+                skillMessage={skillMessage}
+              />
+            </div>
           </section>
-          {isAiPanelOpen && (
-            <AgentControlPanel
-              project={draftProject}
-              activeChapter={activeChapter}
-              lang={lang}
-              onSettingsChange={(generationSettings) =>
-                updateProject((current) => ({
-                  ...current,
-                  genre: generationSettings.genre,
-                  generationSettings,
-                }))
-              }
-              onBibleChange={(storyBible) =>
-                updateProject((current) => ({
-                  ...current,
-                  storyBible,
-                }))
-              }
-              onWriterMemoryChange={(writerMemory) =>
-                updateProject((current) => ({
-                  ...current,
-                  writerMemory,
-                }))
-              }
-              onProjectChange={(nextProject) => updateProject(() => nextProject)}
-              onCreateSnapshot={handleCreateSnapshot}
-              onRestoreSnapshot={handleRestoreSnapshot}
-              onRunWorkflowAction={handleRunWorkflowAction}
-              onExportBook={() => void handleExportWorkflowBook()}
-              onPublishBook={() => setPublishOpen(true)}
-              runningActionId={runningActionId}
-              skillMessage={skillMessage}
-            />
-          )}
         </div>
-        )}
       </div>
       <div className="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 grid grid-cols-4 gap-1 rounded-[1.45rem] border border-[#E8DED8] bg-white/94 p-1.5 shadow-[0_16px_34px_rgba(47,43,40,0.16)] backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/94 xl:hidden">
         {[
@@ -779,19 +740,6 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
           </button>
           <button
             type="button"
-            onClick={() => setFocusMode((value) => !value)}
-            className="gb-button-secondary w-full"
-          >
-            {focusMode
-              ? lang === "zh"
-                ? "退出专注写作"
-                : "Exit Focus"
-              : lang === "zh"
-              ? "专注写作"
-              : "Focus Writing"}
-          </button>
-          <button
-            type="button"
             onClick={handleOpenDetails}
             className="gb-button-secondary w-full"
           >
@@ -848,13 +796,20 @@ export function WorkspaceShell({ project, lang, onSave }: WorkspaceShellProps) {
             </div>
 
             <div className="mt-6 grid gap-6 md:grid-cols-[10rem_minmax(0,1fr)]">
-              <div
-                className="flex aspect-[3/4] items-center justify-center rounded-[1.5rem] border border-white/70 p-4 text-white shadow-[0_18px_40px_rgba(47,43,40,0.16)]"
-                style={{
-                  background: `linear-gradient(135deg, ${detailsColorA}, ${detailsColorB})`,
-                }}
-              >
-                <PreviewIcon size={56} weight="duotone" />
+              <div className="space-y-3">
+                <div
+                  className="flex aspect-[3/4] items-center justify-center rounded-[1.5rem] border border-white/70 p-4 text-white shadow-[0_18px_40px_rgba(47,43,40,0.16)]"
+                  style={{
+                    background: `linear-gradient(135deg, ${detailsColorA}, ${detailsColorB})`,
+                  }}
+                >
+                  <PreviewIcon size={56} weight="duotone" />
+                </div>
+                <p className="font-sans text-xs leading-5 text-[#7D746D] dark:text-gray-400">
+                  {lang === "zh"
+                    ? "发布到 GooseHub 时，可以在发布流程里自定义上传封面图片；这里的封面会作为默认版本。"
+                    : "When publishing to GooseHub, you can upload a custom cover image in the publishing flow. This cover is used as the default."}
+                </p>
               </div>
               <div className="space-y-5">
                 <label className="block">

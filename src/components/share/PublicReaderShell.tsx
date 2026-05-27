@@ -89,8 +89,6 @@ export function PublicReaderShell({
   const readingMinutes = Math.max(1, Math.round(record.readingTime / 60));
   const shareUrl = `${APP_SITE_URL}/share/${record.id}`;
   const readHref = `/share/${record.id}/read`;
-  const chapterHref = (chapterId: string) =>
-    mode === "read" ? `#${chapterId}` : `${readHref}#${chapterId}`;
   const summary = getPublicSummary(record, lang);
 
   return (
@@ -144,28 +142,28 @@ export function PublicReaderShell({
               shareUrl={shareUrl}
             />
             <RemixDialog record={record} />
+            <section className="mt-5 rounded-2xl border border-[#E8DED8] bg-white p-5 dark:border-gray-800 dark:bg-gray-950">
+              <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
+                {labels.eggSummary}
+              </div>
+              <p className="mt-3 font-sans text-base leading-8 text-[#5F5751] dark:text-gray-300">
+                {summary}
+              </p>
+            </section>
           </div>
         </div>
       </section>
 
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[16rem_minmax(0,1fr)_18rem] lg:px-8">
         <aside className="hidden lg:block">
-          <div className="sticky top-8 rounded-2xl border border-[#E8DED8] bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-            <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
-              {labels.chapters}
-            </div>
-            <nav className="mt-3 space-y-2">
-              {record.chapters.map((chapter) => (
-                <a
-                  key={chapter.id}
-                  href={chapterHref(chapter.id)}
-                  className="block rounded-xl px-3 py-2 font-sans text-sm font-bold text-[#7D746D] hover:bg-[#FFF5D6] hover:text-[#2F2B28] dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-gray-100"
-                >
-                  {chapter.order}. {chapter.title}
-                </a>
-              ))}
-            </nav>
-          </div>
+          <PublicInteractionPanel
+            className="sticky top-8"
+            comments={record.comments}
+            lang={lang}
+            ratings={record.ratings}
+            shareId={record.id}
+            title={record.title}
+          />
         </aside>
 
         <article className="min-w-0">
@@ -174,14 +172,6 @@ export function PublicReaderShell({
               <LineagePanel item={record} lang={lang} />
             </div>
           )}
-          <section className="mb-8 rounded-2xl border border-[#E8DED8] bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
-            <div className="font-sans text-xs font-black uppercase tracking-[0.16em] text-[#E89B00]">
-              {labels.eggSummary}
-            </div>
-            <p className="mt-3 font-sans text-base leading-8 text-[#5F5751] dark:text-gray-300">
-              {summary}
-            </p>
-          </section>
 
           {mode === "read" ? (
             <div className="space-y-12">
@@ -206,18 +196,18 @@ export function PublicReaderShell({
               </div>
               <div className="mt-4 grid gap-3">
                 {record.chapters.map((chapter) => (
-                  <Link
+                  <div
                     key={chapter.id}
-                    href={chapterHref(chapter.id)}
-                    className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-black text-[#2F2B28] transition-colors hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                    className="rounded-2xl border border-[#E8DED8] bg-[#F6F1EE] px-4 py-3 font-sans text-sm font-black text-[#2F2B28] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                   >
                     {chapter.order}. {chapter.title}
-                  </Link>
+                  </div>
                 ))}
               </div>
             </section>
           )}
           <PublicInteractionPanel
+            className="lg:hidden"
             comments={record.comments}
             lang={lang}
             ratings={record.ratings}

@@ -186,7 +186,7 @@ export function AgentControlPanel({
   };
 
   return (
-    <aside className="space-y-4 rounded-[1.5rem] border border-[#E8DED8] bg-white p-4 shadow-[0_14px_32px_rgba(47,43,40,0.06)] dark:border-gray-800 dark:bg-gray-900 xl:max-h-[calc(100vh-12rem)] xl:overflow-y-auto">
+    <div className="space-y-4">
       <header>
         <div className="font-sans text-xs font-black uppercase tracking-[0.14em] text-[#E89B00]">
           {lang === "zh" ? "AI 写作助手" : "AI Assistant"}
@@ -347,7 +347,7 @@ export function AgentControlPanel({
           onRestoreSnapshot={onRestoreSnapshot}
         />
       )}
-    </aside>
+    </div>
   );
 }
 
@@ -981,7 +981,7 @@ function ActionButton({
       data-action-id={actionId}
       className={`rounded-2xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
         primary
-          ? "border-[#FBB929] bg-[#FFF5D6] shadow-[0_10px_22px_rgba(232,155,0,0.16)]"
+          ? "border-[#FBB929] bg-white dark:bg-gray-900"
           : "border-[#E8DED8] bg-[#F6F1EE] hover:border-[#FBB929] hover:bg-[#FFF5D6] dark:border-gray-700 dark:bg-gray-800"
       }`}
     >

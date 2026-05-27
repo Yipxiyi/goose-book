@@ -75,8 +75,8 @@ interface VFormationChildrenResult {
 export class StoryEngine {
   private llmService: LLMService;
 
-  constructor(config: LLMConfig) {
-    this.llmService = new LLMService(config);
+  constructor(config: LLMConfig, options: { signal?: AbortSignal } = {}) {
+    this.llmService = new LLMService(config, options.signal);
   }
 
   async assessComplexity(
