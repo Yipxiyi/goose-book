@@ -25,6 +25,38 @@
 
 ---
 
+### 2026-06-08 - v0.24.2 Cloud Sync Auth Recovery
+
+#### Summary
+
+修复生产云同步 Magic Link 失败后显示 `{}` 的错误呈现问题，并完成 Supabase 项目侧恢复：`Goose Book` Supabase 项目从 `INACTIVE` 恢复到 `ACTIVE_HEALTHY`，补上官方同步表迁移，生产 Magic Link 请求恢复为 `HTTP 200`.
+
+#### Changed Files
+
+- `src/app/api/sync/magic-link/route.ts` — 规范化 Supabase Auth 空对象、邮件授权、Magic Link 邮件发送和限流类错误。
+- `src/components/sync/CloudSyncPanel.tsx` — 前端同步错误解析支持对象型错误，避免显示 `{}` / `[object Object]`。
+- `tests/unit/syncMagicLinkRoute.test.ts` — 增加空对象错误和默认 SMTP 授权失败的回归覆盖。
+- `package.json` / `package-lock.json` — 版本升级到 `0.24.2`。
+
+#### Key Decisions
+
+- 代码侧只修错误呈现和失败分类；实际 Magic Link 恢复依赖 Supabase 项目恢复和 Auth 服务可用性。
+- 应用仓库已有的 `goose_book_official_sync` 迁移，创建 `public.user_snapshots` 并开启 RLS，避免登录后同步读写缺表。
+
+#### Verification
+
+- Supabase Plugin：项目 `lnsnhrpgtlqjtvqhmhic` 状态为 `ACTIVE_HEALTHY`。
+- Supabase Plugin：`public.user_snapshots` 存在，RLS 已开启。
+- Production API probe：`POST https://goose-book.pages.dev/api/sync/magic-link` 对 `yipxiyi@outlook.com` 返回 `HTTP 200 {"ok":true}`。
+- Supabase Auth logs：`/otp` status `200`，`mail.send` to `yipxiyi@outlook.com`，`mail_type=magic_link`。
+- `npm run lint`
+- `npm run test`
+- `npm run cf:pages:bundle`
+
+#### Remaining Work
+
+- 为正式长期生产使用配置 Supabase Auth custom SMTP，避免默认 Supabase 邮件服务的团队成员限制、低限流和 best-effort 投递风险。
+
 ### 2026-06-08 - v0.24.1 Login And Mobile Settings Fix
 
 #### Summary

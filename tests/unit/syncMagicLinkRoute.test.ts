@@ -92,4 +92,40 @@ describe("POST /api/sync/magic-link", () => {
       "https://goose-book.pages.dev/profile?sync=callback"
     );
   });
+
+  it("maps empty Supabase auth errors to a readable delivery message", async () => {
+    mockedRequestMagicLink.mockRejectedValueOnce(new Error("{}"));
+
+    const response = await POST(
+      buildRequest({
+        email: "reader@example.com",
+        redirectTo: "/profile?sync=callback",
+      })
+    );
+
+    await expect(response.json()).resolves.toEqual({
+      error:
+        "Official cloud sync email delivery is temporarily unavailable. Local data remains available on this device.",
+    });
+    expect(response.status).toBe(502);
+  });
+
+  it("maps Supabase default SMTP authorization failures to a readable delivery message", async () => {
+    mockedRequestMagicLink.mockRejectedValueOnce(
+      new Error("Email address not authorized")
+    );
+
+    const response = await POST(
+      buildRequest({
+        email: "reader@example.com",
+        redirectTo: "/profile?sync=callback",
+      })
+    );
+
+    await expect(response.json()).resolves.toEqual({
+      error:
+        "Official cloud sync email delivery is temporarily unavailable. Local data remains available on this device.",
+    });
+    expect(response.status).toBe(502);
+  });
 });

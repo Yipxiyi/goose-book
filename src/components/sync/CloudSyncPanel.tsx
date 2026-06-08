@@ -37,20 +37,43 @@ function getCloudSyncRequestErrorMessage(
   error: unknown,
   lang: "zh" | "en"
 ): string {
-  const message = error instanceof Error ? error.message : "";
+  const message = extractCloudSyncErrorMessage(error);
   const isNetworkError =
     !message ||
-    /failed to fetch|load failed|network|fetch failed|official cloud sync is temporarily unreachable/i.test(
+    /^(?:\{\}|\[object Object\])$/.test(message) ||
+    /failed to fetch|load failed|network|fetch failed|official cloud sync is temporarily unreachable|official cloud sync email delivery is temporarily unavailable|email address not authorized|error sending magic link email|email rate limit/i.test(
       message
     );
 
   if (isNetworkError) {
     return lang === "zh"
-      ? "官方云同步服务暂时不可达。本机数据仍可正常使用，请稍后再试。"
-      : "Official cloud sync is temporarily unreachable. Local data remains available on this device.";
+      ? "官方云同步邮件发送暂时不可用，可能是邮件服务未配置或限流。本机数据仍可正常使用，请稍后再试。"
+      : "Official cloud sync email delivery is temporarily unavailable. Local data remains available on this device.";
   }
 
   return message;
+}
+
+function extractCloudSyncErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message.trim();
+  }
+
+  if (typeof error === "string") {
+    return error.trim();
+  }
+
+  if (error && typeof error === "object") {
+    const record = error as Record<string, unknown>;
+    for (const key of ["message", "msg", "error_description", "error"]) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim()) {
+        return value.trim();
+      }
+    }
+  }
+
+  return "";
 }
 
 async function requestHostedMagicLink(email: string): Promise<void> {
@@ -64,12 +87,12 @@ async function requestHostedMagicLink(email: string): Promise<void> {
       redirectTo: "/profile?sync=callback",
     }),
   });
-  const payload = (await response.json().catch(() => ({}))) as {
-    error?: string;
-  };
+  const payload = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(payload.error || "Failed to send sign-in link");
+    throw new Error(
+      extractCloudSyncErrorMessage(payload) || "Failed to send sign-in link"
+    );
   }
 }
 
