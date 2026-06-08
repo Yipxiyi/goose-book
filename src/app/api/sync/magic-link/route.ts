@@ -30,13 +30,41 @@ function resolveRedirectUrl(request: Request, redirectTo: unknown): string | nul
 }
 
 function getSyncUnavailableMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : "";
+  const message = extractErrorMessage(error);
 
-  if (/failed to fetch|load failed|network|fetch failed/i.test(message)) {
-    return "Official cloud sync is temporarily unreachable. Local data remains available on this device.";
+  if (
+    !message ||
+    /^(?:\{\}|\[object Object\])$/.test(message) ||
+    /failed to fetch|load failed|network|fetch failed|email address not authorized|error sending magic link email|email rate limit/i.test(
+      message
+    )
+  ) {
+    return "Official cloud sync email delivery is temporarily unavailable. Local data remains available on this device.";
   }
 
   return message || "Failed to send sign-in link.";
+}
+
+function extractErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message.trim();
+  }
+
+  if (typeof error === "string") {
+    return error.trim();
+  }
+
+  if (error && typeof error === "object") {
+    const record = error as Record<string, unknown>;
+    for (const key of ["message", "msg", "error_description", "error"]) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim()) {
+        return value.trim();
+      }
+    }
+  }
+
+  return "";
 }
 
 export async function POST(request: Request) {
