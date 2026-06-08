@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CloudCheck,
+  GearSix,
   HardDrives,
   GlobeHemisphereEast,
   House,
@@ -47,7 +48,10 @@ function getMobilePageTitle(pathname: string, lang: "zh" | "en") {
   if (pathname.startsWith("/goosehub")) {
     return "GooseHub";
   }
-  if (pathname.startsWith("/profile") || pathname.startsWith("/settings")) {
+  if (pathname.startsWith("/settings")) {
+    return lang === "zh" ? "设置" : "Settings";
+  }
+  if (pathname.startsWith("/profile")) {
     return lang === "zh" ? "个人中心" : "Profile";
   }
   return lang === "zh" ? "故思书" : "Goose Book";
@@ -273,6 +277,17 @@ export const MobileNavigationHeader = memo(function MobileNavigationHeader() {
               <MagnifyingGlass size={18} weight="bold" />
             </Link>
           )}
+          <Link
+            href="/settings"
+            aria-label={uiLanguage === "zh" ? "设置" : "Settings"}
+            className={`gb-focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full border bg-white shadow-sm ${
+              pathname.startsWith("/settings")
+                ? "border-[#FBB929] text-[#E89B00] dark:border-goose-500 dark:text-goose-300"
+                : "border-[#E8DED8] text-[#7D746D] dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            }`}
+          >
+            <GearSix size={20} weight="bold" />
+          </Link>
           <Link
             href="/profile"
             aria-label={uiLanguage === "zh" ? "个人中心" : "Profile"}
