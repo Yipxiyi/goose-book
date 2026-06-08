@@ -31,6 +31,9 @@ interface RemoteSnapshotRow {
   snapshot_version: number;
 }
 
+let browserSyncClient: SupabaseClient | null = null;
+let browserSyncClientKey = "";
+
 export interface CloudSyncSnapshot {
   version: number;
   updatedAt: string;
@@ -148,13 +151,29 @@ function getTokenUsageMergeKey(record: TokenUsageRecord): string {
 }
 
 export function createSupabaseSyncClient(config: SyncProviderConfig): SupabaseClient {
-  return createClient(config.projectUrl, config.publishableKey, {
+  const clientKey = `${config.projectUrl}|${config.publishableKey}`;
+  const clientOptions = {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
     },
-  });
+  };
+
+  if (typeof window === "undefined") {
+    return createClient(config.projectUrl, config.publishableKey, clientOptions);
+  }
+
+  if (!browserSyncClient || browserSyncClientKey !== clientKey) {
+    browserSyncClient = createClient(
+      config.projectUrl,
+      config.publishableKey,
+      clientOptions
+    );
+    browserSyncClientKey = clientKey;
+  }
+
+  return browserSyncClient;
 }
 
 export async function buildCloudSyncSnapshot(): Promise<CloudSyncSnapshot> {

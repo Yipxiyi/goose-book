@@ -8,7 +8,6 @@ import {
   getSyncSession,
   mergeAndUploadSnapshot,
   mergeRemoteSnapshotIntoLocal,
-  requestMagicLink,
   signOutFromSync,
   subscribeToSnapshotChanges,
   uploadLocalSnapshot,
@@ -33,6 +32,46 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const HOSTED_SYNC_CONFIG = getHostedSyncConfig();
+
+function getCloudSyncRequestErrorMessage(
+  error: unknown,
+  lang: "zh" | "en"
+): string {
+  const message = error instanceof Error ? error.message : "";
+  const isNetworkError =
+    !message ||
+    /failed to fetch|load failed|network|fetch failed|official cloud sync is temporarily unreachable/i.test(
+      message
+    );
+
+  if (isNetworkError) {
+    return lang === "zh"
+      ? "官方云同步服务暂时不可达。本机数据仍可正常使用，请稍后再试。"
+      : "Official cloud sync is temporarily unreachable. Local data remains available on this device.";
+  }
+
+  return message;
+}
+
+async function requestHostedMagicLink(email: string): Promise<void> {
+  const response = await fetch("/api/sync/magic-link", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      redirectTo: "/profile?sync=callback",
+    }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as {
+    error?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error || "Failed to send sign-in link");
+  }
+}
 
 export function CloudSyncPanel() {
   const {
@@ -401,17 +440,15 @@ export function CloudSyncPanel() {
     setSyncRuntime(nextRuntime);
 
     try {
-      await requestMagicLink(
-        HOSTED_SYNC_CONFIG,
-        email,
-        `${window.location.origin}/profile?sync=callback`
-      );
+      await requestHostedMagicLink(email);
       setMagicLinkSentTo(email);
     } catch (error) {
       const failedRuntime = saveSyncRuntimeSnapshot({
         status: "error",
-        lastError:
-          error instanceof Error ? error.message : "Email sign-in failed",
+        lastError: getCloudSyncRequestErrorMessage(
+          error,
+          preferences.uiLanguage
+        ),
       });
       setSyncRuntime(failedRuntime);
     } finally {

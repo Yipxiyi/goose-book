@@ -25,6 +25,37 @@
 
 ---
 
+### 2026-06-08 - v0.24.1 Login And Mobile Settings Fix
+
+#### Summary
+
+修复生产环境云同步邮箱登录在浏览器端直接请求 Supabase Auth 时出现 `Failed to fetch` / Safari `Load failed` 的问题，并补回改版后移动端缺失的设置入口。版本升级到 `0.24.1`，作为小版本修复 PR。
+
+#### Changed Files
+
+- `src/app/api/sync/magic-link/route.ts` — 新增同源 Magic Link API，由服务端代理调用官方 Supabase Auth，并限制回跳到同源 Profile。
+- `src/components/sync/CloudSyncPanel.tsx` / `src/lib/services/supabaseSync.ts` — 登录邮件发送改为同源 API，网络失败显示明确本地数据不受影响提示，并在浏览器端复用 Supabase client。
+- `src/components/layout/Navigation.tsx` — 移动端 Header 增加设置入口，`/settings` 移动标题显示为“设置 / Settings”。
+- `package.json` / `package-lock.json` — 版本升级到 `0.24.1`。
+
+#### Key Decisions
+
+- 本次只修 Magic Link 发送链路与移动设置入口，不重写完整云同步读写代理。
+- 如果 Cloudflare runtime 也无法访问 Supabase，剩余问题归入 Supabase / Cloudflare 网络或 DNS 配置排查。
+- 按 PR release flow 推送 `release/v0.24.1-login-settings-fix`，不直接推 `main`。
+
+#### Verification
+
+- `npm run lint`
+- `npm run test`
+- `npm run cf:pages:bundle`
+- Browser mobile 390px：首页 Header 显示设置齿轮，点击进入 `/settings`，移动标题显示“设置”。
+- Local API probe：`POST /api/sync/magic-link` 使用相对 `/profile?sync=callback` 回跳时返回受控 JSON；当前网络下 Supabase 不可达时返回 `502` 与官方云同步暂不可达提示。
+
+#### Remaining Work
+
+- PR 合并、Cloudflare production deploy、`v0.24.1` tag 与 GitHub Release 待执行。
+
 ### 2026-05-27 - v0.24.0 Review Comment UX Polish
 
 #### Summary
